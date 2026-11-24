@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Compartment } from '@codemirror/state'
 import { EditorView, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
@@ -31,8 +31,8 @@ import './template-highlight.css'
 interface VariablesPanelProps {
   value: string
   onChange: (value: string) => void
-  /** Variáveis do ambiente ativo — o JSON de variables é interpolado no envio,
-   * então `{{variável}}` ganha destaque, tooltip e sugestões aqui. */
+  /** Active environment variables — the variables JSON is interpolated on send,
+   * so `{{variable}}` gets highlighting, tooltips and suggestions here. */
   environmentVariables: EnvironmentVariableDto[]
   /** Editor the agent can point at and read the selection from (ADR 0064); read only at mount. */
   agentSlot?: EditorSlot
@@ -71,7 +71,7 @@ export function VariablesPanel({ value, onChange, environmentVariables, agentSlo
     shortcutBindingsRef.current = shortcutBindings
   }, [shortcutBindings])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const container = containerRef.current
     if (!container) return
 
@@ -115,10 +115,10 @@ export function VariablesPanel({ value, onChange, environmentVariables, agentSlo
       viewRef.current = null
       ariaLabelCompartmentRef.current = null
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- monta uma vez; valor/idioma/variáveis são sincronizados via dispatch abaixo, não remontagem.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mounts once; value, language and variables are synced via dispatch below, not remounting.
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const view = viewRef.current
     if (!view || view.state.doc.toString() === value) return
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } })

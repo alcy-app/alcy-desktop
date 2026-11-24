@@ -22,6 +22,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 - Fazer pull com mesclagem num workspace git que não versiona ambientes não apaga mais os ambientes de quem os versiona.
 - Importar um script k6 com muitos parênteses ou blocos aninhados não fecha mais o Alcy.
+- Localizar na resposta não perde mais os destaques das ocorrências nem deixa de avançar para o próximo resultado, inclusive dentro de blocos recolhidos.
 
 ### Security
 

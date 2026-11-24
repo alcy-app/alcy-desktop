@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Compartment, EditorState } from '@codemirror/state'
 import { EditorView, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
@@ -36,7 +36,7 @@ interface QueryPanelProps {
   value: string
   onChange: (value: string) => void
   environmentVariables: EnvironmentVariableDto[]
-  /** Schema carregado, para sugerir campos e argumentos; `null` desliga as sugestões do schema. */
+  /** Loaded schema for suggesting fields and arguments; `null` disables schema suggestions. */
   schema: LoadSchemaOutput | null
   /** Editor the agent can point at and read the selection from (ADR 0064); read only at mount. */
   agentSlot?: EditorSlot
@@ -46,12 +46,12 @@ interface QueryPanelProps {
 }
 
 /**
- * Editor de query GraphQL sobre CodeMirror 6 — mesma base do corpo da
- * requisição (`RequestBodyPanel`) e do visualizador de resposta, com
- * destaque de sintaxe GraphQL e templates `{{variável}}` (com tooltip)
- * reimplementados como decorações do CodeMirror em vez do overlay manual de
- * `TemplateHighlightedField` (que segue existindo só para o campo de URL,
- * de linha única — ver `EndpointBar`).
+ * GraphQL query editor built on CodeMirror 6 — shares the same base as the
+ * request body editor (`RequestBodyPanel`) and response viewer, with GraphQL
+ * syntax highlighting and `{{variable}}` templates (with tooltip) implemented
+ * as CodeMirror decorations instead of the manual overlay of
+ * `TemplateHighlightedField` (which remains only for the single-line URL field
+ * — see `EndpointBar`).
  */
 export function QueryPanel({ value, onChange, environmentVariables, schema, agentSlot, historyKey }: QueryPanelProps) {
   const { t } = useLanguage()
@@ -85,14 +85,14 @@ export function QueryPanel({ value, onChange, environmentVariables, schema, agen
     shortcutBindingsRef.current = shortcutBindings
   }, [shortcutBindings])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const container = containerRef.current
     if (!container) return
 
     const ariaLabelCompartment = new Compartment()
     ariaLabelCompartmentRef.current = ariaLabelCompartment
-    // `{{variável}}` também é interpolado na query; a fonte é criada uma vez
-    // (o CodeMirror associa resultados pendentes à fonte por identidade).
+    // `{{variable}}` is also interpolated in the query; the source is created once
+    // (CodeMirror associates pending results with the source by identity).
     const variableCompletionData = [{ autocomplete: templateVariableCompletionSource(() => translateRef.current) }]
 
     const view = new EditorView({
@@ -131,10 +131,10 @@ export function QueryPanel({ value, onChange, environmentVariables, schema, agen
       viewRef.current = null
       ariaLabelCompartmentRef.current = null
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- monta uma vez; valor/idioma/variáveis são sincronizados via dispatch abaixo, não remontagem.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mounts once; value, language and variables are synced via dispatch below, not remounting.
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const view = viewRef.current
     if (!view) return
     if (view.state.doc.toString() === value) return

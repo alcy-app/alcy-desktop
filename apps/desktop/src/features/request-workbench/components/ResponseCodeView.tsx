@@ -47,16 +47,16 @@ interface ResponseCodeViewProps {
   text: string
   language: ResponseCodeLanguage
   /**
-   * `text` é o acumulado de um corpo que ainda está carregando (JSON
-   * possivelmente truncado) — formata de forma tolerante em vez de exibir
-   * o texto bruto até o último chunk chegar.
+   * `text` is the accumulated prefix of a body that is still loading
+   * (possibly truncated JSON) — formats tolerantly instead of showing raw text
+   * until the last chunk arrives.
    */
   partial?: boolean
-  /** Quando presente, o menu de contexto de um valor JSON oferece a ação "capturar". */
+  /** When present, the context menu of a JSON value offers the "capture" action. */
   onCaptureValue?: (path: JsonPathSegment[]) => void
-  /** Monitores de valores a aplicar (monitor ligado); `null`/ausente desliga os destaques. */
+  /** Value monitors to apply (when monitoring is enabled); `null`/absent disables highlights. */
   monitors?: ValueMonitorDto[] | null
-  /** Quantos valores reprovaram na avaliação atual (`null` sem avaliação pronta). */
+  /** How many values failed in the current evaluation (`null` when no evaluation is ready). */
   onMonitorFailedCount?: (count: number | null) => void
   /** Editor the agent can point at and read the selection from (ADR 0064); read only at mount. */
   agentSlot?: EditorSlot
@@ -76,16 +76,16 @@ interface ResponseContextMenuState {
   selectedText: string
   /** Document range of `selectedText`. */
   selection: { from: number; to: number }
-  /** Texto do valor JSON sob o clique (string sem aspas), copiado quando não há seleção. */
+  /** Text of the JSON value under the click (unquoted string), copied when there is no selection. */
   valueText: string
-  /** Caminho do valor JSON sob o clique, quando há um e a captura está disponível. */
+  /** Path of the JSON value under the click, when there is one and capture is available. */
   capturePath: JsonPathSegment[] | null
   /** Path of the JSON value under the click, whether or not it can be captured. */
   valuePath: JsonPathSegment[] | null
 }
 
-/** Mantém cursor e seleção legíveis mesmo quando o CodeMirror injeta seu
- * tema-base depois do CSS estático da aplicação. */
+/** Keeps the cursor and selection readable even when CodeMirror injects its
+ * base theme after the application's static CSS. */
 const responseCodeEditorTheme = EditorView.theme(
   {
     '&.cm-focused > .cm-scroller > .cm-cursorLayer .cm-cursor': {
@@ -101,7 +101,7 @@ function responseValueMention(path: JsonPathSegment[], value: string): AgentMent
   return { kind: 'field', id: `$${accessor}`, label: accessor.replace(/^\./, '') || '$', summary: value }
 }
 
-/** Texto de um valor JSON para copiar: strings sem aspas e com escapes resolvidos; o resto como está. */
+/** Text of a JSON value to copy: strings unquoted with escapes resolved; everything else as is. */
 function decodedValueText(raw: string): string {
   if (!raw.startsWith('"')) return raw
   try {
@@ -141,14 +141,14 @@ function shouldOffloadFormatting(text: string, language: ResponseCodeLanguage): 
 }
 
 /**
- * Formata `text` conforme `language`. Documentos grandes começam com o
- * texto bruto (disponível na hora) e trocam pelo formatado assim que
- * `formatOffMainThread` resolve — uma mudança de `text`/`language` antes
- * disso descarta o resultado pendente, nunca aplicando uma formatação
- * desatualizada por cima de um conteúdo mais recente. Exceção: quando o
- * texto novo só estende o anterior (carregamento progressivo de um corpo
- * `windowed`), o formatado anterior continua na tela até o novo chegar, em
- * vez de piscar de volta para o bruto a cada chunk.
+ * Formats `text` according to `language`. Large documents start with the raw
+ * text (available immediately) and switch to the formatted text once
+ * `formatOffMainThread` resolves — a change to `text`/`language` before then
+ * discards the pending result, never applying outdated formatting over newer
+ * content. Exception: when the new text only extends the previous one
+ * (progressive loading of a `windowed` body), the previous formatted text
+ * stays on screen until the new one arrives, instead of flashing back to raw
+ * on every chunk.
  */
 interface AsyncFormatResult {
   text: string
@@ -161,8 +161,8 @@ function useFormattedText(text: string, language: ResponseCodeLanguage, partial:
   const offload = shouldOffloadFormatting(text, language)
   const immediate = useMemo(() => (offload ? text : formattedTextFor(text, language, partial)), [text, language, offload, partial])
   const [asyncResult, setAsyncResult] = useState<AsyncFormatResult | null>(null)
-  // Um canal por visualização: versões intermediárias do texto que ninguém
-  // vai ver não chegam a ser formatadas (ver `FormatChannel`).
+  // One channel per view: intermediate versions of the text that no one will
+  // see never get formatted (see `FormatChannel`).
   const [channel] = useState(createFormatChannel)
 
   useEffect(() => {
@@ -178,13 +178,12 @@ function useFormattedText(text: string, language: ResponseCodeLanguage, partial:
     }
   }, [text, language, offload, partial, channel])
 
-  // O resultado assíncrono só vale para o `text`/`language` que o geraram —
-  // uma mudança nesse meio tempo deixa `asyncResult` desatualizado; em vez
-  // de limpá-lo de volta a `null` sincronamente dentro do efeito (o próprio
-  // padrão que `react-hooks/set-state-in-effect` sinaliza), comparamos a
-  // chave aqui, na renderização.
-  // Memoizado: `startsWith` percorre o texto inteiro (vários MB) e não
-  // precisa rodar de novo numa renderização em que nada disso mudou.
+  // The async result is only valid for the `text`/`language` that produced it —
+  // a change in the meantime leaves `asyncResult` stale; instead of clearing it
+  // back to `null` synchronously inside the effect (the pattern that
+  // `react-hooks/set-state-in-effect` flags), compare the key here during render.
+  // Memoized: `startsWith` scans the entire text (several MB) and does not need
+  // to run again on a render where none of these inputs changed.
   return useMemo(() => {
     if (!offload || asyncResult?.language !== language) return immediate
     const isCurrent = asyncResult.text === text && asyncResult.partial === partial
@@ -212,7 +211,7 @@ function foldedRangesOf(state: EditorState): EditorSearchRange[] {
   return folds
 }
 
-/** Tamanho do trecho inicial que `a` e `b` têm em comum. */
+/** Length of the leading prefix shared by `a` and `b`. */
 function commonPrefixLength(a: string, b: string): number {
   const max = Math.min(a.length, b.length)
   let i = 0
@@ -221,11 +220,10 @@ function commonPrefixLength(a: string, b: string): number {
 }
 
 /**
- * Visualizador somente-leitura do corpo de resposta, sobre CodeMirror 6:
- * renderiza como DOM só as linhas visíveis no viewport, então formatar e
- * destacar sintaxe não trava a navegação, independente do tamanho do corpo
- * (substitui o tokenizer manual + `<span>` por token e a degradação por
- * limiar de tamanho).
+ * Read-only response body viewer built on CodeMirror 6: renders only the
+ * viewport-visible lines as DOM, so formatting and syntax highlighting do not
+ * stall navigation regardless of body size (replacing the manual tokenizer +
+ * `<span>` per token and its size-threshold degradation).
  */
 export function ResponseCodeView({
   text,
@@ -262,13 +260,13 @@ export function ResponseCodeView({
   }
   const requestedSearch = useEditorAgentBridge(agentSlot, viewRef, openSearch)
   const formatted = useFormattedText(text, language, partial)
-  // Em JSON, valores ganham destaque ao passar o mouse e podem ser copiados
-  // (ou capturados, com `onCaptureValue`) pelo menu de contexto.
+  // In JSON, values highlight on hover and can be copied (or captured, with
+  // `onCaptureValue`) from the context menu.
   const isJsonRef = useRef(false)
   const onCaptureValueRef = useRef(onCaptureValue)
   const findings = useValueMonitorFindings(formatted, language === 'json', partial, monitors)
   const highlights = findings?.status === 'ready' ? findings.highlights : null
-  // Lidos no hover (tooltip), não capturados na criação da extensão.
+  // Read on hover (tooltip), not captured when creating the extension.
   const monitorsRef = useRef(monitors)
   const translateRef = useRef(t)
   const onMonitorFailedCountRef = useRef(onMonitorFailedCount)
@@ -300,10 +298,10 @@ export function ResponseCodeView({
         drawSelection(),
         highlightActiveLine(),
         highlightActiveLineGutter(),
-        // Margem fora do `position: sticky` padrão: com `lineWrapping` não há
-        // rolagem horizontal para ela acompanhar, e a camada sticky (tão alta
-        // quanto o documento inteiro) deixava de ser repintada em rolagem
-        // rápida de respostas grandes — os números de linha sumiam.
+        // Non-sticky gutter: with `lineWrapping` there is no horizontal scroll
+        // for it to follow, and the sticky layer (as tall as the entire
+        // document) stopped repainting during fast scrolling on large
+        // responses — line numbers would disappear.
         gutters({ fixed: false }),
         selectableLineNumbers(),
         foldGutter(),
@@ -372,23 +370,25 @@ export function ResponseCodeView({
       languageCompartmentRef.current = null
       ariaLabelCompartmentRef.current = null
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- monta uma vez; conteúdo/linguagem são atualizados via dispatch abaixo, não remontagem.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mounts once; content and language are updated via dispatch below, not remounting.
   }, [])
 
-  useEffect(() => {
+  // Layout effect: updates the document before child effects (such as EditorSearch)
+  // apply ranges computed on `formatted`.
+  useLayoutEffect(() => {
     const view = viewRef.current
     if (!view) return
     const current = view.state.doc.toString()
     if (current === formatted) return
-    // Troca só o trecho que mudou: no carregamento progressivo o documento
-    // cresce pelo fim, e substituí-lo inteiro a cada chunk reiniciaria a
-    // rolagem, a seleção e o realce do que já estava na tela.
+    // Replace only the changed suffix: during progressive loading the document
+    // grows at the end, and replacing all of it on every chunk would reset
+    // scroll, selection and highlights for what is already on screen.
     const from = commonPrefixLength(current, formatted)
     view.dispatch({ changes: { from, to: current.length, insert: formatted.slice(from) } })
     if (pendingMemoryRef.current && restoreViewMemory(view, pendingMemoryRef.current)) pendingMemoryRef.current = null
   }, [formatted])
 
-  // Depois da sincronização do documento acima: as faixas valem para `formatted`.
+  // Runs after the document sync above: the ranges apply to `formatted`.
   useEffect(() => {
     viewRef.current?.dispatch({ effects: setMonitorHighlights.of(highlights ?? []) })
   }, [formatted, highlights])
@@ -447,14 +447,14 @@ export function ResponseCodeView({
     try {
       await navigator.clipboard.writeText(textToCopy)
     } catch {
-      // Clipboard indisponível ou sem permissão: o menu apenas se fecha.
+      // Clipboard unavailable or permission denied: the menu simply closes.
     } finally {
       setContextMenu(null)
       viewRef.current?.focus()
     }
   }
 
-  /** Seleciona o valor, abre as dobras que o escondem e rola até ele. */
+  /** Selects the value, unfolds any folded blocks hiding it and scrolls to it. */
   const revealHighlight = (highlight: MonitorHighlight) => {
     const view = viewRef.current
     if (!view) return

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Compartment } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { EditorView, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap } from '@codemirror/view'
@@ -58,20 +58,20 @@ const keymapWithoutCommentKeys = defaultKeymap.filter(
 interface RequestBodyPanelProps {
   value: string
   onChange: (value: string) => void
-  /** Linguagem do editor; JSON por padrão (corpo da requisição). */
+  /** Editor language; JSON by default (request body). */
   language?: CodeLanguage
-  /** Rótulo acessível do editor; o do corpo da requisição por padrão. */
+  /** Accessible label for the editor; defaults to the request body label. */
   label?: string
-  /** Extensões extras do editor (ex.: autocompletar); lidas só na montagem. */
+  /** Extra editor extensions (e.g., autocomplete); read only at mount. */
   extraExtensions?: Extension
-  /** Variáveis do ambiente ativo: com elas, o editor destaca `{{variável}}`,
-   * mostra o valor ao passar o mouse e sugere nomes ao digitar `{{`. Sem elas
-   * (ex.: scripts, que não são interpolados), nada disso é montado. Se o
-   * editor tem ou não esse recurso é decidido na montagem. */
+  /** Active environment variables: when provided, the editor highlights
+   * `{{variable}}`, shows its value on hover and suggests names when typing
+   * `{{`. Without them (e.g., scripts, which are not interpolated), none of
+   * this is mounted. Decided at mount. */
   environmentVariables?: EnvironmentVariableDto[]
-  /** Schema do corpo JSON para sugerir chaves e valores (ADR 0035). Se o
-   * editor tem esse recurso é decidido na montagem (`undefined` = nunca);
-   * depois, `null` só o desliga. */
+  /** JSON body schema for suggesting keys and values (ADR 0035). Whether the
+   * editor has this capability is decided at mount (`undefined` = never);
+   * afterwards, `null` only turns it off. */
   bodySchema?: BodySchema | null
   /** Editor the agent can point at and read the selection from (ADR 0064); read only at mount. */
   agentSlot?: EditorSlot
@@ -88,11 +88,10 @@ interface RequestBodyPanelProps {
 }
 
 /**
- * Editor de corpo da requisição sobre CodeMirror 6 — mesma base do
- * visualizador de resposta (`ResponseCodeView`), agora editável: gutter de
- * números de linha, quebra de linha e destaque de sintaxe JSON ficam
- * corretos mesmo com linhas longas, o que um `<textarea>` simples não
- * consegue sem desativar a quebra automática.
+ * Request body editor built on CodeMirror 6 — shares the same base as the
+ * response viewer (`ResponseCodeView`), here editable: line number gutter,
+ * line wrapping and JSON syntax highlighting stay aligned even on long lines,
+ * which a plain `<textarea>` cannot achieve without disabling word wrap.
  */
 export function RequestBodyPanel({
   value,
@@ -149,7 +148,7 @@ export function RequestBodyPanel({
     shortcutBindingsRef.current = shortcutBindings
   }, [shortcutBindings])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const container = containerRef.current
     if (!container) return
 
@@ -206,10 +205,10 @@ export function RequestBodyPanel({
       ariaLabelCompartmentRef.current = null
       languageCompartmentRef.current = null
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- monta uma vez; valor/idioma/variáveis são sincronizados via dispatch abaixo, não remontagem.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mounts once; value, language and variables are synced via dispatch below, not remounting.
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const view = viewRef.current
     if (!view) return
     if (view.state.doc.toString() === value) return

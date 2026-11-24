@@ -270,4 +270,47 @@ describe('EditorSearch', () => {
 
     expect(screen.getByRole('textbox', { name: 'Texto para localizar' })).toHaveValue('Alpha')
   })
+
+  it('highlights matches and navigates after an off-main-thread response format expands the document', async () => {
+    const raw = `{"items":[{"emojiU":"first"},{"emojiU":"second"}],"pad":"${'x'.repeat(512 * 1024)}"}`
+    const { container } = render(<ResponseCodeView text={raw} language="json" />)
+    const editor = screen.getByRole('textbox', { name: 'Corpo da resposta' })
+
+    fireEvent.keyDown(editor, { key: 'f', ctrlKey: true })
+    const input = screen.getByRole('textbox', { name: 'Texto para localizar' })
+    fireEvent.change(input, { target: { value: 'emojiU' } })
+
+    // Wait for the off-main-thread formatting to replace the single-line raw JSON with multi-line formatted JSON.
+    await vi.waitFor(() => expect(container.querySelectorAll('.cm-line').length).toBeGreaterThan(1))
+
+    expect(screen.getByText('1 de 2')).toBeInTheDocument()
+    expect(container.querySelectorAll('.cm-editor-search-match--active')).toHaveLength(1)
+    expect(container.querySelectorAll('.cm-editor-search-match')).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo resultado' }))
+    expect(screen.getByText('2 de 2')).toBeInTheDocument()
+    expect(container.querySelectorAll('.cm-editor-search-match--active')).toHaveLength(1)
+  })
+
+  it('unfolds a folded block when navigating to a match inside it', async () => {
+    const { container } = render(
+      <ResponseCodeView text='{"first":"emojiU","nested":{"inner":"emojiU"}}' language="json" />,
+    )
+    const foldMarkers = [...container.querySelectorAll<HTMLElement>('.cm-foldGutter .cm-gutterElement')].filter(
+      (element) => element.textContent?.trim() === '⌄',
+    )
+    // Fold the nested object so the second occurrence is hidden.
+    fireEvent.click(foldMarkers[1]!)
+    await vi.waitFor(() => expect(container.querySelector('.cm-foldPlaceholder')).toBeInTheDocument())
+
+    fireEvent.click(screen.getByRole('button', { name: 'Localizar no editor' }))
+    const input = screen.getByRole('textbox', { name: 'Texto para localizar' })
+    fireEvent.change(input, { target: { value: 'emojiU' } })
+    expect(screen.getByText('1 de 2')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo resultado' }))
+    expect(screen.getByText('2 de 2')).toBeInTheDocument()
+    expect(container.querySelector('.cm-foldPlaceholder')).not.toBeInTheDocument()
+    expect(container.querySelectorAll('.cm-editor-search-match--active')).toHaveLength(1)
+  })
 })

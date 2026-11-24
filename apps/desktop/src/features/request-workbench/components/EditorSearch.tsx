@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
+import { foldedRanges, unfoldEffect } from '@codemirror/language'
 import { EditorView } from '@codemirror/view'
 import { useLanguage } from '../../../shared/i18n/use-language'
 import { IconButton } from '../../../shared/ui/IconButton'
@@ -139,9 +140,15 @@ export function EditorSearch({
     if (appliedNonce !== revealedNonceRef.current) {
       revealedNonceRef.current = appliedNonce
       const first = result.matches[0]
-      if (first) view.dispatch({ effects: EditorView.scrollIntoView(first.from, { y: 'center' }) })
+      if (first) {
+        const unfold: ReturnType<typeof unfoldEffect.of>[] = []
+        foldedRanges(view.state).between(first.from, first.to, (from, to) => {
+          unfold.push(unfoldEffect.of({ from, to }))
+        })
+        view.dispatch({ effects: [...unfold, EditorView.scrollIntoView(first.from, { y: 'center' })] })
+      }
     }
-  }, [activeIndex, appliedNonce, isOpen, result.matches, scope, viewRef])
+  }, [activeIndex, appliedNonce, isOpen, result.matches, scope, text, viewRef])
 
   useEffect(() => {
     // The requested index, not the resolved one: with no matches yet (body still formatting) it is kept as it was.
@@ -178,9 +185,15 @@ export function EditorSearch({
     const match = result.matches[nextIndex]
     setRequestedIndex(nextIndex)
     updateEditorSearchHighlights(view, result.matches, nextIndex, scope)
+    const docLength = view.state.doc.length
+    if (match.to > docLength) return
+    const unfold: ReturnType<typeof unfoldEffect.of>[] = []
+    foldedRanges(view.state).between(match.from, match.to, (from, to) => {
+      unfold.push(unfoldEffect.of({ from, to }))
+    })
     view.dispatch({
       selection: { anchor: match.from, head: match.to },
-      effects: EditorView.scrollIntoView(match.from, { y: 'center' }),
+      effects: [...unfold, EditorView.scrollIntoView(match.from, { y: 'center' })],
     })
   }, [activeIndex, result.matches, scope, viewRef])
 

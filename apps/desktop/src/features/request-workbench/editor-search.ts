@@ -209,14 +209,21 @@ export const editorSearchHighlightExtension: Extension = StateField.define<Decor
     for (const effect of transaction.effects) {
       if (!effect.is(setSearchHighlights)) continue
       const { matches, activeIndex, scope } = effect.value
+      const docLength = transaction.state.doc.length
       next = Decoration.set(
         [
-          ...(scope ? [Decoration.mark({ class: 'cm-editor-search-scope' }).range(scope.from, scope.to)] : []),
-          ...matches.map((match, index) =>
-            Decoration.mark({ class: index === activeIndex ? 'cm-editor-search-match--active' : 'cm-editor-search-match' }).range(
-              match.from,
-              match.to,
-            ),
+          ...(scope && scope.from < scope.to && scope.to <= docLength
+            ? [Decoration.mark({ class: 'cm-editor-search-scope' }).range(scope.from, scope.to)]
+            : []),
+          ...matches.flatMap((match, index) =>
+            match.from < match.to && match.to <= docLength
+              ? [
+                  Decoration.mark({ class: index === activeIndex ? 'cm-editor-search-match--active' : 'cm-editor-search-match' }).range(
+                    match.from,
+                    match.to,
+                  ),
+                ]
+              : [],
           ),
         ],
         true,
