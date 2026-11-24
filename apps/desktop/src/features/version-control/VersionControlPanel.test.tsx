@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '../../test-utils'
+import { fireEvent, render, screen, waitFor, within } from '../../test-utils'
 import type { FileStatusDto, WorkspaceLinkDto } from '../../bindings/version-control-types'
 import { useVersionControl } from './use-version-control'
 import { VersionControlPanel } from './VersionControlPanel'
@@ -14,6 +14,7 @@ const getStructuredFileChanges = vi.fn()
 const commitAndPush = vi.fn()
 const pullChanges = vi.fn()
 const resolveConflict = vi.fn()
+const discardChanges = vi.fn()
 const cancelVersionControlOperation = vi.fn()
 
 vi.mock('../../bindings/get-workspace-link', () => ({ getWorkspaceLink: (...a: unknown[]) => getWorkspaceLink(...a) }))
@@ -26,6 +27,7 @@ vi.mock('../../bindings/get-structured-file-changes', () => ({ getStructuredFile
 vi.mock('../../bindings/commit-and-push', () => ({ commitAndPush: (...a: unknown[]) => commitAndPush(...a) }))
 vi.mock('../../bindings/pull-changes', () => ({ pullChanges: (...a: unknown[]) => pullChanges(...a) }))
 vi.mock('../../bindings/resolve-conflict', () => ({ resolveConflict: (...a: unknown[]) => resolveConflict(...a) }))
+vi.mock('../../bindings/discard-changes', () => ({ discardChanges: (...a: unknown[]) => discardChanges(...a) }))
 vi.mock('../../bindings/cancel-version-control-operation', () => ({
   cancelVersionControlOperation: (...a: unknown[]) => cancelVersionControlOperation(...a),
 }))
@@ -55,7 +57,7 @@ function Harness({ embedded = false }: { embedded?: boolean }) {
 
 beforeEach(() => {
   for (const mock of [
-    getWorkspaceLink, getVersionStatus, getLocalVersionStatus, linkWorkspace, unlinkWorkspace, getFileDiff, getStructuredFileChanges, commitAndPush, pullChanges, resolveConflict, cancelVersionControlOperation,
+    getWorkspaceLink, getVersionStatus, getLocalVersionStatus, linkWorkspace, unlinkWorkspace, getFileDiff, getStructuredFileChanges, commitAndPush, pullChanges, resolveConflict, discardChanges, cancelVersionControlOperation,
     onFilesChanged, onOpenSettings, onPull, onResolveConflict, ]) {
     mock.mockReset()
   }
@@ -403,5 +405,60 @@ describe('VersionControlPanel — vinculado', () => {
 
     expect(await screen.findByText(/Este workspace ainda não usa Git/)).toBeInTheDocument()
     expect(unlinkWorkspace).toHaveBeenCalledWith(ROOT)
+  })
+})
+
+describe('VersionControlPanel — discarding changes', () => {
+  const twoRequests = {
+    name: 'alcy-collections.json', localRevision: 'local', remoteRevision: 'remote', supportsPartial: true,
+    items: [
+      { id: 'request:1', parentId: null, label: 'One', itemKind: 'request', changeKind: 'modified', fields: [], dependencies: [] },
+      { id: 'request:2', parentId: null, label: 'Two', itemKind: 'request', changeKind: 'added', fields: [], dependencies: [] },
+    ],
+  }
+
+  beforeEach(() => {
+    getWorkspaceLink.mockResolvedValue({ ok: true, value: link })
+    discardChanges.mockResolvedValue({ ok: true, value: { localFileChanged: true, localRevision: 'after' } })
+  })
+
+  it('discards a whole file after confirmation and reloads it', async () => {
+    getVersionStatus.mockResolvedValue(status([{ name: 'alcy-flows.json', state: 'localModified', localRevision: 'local' }]))
+    render(<Harness />)
+
+    const discard = await screen.findByRole('button', { name: 'Descartar alterações de Flows' })
+    await waitFor(() => expect(discard).toBeEnabled())
+    fireEvent.click(discard)
+    expect(discardChanges).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByRole('button', { name: 'Descartar' }))
+
+    await waitFor(() => expect(discardChanges).toHaveBeenCalledWith(ROOT, expect.any(String), 'alcy-flows.json', [], 'local'))
+    await waitFor(() => expect(onFilesChanged).toHaveBeenCalledWith(['alcy-flows.json']))
+  })
+
+  it('discards a single item of a structured file', async () => {
+    getVersionStatus.mockResolvedValue(status([{ name: 'alcy-collections.json', state: 'localModified', localRevision: 'local' }]))
+    getStructuredFileChanges.mockResolvedValue({ ok: true, value: twoRequests })
+    render(<Harness />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Expandir alterações de alcy-collections.json' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Descartar alterações de One' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Descartar' }))
+
+    await waitFor(() => expect(discardChanges).toHaveBeenCalledWith(ROOT, expect.any(String), 'alcy-collections.json', ['request:1'], 'local'))
+  })
+
+  it('discards only the unstaged items of a file split between sections', async () => {
+    getVersionStatus.mockResolvedValue(status([{ name: 'alcy-collections.json', state: 'localModified', localRevision: 'local' }]))
+    getStructuredFileChanges.mockResolvedValue({ ok: true, value: twoRequests })
+    render(<Harness />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Expandir alterações de alcy-collections.json' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Preparar One' }))
+    const changes = (await screen.findByRole('heading', { name: /Alterações/ })).closest('section') as HTMLElement
+    fireEvent.click(within(changes).getByRole('button', { name: 'Descartar alterações de Coleções' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Descartar' }))
+
+    await waitFor(() => expect(discardChanges).toHaveBeenCalledWith(ROOT, expect.any(String), 'alcy-collections.json', ['request:2'], 'local'))
   })
 })

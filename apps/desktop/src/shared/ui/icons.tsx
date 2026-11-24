@@ -447,6 +447,16 @@ export function RefreshIcon(props: IconProps) {
   )
 }
 
+/** Discard (undo) uncommitted changes. */
+export function DiscardIcon(props: IconProps) {
+  return (
+    <svg {...svgProps(props)}>
+      <polyline points="6 9.33 2.67 6 6 2.67" />
+      <path d="M2.67 6h7a3.67 3.67 0 0 1 0 7.33H7.33" />
+    </svg>
+  )
+}
+
 /** Pull changes from the remote branch. */
 export function GitPullIcon(props: IconProps) {
   return (

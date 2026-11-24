@@ -33,6 +33,7 @@ export function fakeVersionControl(overrides: Partial<VersionControl> = {}): Ver
     pull: async () => ({ ok: true }),
     push: async () => ({ ok: true }),
     resolve: async () => ({ ok: true }),
+    discard: async () => ({ ok: true }),
     clearMessages: () => {},
     ...overrides,
   }

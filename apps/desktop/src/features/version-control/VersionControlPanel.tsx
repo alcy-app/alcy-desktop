@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { cancelVersionControlOperation } from '../../bindings/cancel-version-control-operation'
 import { getStructuredFileChanges } from '../../bindings/get-structured-file-changes'
 import type { ChangedItemDto, FileState, FileStatusDto, StructuredFileChangesDto } from '../../bindings/version-control-types'
 import { versionControlErrorMessage } from '../../shared/version-control-error-message'
 import { useLanguage } from '../../shared/i18n/use-language'
 import { Button } from '../../shared/ui/Button'
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon, FlowIcon, FolderIcon, GitIcon, MockServerIcon, MonitorIcon, RefreshIcon, SendIcon, Spinner, VariablesIcon } from '../../shared/ui/icons'
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon, DiscardIcon, FlowIcon, FolderIcon, GitIcon, MockServerIcon, MonitorIcon, RefreshIcon, SendIcon, Spinner, VariablesIcon } from '../../shared/ui/icons'
 import { IconButton } from '../../shared/ui/IconButton'
 import { Input } from '../../shared/ui/Input'
 import { InlineAlert } from '../../shared/ui/InlineAlert'
@@ -28,6 +29,8 @@ type SectionKind = 'upcoming' | 'staged' | 'changes'
 type CollapsibleSection = 'conflicts' | SectionKind
 
 type DetailEntry = { key: string; value: StructuredFileChangesDto }
+/** A discard waiting for confirmation: `itemIds` empty discards the whole file. */
+type DiscardRequest = { fileName: string; itemIds: string[]; expectedLocalRevision: string | null; description: string }
 type DetailRequest = { key: string; operationId: string; promise: Promise<StructuredFileChangesDto | null> }
 
 export interface VersionReviewTarget {
@@ -86,6 +89,7 @@ function LinkedView({ rootPath, vc, onOpenSettings, onReview, onPull, onResolveC
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [collapsed, setCollapsed] = useState<Set<CollapsibleSection>>(new Set())
   const [loadError, setLoadError] = useState<{ key: string; message: string } | null>(null)
+  const [pendingDiscard, setPendingDiscard] = useState<DiscardRequest | null>(null)
   const [inlineReview, setInlineReview] = useState<{ name: string; direction: 'outgoing' | 'incoming' } | null>(null)
   const gitEntry = useGitState(rootPath, vc.link !== null, `${vc.gitVersion}:${vc.statusVersion}`)
   const gitState = gitEntry?.state ?? null
@@ -210,6 +214,14 @@ function LinkedView({ rootPath, vc, onOpenSettings, onReview, onPull, onResolveC
     vc.stageItem(detail, itemId, completeDetails)
   }
 
+  const confirmDiscard = () => {
+    if (!pendingDiscard) return
+    setPendingDiscard(null)
+    void vc.discard(pendingDiscard.fileName, pendingDiscard.itemIds, pendingDiscard.expectedLocalRevision)
+  }
+  // Discarding during a pending merge would rewrite files the merge is about to commit.
+  const onDiscard = merging ? undefined : setPendingDiscard
+
   const commitPlaceholder = gitState ? t('vc.git.commitPlaceholder', { branch: gitState.branch }) : t('vc.commit.messagePlaceholder')
 
   return <div className="vc-linked">
@@ -243,10 +255,19 @@ function LinkedView({ rootPath, vc, onOpenSettings, onReview, onPull, onResolveC
       </section>}
 
       {upcomingFiles.length > 0 && <ChangeSection kind="upcoming" files={upcomingFiles} details={details} detailLoading={loadingDetailNames} expanded={expanded} collapsed={collapsed.has('upcoming')} vc={vc} onToggle={() => toggleSection('upcoming')} onToggleFile={toggleFile} onLoadDetail={loadDetail} onStageItem={stageItemWithDependencies} onReview={openReview} onPull={onPull} />}
-      {stagedFiles.length > 0 && <ChangeSection kind="staged" files={stagedFiles} details={details} detailLoading={loadingDetailNames} expanded={expanded} collapsed={collapsed.has('staged')} vc={vc} onToggle={() => toggleSection('staged')} onToggleFile={toggleFile} onLoadDetail={loadDetail} onStageItem={stageItemWithDependencies} onReview={openReview} />}
-      {changedFiles.length > 0 && <ChangeSection kind="changes" files={changedFiles} details={details} detailLoading={loadingDetailNames} expanded={expanded} collapsed={collapsed.has('changes')} vc={vc} onToggle={() => toggleSection('changes')} onToggleFile={toggleFile} onLoadDetail={loadDetail} onStageItem={stageItemWithDependencies} onReview={openReview} />}
+      {stagedFiles.length > 0 && <ChangeSection kind="staged" files={stagedFiles} details={details} detailLoading={loadingDetailNames} expanded={expanded} collapsed={collapsed.has('staged')} vc={vc} onToggle={() => toggleSection('staged')} onToggleFile={toggleFile} onLoadDetail={loadDetail} onStageItem={stageItemWithDependencies} onReview={openReview} onDiscard={onDiscard} />}
+      {changedFiles.length > 0 && <ChangeSection kind="changes" files={changedFiles} details={details} detailLoading={loadingDetailNames} expanded={expanded} collapsed={collapsed.has('changes')} vc={vc} onToggle={() => toggleSection('changes')} onToggleFile={toggleFile} onLoadDetail={loadDetail} onStageItem={stageItemWithDependencies} onReview={openReview} onDiscard={onDiscard} />}
 
       {vc.summary === 'clean' && !vc.checking && conflicts.length === 0 && upcomingFiles.length === 0 && localFiles.length === 0 && <p className="vc-clean-state">{t('vc.changes.empty')}</p>}
+      {pendingDiscard && <ConfirmDialog
+        title={t('vc.discard.title')}
+        description={pendingDiscard.description}
+        confirmLabel={t('vc.discard.action')}
+        cancelLabel={t('vc.cancel')}
+        closeAriaLabel={t('vc.cancel')}
+        onCancel={() => setPendingDiscard(null)}
+        onConfirm={confirmDiscard}
+      />}
       {inlineReview && <DiffView rootPath={rootPath} fileName={inlineReview.name} version={vc.files} remoteRevision={vc.files.find((file) => file.name === inlineReview.name)?.remoteRevision} direction={inlineReview.direction} onClose={() => setInlineReview(null)} />}
       </div>
       {gitState && <GitHistory rootPath={rootPath} vc={vc} state={gitState} onReview={onReview} reloadKey={`${vc.gitVersion}:${gitState.branch}:${vc.files.map((file) => `${file.name}:${file.remoteRevision ?? ''}`).join('|')}`} />}
@@ -268,9 +289,11 @@ interface ChangeSectionProps {
   onStageItem: (detail: StructuredFileChangesDto, itemId: string) => Promise<void>
   onReview: (file: FileStatusDto, item: ChangedItemDto | null, direction: 'outgoing' | 'incoming') => void
   onPull?: () => void
+  /** Asks to discard changes; absent where they cannot be discarded. */
+  onDiscard?: (request: DiscardRequest) => void
 }
 
-function ChangeSection({ kind, files, details, detailLoading, expanded, collapsed, vc, onToggle, onToggleFile, onLoadDetail, onStageItem, onReview, onPull }: ChangeSectionProps) {
+function ChangeSection({ kind, files, details, detailLoading, expanded, collapsed, vc, onToggle, onToggleFile, onLoadDetail, onStageItem, onReview, onPull, onDiscard }: ChangeSectionProps) {
   const { t } = useLanguage()
   const direction = kind === 'upcoming' ? 'incoming' : 'outgoing'
   return <section className={`vc-change-section vc-change-section--${kind}`}>
@@ -281,12 +304,12 @@ function ChangeSection({ kind, files, details, detailLoading, expanded, collapse
       {kind === 'changes' && files.length > 0 && <button type="button" className="vc-section-action" onClick={() => void Promise.all(files.map((file) => onLoadDetail(file.name))).then((loaded) => loaded.forEach((detail) => detail && vc.stageFile(detail)))}>{t('vc.stage.stageAll')}</button>}
     </header>
     {!collapsed && (files.length === 0 ? <p className="vc-section-empty">{t(`vc.sections.${kind}Empty`)}</p> : <ul className="vc-change-tree" aria-label={t('vc.changes.listAria')}>
-      {files.map((file) => <ChangeFile key={file.name} kind={kind} file={file} detail={details[file.name]} detailLoading={detailLoading.has(file.name)} allDetails={details} selection={vc.staged[file.name]} expanded={expanded.has(file.name)} vc={vc} onLoadDetail={onLoadDetail} onStageItem={onStageItem} onToggle={() => onToggleFile(file.name)} onReview={(item) => onReview(file, item, direction)} />)}
+      {files.map((file) => <ChangeFile key={file.name} kind={kind} file={file} detail={details[file.name]} detailLoading={detailLoading.has(file.name)} allDetails={details} selection={vc.staged[file.name]} expanded={expanded.has(file.name)} vc={vc} onLoadDetail={onLoadDetail} onStageItem={onStageItem} onToggle={() => onToggleFile(file.name)} onReview={(item) => onReview(file, item, direction)} onDiscard={onDiscard} />)}
     </ul>)}
   </section>
 }
 
-function ChangeFile({ kind, file, detail, detailLoading, allDetails, selection, expanded, vc, onLoadDetail, onStageItem, onToggle, onReview }: {
+function ChangeFile({ kind, file, detail, detailLoading, allDetails, selection, expanded, vc, onLoadDetail, onStageItem, onToggle, onReview, onDiscard }: {
   kind: SectionKind
   file: FileStatusDto
   detail?: StructuredFileChangesDto
@@ -299,18 +322,41 @@ function ChangeFile({ kind, file, detail, detailLoading, allDetails, selection, 
   onStageItem: (detail: StructuredFileChangesDto, itemId: string) => Promise<void>
   onToggle: () => void
   onReview: (item: ChangedItemDto | null) => void
+  onDiscard?: (request: DiscardRequest) => void
 }) {
   const { t } = useLanguage()
   const pageKey = `${detail?.localRevision ?? ''}:${detail?.remoteRevision ?? ''}`
   const [page, setPage] = useState({ key: pageKey, count: DETAIL_PAGE_SIZE })
   const visibleCount = page.key === pageKey ? page.count : DETAIL_PAGE_SIZE
   const stagedIds = new Set(selection?.itemIds ?? [])
-  const items = detail?.items.filter((item) => kind === 'upcoming' || (kind === 'staged' ? selection?.wholeFile || stagedIds.has(item.id) : !selection?.wholeFile && !stagedIds.has(item.id))) ?? []
+  const inSection = (item: ChangedItemDto) => kind === 'upcoming' || (kind === 'staged' ? selection?.wholeFile || stagedIds.has(item.id) : !selection?.wholeFile && !stagedIds.has(item.id))
+  const items = detail?.items.filter(inSection) ?? []
   const visibleItems = items.slice(0, visibleCount)
   const canExpand = Boolean(detail?.supportsPartial && items.length > 0)
   const action = kind === 'upcoming' ? null : kind === 'staged'
     ? <StageButton label={t('vc.stage.unstageFile', { file: file.name })} onClick={() => vc.unstageFile(file.name, allDetails)}>−</StageButton>
     : <StageButton label={t('vc.stage.stageFile', { file: file.name })} disabled={detailLoading} onClick={() => void onLoadDetail(file.name).then((loaded) => loaded && vc.stageFile(loaded))}>+</StageButton>
+  const discardable = onDiscard !== undefined && kind !== 'upcoming'
+  // A file split between the staged and changes sections discards only the
+  // items listed here; otherwise the whole file goes back as committed.
+  const discardFile = () => void onLoadDetail(file.name).then((loaded) => {
+    const listed = loaded?.supportsPartial && file.state !== 'localDeleted' ? loaded.items.filter(inSection) : []
+    const partial = loaded !== null && listed.length > 0 && listed.length < loaded.items.length
+    onDiscard?.({
+      fileName: file.name,
+      itemIds: partial ? listed.map((item) => item.id) : [],
+      expectedLocalRevision: loaded?.localRevision ?? file.localRevision ?? null,
+      description: partial
+        ? t('vc.discard.confirmFileItems', { count: listed.length, file: fileLabel(file.name) })
+        : t('vc.discard.confirmFile', { file: fileLabel(file.name) }),
+    })
+  })
+  const discardItem = (loaded: StructuredFileChangesDto, item: ChangedItemDto) => onDiscard?.({
+    fileName: file.name,
+    itemIds: [item.id],
+    expectedLocalRevision: loaded.localRevision,
+    description: t('vc.discard.confirmItem', { item: item.label }),
+  })
   const disclosureLabel = t(expanded ? 'vc.changes.collapseFile' : 'vc.changes.expandFile', { file: file.name })
   const disclosureTooltip = useTooltip(disclosureLabel)
 
@@ -321,17 +367,23 @@ function ChangeFile({ kind, file, detail, detailLoading, allDetails, selection, 
         : <span className="vc-disclosure-spacer" aria-hidden="true" />}
       <button type="button" className="vc-tree-label" onClick={() => onReview(null)}><span>{fileLabel(file.name)}</span><small className="vc-file-name">{file.name}</small></button>
       <span className="vc-file-badge" data-state={file.state}>{STATE_MARKERS[file.state]}</span>
-      {action}
+      {kind !== 'upcoming' && <span className="vc-row-actions">
+        {discardable && <StageButton label={t('vc.discard.file', { file: fileLabel(file.name) })} disabled={vc.busy !== null || detailLoading} onClick={discardFile}><DiscardIcon size={13} /></StageButton>}
+        {action}
+      </span>}
     </div>
     {expanded && detail && <ul className="vc-tree-items">{visibleItems.map((item) => <li key={item.id}>
       <button type="button" className="vc-tree-item-label" onClick={() => onReview(item)}><span className="vc-tree-item-icon">{entityIcon(item.itemKind)}</span><span className="vc-tree-item-copy"><span>{item.label}</span><small>{t(itemKindLabelKey(item.itemKind))} · {t(`vc.change.${item.changeKind}`)}</small>{item.dependencies.length > 0 && <em>{t('vc.stage.includesDependencies', { count: item.dependencies.length })}</em>}</span></button>
-      {kind === 'staged' && <StageButton label={t('vc.stage.unstageItem', { item: item.label })} onClick={() => vc.unstageItem(detail, item.id, allDetails)}>−</StageButton>}
-      {kind === 'changes' && <StageButton label={t('vc.stage.stageItem', { item: item.label })} onClick={() => void onStageItem(detail, item.id)}>+</StageButton>}
+      {kind !== 'upcoming' && <span className="vc-row-actions">
+        {discardable && file.state !== 'localDeleted' && <StageButton label={t('vc.discard.item', { item: item.label })} disabled={vc.busy !== null} onClick={() => discardItem(detail, item)}><DiscardIcon size={13} /></StageButton>}
+        {kind === 'staged' && <StageButton label={t('vc.stage.unstageItem', { item: item.label })} onClick={() => vc.unstageItem(detail, item.id, allDetails)}>−</StageButton>}
+        {kind === 'changes' && <StageButton label={t('vc.stage.stageItem', { item: item.label })} onClick={() => void onStageItem(detail, item.id)}>+</StageButton>}
+      </span>}
     </li>)}{items.length > visibleCount && <li><button type="button" className="vc-section-action" onClick={() => setPage({ key: pageKey, count: visibleCount + DETAIL_PAGE_SIZE })}>{t('vc.changes.loadMore')}</button></li>}</ul>}
   </li>
 }
 
-function StageButton({ label, disabled, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: string }) {
+function StageButton({ label, disabled, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   const { triggerProps, tooltip } = useTooltip(label)
   return <><button type="button" className="vc-stage-button" aria-label={label} {...triggerProps} disabled={disabled} onClick={onClick}>{children}</button>{tooltip}</>
 }

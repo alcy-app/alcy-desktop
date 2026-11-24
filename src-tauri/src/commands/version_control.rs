@@ -3,9 +3,10 @@ use std::path::PathBuf;
 use alcy_app::{
     ChangeSelection, ConflictSide, DiffLineKind, FileDiff, ItemChangeKind, ItemResolution,
     RemoteRepository, Resolution, ResolutionPreviewInput, StructuredFileChanges, WorkspaceFiles,
-    file_diff, local_file_status, preview_conflict_resolution as run_resolution_preview,
-    preview_pull as run_preview_pull, pull_changes as run_pull, push_selected_changes,
-    resolve_conflict as run_resolve, structured_file_changes_from_content, version_status,
+    discard_changes as run_discard, file_diff, local_file_status,
+    preview_conflict_resolution as run_resolution_preview, preview_pull as run_preview_pull,
+    pull_changes as run_pull, push_selected_changes, resolve_conflict as run_resolve,
+    structured_file_changes_from_content, version_status,
 };
 use alcy_domain::{FileState, WorkspaceLink};
 use alcy_git::{WorkspaceRemote, init_workspace};
@@ -412,6 +413,27 @@ pub struct ResolveConflictInput {
     pub operation_id: String,
     pub file_name: String,
     pub resolution: ResolutionDto,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiscardChangesInput {
+    pub root_path: String,
+    pub operation_id: String,
+    pub file_name: String,
+    /// Entities to put back as committed; empty reverts the whole file.
+    #[serde(default)]
+    pub item_ids: Vec<String>,
+    /// Working copy the caller saw (`None` when the file is deleted).
+    pub expected_local_revision: Option<String>,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DiscardResultDto {
+    pub local_file_changed: bool,
+    /// Hash of the working copy left behind (`None` when deleted).
+    pub local_revision: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -985,6 +1007,45 @@ pub async fn resolve_conflict(
     }
     .await;
     crate::logging::logged("alcy::vc", "resolver conflito", result)
+}
+
+/// Discards uncommitted changes of a file, or of some of its entities,
+/// putting them back as the current commit has them.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn discard_changes(
+    input: DiscardChangesInput,
+    coordinator: State<'_, WorkspaceOperationCoordinator>,
+    files_view: State<'_, VersionControlFiles>,
+    registry: State<'_, ExecutionRegistry>,
+    git: State<'_, LocalGitProvider>,
+) -> Result<DiscardResultDto, RemoteCommandError> {
+    let result: Result<DiscardResultDto, RemoteCommandError> = async {
+        let root = PathBuf::from(&input.root_path);
+        let _workspace_guard = coordinator.write(&root).await;
+        let link = load_link(&WorkspaceLinkStore::new(root.clone()))?;
+        let remote = git.remote(&root)?;
+        let files = files_view.open(root)?;
+        let discarded = cancellable(&registry, &input.operation_id, async {
+            run_discard(
+                &files,
+                &remote,
+                &link,
+                &input.file_name,
+                &input.item_ids,
+                input.expected_local_revision.as_deref(),
+            )
+            .await
+            .map_err(RemoteCommandError::from)
+        })
+        .await?;
+        Ok(DiscardResultDto {
+            local_file_changed: discarded.rewrote,
+            local_revision: discarded.local_revision,
+        })
+    }
+    .await;
+    crate::logging::logged("alcy::vc", "descartar alterações", result)
 }
 
 #[cfg(test)]

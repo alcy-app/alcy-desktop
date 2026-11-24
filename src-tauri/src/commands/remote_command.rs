@@ -173,7 +173,8 @@ impl From<VersionControlError> for RemoteCommandError {
             | VersionControlError::NotInConflict(_)
             | VersionControlError::ManifestRemoval
             | VersionControlError::InvalidStructuredFile(_)
-            | VersionControlError::PartialResolutionUnsupported(_) => Self::Invalid {
+            | VersionControlError::PartialResolutionUnsupported(_)
+            | VersionControlError::PartialRevertUnsupported(_) => Self::Invalid {
                 message: error.to_string(),
             },
             VersionControlError::StaleSelection => Self::Conflict,

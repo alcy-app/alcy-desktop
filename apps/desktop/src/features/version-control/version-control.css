@@ -331,10 +331,12 @@
 .vc-change-section--conflicts .vc-section-header h3 { color: var(--error); }
 .vc-conflict-row { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) 0; border-top: 1px solid var(--border-subtle); }
 .vc-conflict-row .vc-tree-label { padding-left: 0; }
-.vc-tree-file-row { grid-template-columns: 20px minmax(0, 1fr) 22px 26px; }
+.vc-tree-file-row { grid-template-columns: 20px minmax(0, 1fr) 22px auto; }
 .vc-stage-button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--text-muted); font: 600 var(--font-size-md)/1 var(--font-mono); }
 .vc-stage-button:hover:not(:disabled) { border-color: var(--border); background: var(--surface-overlay); color: var(--text); }
-.vc-tree-items li { grid-template-columns: minmax(0, 1fr) 26px; }
+.vc-tree-items li { grid-template-columns: minmax(0, 1fr) auto; }
+/* Discard and stage buttons of a file or item row, side by side. */
+.vc-row-actions { display: inline-flex; align-items: center; justify-self: end; gap: 2px; }
 /* Prefixed with `.vc-tree-items` to beat the generic `.vc-tree-items button` rule above —
    without this the label became a flex column and long titles ran under the stage button. */
 .vc-tree-items .vc-tree-item-label { display: grid; min-width: 0; overflow: hidden; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: var(--space-1); padding: var(--space-1) 0; border: 0; background: transparent; color: var(--text); text-align: left; }

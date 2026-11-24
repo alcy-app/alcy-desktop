@@ -2660,6 +2660,13 @@ const en: Record<TranslationKey, string> = {
   'vc.stage.unstageItem': 'Unstage {item}',
   'vc.stage.includesDependencies': 'Includes {count} changed dependency/dependencies',
   'vc.stage.invalidated': 'Staging for {file} was cleared because its content changed.',
+  'vc.discard.title': 'Discard changes',
+  'vc.discard.action': 'Discard',
+  'vc.discard.file': 'Discard changes to {file}',
+  'vc.discard.item': 'Discard changes to {item}',
+  'vc.discard.confirmFile': 'Discard the uncommitted changes to {file}? The file goes back to how it is in the last commit. This cannot be undone.',
+  'vc.discard.confirmFileItems': 'Discard the {count} changes to {file} listed in this section? They go back to how they are in the last commit. This cannot be undone.',
+  'vc.discard.confirmItem': 'Discard the uncommitted changes to {item}? It goes back to how it is in the last commit. This cannot be undone.',
 
   'vc.state.clean': 'In sync',
   'vc.state.localAdded': 'New',

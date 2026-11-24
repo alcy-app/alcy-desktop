@@ -11,6 +11,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Opção para sempre abrir itens da barra lateral em novas abas, mantendo as abas abertas anteriormente.
 - **Git**: os ambientes entram nos commits e chegam completos a quem clonar o workspace. A opção vem marcada ao iniciar o Git e, num repositório que ainda não os versiona, fica em "Versionar ambientes", no menu do repositório.
 - **Git**: mock servers, documentos e os arquivos usados pelos flows (como datasets) também entram nos commits e chegam a quem clonar ou fizer pull.
+- **Git**: botão para descartar alterações não commitadas, tanto de um arquivo inteiro (como Coleções) quanto de um item só (uma requisição, pasta, flow ou ambiente), que volta a ficar como no último commit.
 - Botão para formatar o body raw em JSON ou XML, mantendo comentários e variáveis `{{nome}}` como estão.
 - Menu de botão direito no editor do body, com Copiar, Colar e comentar a linha, o texto selecionado ou tudo.
 - Copiar e colar na árvore de collections: Ctrl+C copia as pastas e requisições selecionadas e Ctrl+V cola uma cópia na collection ou pasta clicada.

@@ -2654,6 +2654,13 @@ const ptBR = {
   'vc.stage.unstageItem': 'Retirar {item} da preparação',
   'vc.stage.includesDependencies': 'Inclui {count} dependência(s) alterada(s)',
   'vc.stage.invalidated': 'A preparação de {file} foi retirada porque o conteúdo mudou.',
+  'vc.discard.title': 'Descartar alterações',
+  'vc.discard.action': 'Descartar',
+  'vc.discard.file': 'Descartar alterações de {file}',
+  'vc.discard.item': 'Descartar alterações de {item}',
+  'vc.discard.confirmFile': 'Descartar as alterações não commitadas de {file}? O arquivo volta a ficar como no último commit. Isso não pode ser desfeito.',
+  'vc.discard.confirmFileItems': 'Descartar as {count} alterações de {file} listadas nesta seção? Elas voltam a ficar como no último commit. Isso não pode ser desfeito.',
+  'vc.discard.confirmItem': 'Descartar as alterações não commitadas de {item}? Ele volta a ficar como no último commit. Isso não pode ser desfeito.',
 
   'vc.state.clean': 'Sincronizado',
   'vc.state.localAdded': 'Novo',

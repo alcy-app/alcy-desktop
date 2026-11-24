@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { cancelVersionControlOperation } from '../../bindings/cancel-version-control-operation'
 import { commitAndPush } from '../../bindings/commit-and-push'
+import { discardChanges } from '../../bindings/discard-changes'
 import type { ChangeSelectionDto, FileStatusDto, VersionControlCommandError, ResolutionInput, StructuredFileChangesDto, WorkspaceLinkDto } from '../../bindings/version-control-types'
 import { getLocalVersionStatus } from '../../bindings/get-local-version-status'
 import { getVersionStatus } from '../../bindings/get-version-status'
@@ -21,7 +22,7 @@ const FOCUS_REFRESH_MIN_INTERVAL_MS = 30_000
  * verificar — agrupa vários arquivos salvos em sequência numa única consulta. */
 const LOCAL_CHANGE_DEBOUNCE_MS = 1_000
 
-export type VersionBusy = 'link' | 'pull' | 'push' | 'resolve' | 'git'
+export type VersionBusy = 'link' | 'pull' | 'push' | 'resolve' | 'discard' | 'git'
 
 export type LinkParams = { includeEnvironments: boolean }
 
@@ -341,6 +342,33 @@ export function useVersionControl(rootPath: string, onFilesChanged: (names: stri
     [refresh, rootPath, runAction],
   )
 
+  /** Discards uncommitted changes of a file (all of them when `itemIds` is
+   * empty) and keeps the rest of that file's staged selection valid. */
+  const discard = useCallback(
+    async (fileName: string, itemIds: string[], expectedLocalRevision: string | null) => {
+      const result = await runAction(
+        'discard',
+        (operationId) => discardChanges(rootPath, operationId, fileName, itemIds, expectedLocalRevision),
+        (discarded) => {
+          if (discarded.localFileChanged) onFilesChangedRef.current([fileName])
+          setStaged((current) => {
+            const existing = current[fileName]
+            if (!existing) return current
+            const next = { ...current }
+            const remaining = existing.itemIds.filter((id) => !itemIds.includes(id))
+            if (itemIds.length === 0 || discarded.localRevision === null || (!existing.wholeFile && remaining.length === 0)) delete next[fileName]
+            else next[fileName] = { ...existing, itemIds: remaining, expectedLocalRevision: discarded.localRevision }
+            return next
+          })
+          return null
+        },
+      )
+      if (result.ok) void refresh()
+      return result
+    },
+    [refresh, rootPath, runAction],
+  )
+
   /** Runs a git operation (branch, merge, pull…) exclusively, then reloads
    * the files it rewrote (`rewritten`) and the status. */
   const runGit = useCallback(
@@ -505,6 +533,7 @@ export function useVersionControl(rootPath: string, onFilesChanged: (names: stri
       pull,
       push,
       resolve,
+      discard,
       clearMessages,
     }),
     [
@@ -537,6 +566,7 @@ export function useVersionControl(rootPath: string, onFilesChanged: (names: stri
       pull,
       push,
       resolve,
+      discard,
       clearMessages,
     ],
   )

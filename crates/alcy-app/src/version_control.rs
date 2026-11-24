@@ -133,6 +133,10 @@ pub enum VersionControlError {
     IncompleteResolution(String),
     #[error("{0} não permite resolução de conflito por item")]
     PartialResolutionUnsupported(String),
+    /// Reverting only the chosen entities would lose or duplicate others:
+    /// the whole file has to be reverted instead.
+    #[error("não é possível desfazer só esses itens de {0}; desfaça o arquivo inteiro")]
+    PartialRevertUnsupported(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -843,6 +847,208 @@ fn compose_selection(
         .map_err(|_| VersionControlError::InvalidStructuredFile(name.to_string()))
 }
 
+/// Changed entities reverted along with `ids`: an entity added locally takes
+/// its local children with it (added ones are removed, moved-in ones go back
+/// to their committed place), and an entity deleted locally comes back with
+/// the committed children that were deleted along with it.
+fn revert_closure(
+    ids: &[String],
+    head_items: &BTreeMap<String, FlatItem>,
+    local_items: &BTreeMap<String, FlatItem>,
+) -> HashSet<String> {
+    let changed = changed_item_ids(head_items, local_items);
+    let mut selected = HashSet::new();
+    let mut pending = ids.to_vec();
+    while let Some(id) = pending.pop() {
+        if !changed.contains(&id) || !selected.insert(id.clone()) {
+            continue;
+        }
+        let deleted = match (head_items.contains_key(&id), local_items.contains_key(&id)) {
+            (false, true) => false,
+            (true, false) => true,
+            _ => continue,
+        };
+        let children_side = if deleted { head_items } else { local_items };
+        pending.extend(
+            children_side
+                .iter()
+                .filter(|(key, item)| {
+                    item.parent_id.as_deref() == Some(id.as_str())
+                        && !(deleted && local_items.contains_key(*key))
+                })
+                .map(|(key, _)| key.clone()),
+        );
+    }
+    selected
+}
+
+/// Rebuilds the working copy with the selected entities as committed: their
+/// own fields and place come from `head`, their children keep following the
+/// working copy (each child is reverted only when selected too).
+struct ItemRevert<'a> {
+    selected: &'a HashSet<String>,
+    head: &'a BTreeMap<String, FlatItem>,
+    local: &'a BTreeMap<String, FlatItem>,
+}
+
+impl ItemRevert<'_> {
+    /// `restored` marks a subtree copied from `head` (an entity deleted
+    /// locally): its children that still live elsewhere in the working copy
+    /// stay there instead of coming back twice.
+    fn node(
+        &self,
+        node: &Map<String, Value>,
+        head: Option<&Value>,
+        restored: bool,
+    ) -> Map<String, Value> {
+        let mut result = node.clone();
+        let head_object = head.and_then(Value::as_object);
+        let names: std::collections::BTreeSet<&String> = node
+            .keys()
+            .chain(head_object.into_iter().flat_map(Map::keys))
+            .collect();
+        for name in names {
+            let Some(kind) = entity_kind(name) else {
+                continue;
+            };
+            if node.get(name).is_some_and(|value| !value.is_array()) {
+                continue;
+            }
+            let key_of = |child: &Value| {
+                child
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .map(|id| format!("{kind}:{id}"))
+            };
+            let local_children = node.get(name).and_then(Value::as_array);
+            let head_children = head_object
+                .and_then(|object| object.get(name))
+                .and_then(Value::as_array);
+            let head_keys: HashSet<String> = head_children
+                .into_iter()
+                .flatten()
+                .filter_map(key_of)
+                .collect();
+            let mut kept = HashSet::new();
+            let mut children = Vec::new();
+            for child in local_children.into_iter().flatten() {
+                let Some(key) = key_of(child) else {
+                    children.push(child.clone());
+                    continue;
+                };
+                let selected = self.selected.contains(&key);
+                // Added here, or moved here: its committed place is elsewhere.
+                if selected && !head_keys.contains(&key) {
+                    continue;
+                }
+                if restored && !selected && self.local.contains_key(&key) {
+                    continue;
+                }
+                children.push(self.entity(child, &key, selected, restored));
+                kept.insert(key);
+            }
+            for (index, child) in head_children.into_iter().flatten().enumerate() {
+                let Some(key) = key_of(child) else {
+                    continue;
+                };
+                if !self.selected.contains(&key) || kept.contains(&key) {
+                    continue;
+                }
+                let entity = match self.local.get(&key) {
+                    // Moved away locally: back here, with its local children.
+                    Some(local) => self.entity(&local.value, &key, true, false),
+                    // Deleted locally: back as committed.
+                    None => self.entity(child, &key, true, true),
+                };
+                children.insert(index.min(children.len()), entity);
+            }
+            if node.contains_key(name) || !children.is_empty() {
+                result.insert(name.clone(), Value::Array(children));
+            }
+        }
+        result
+    }
+
+    fn entity(&self, value: &Value, key: &str, selected: bool, restored: bool) -> Value {
+        let Some(object) = value.as_object() else {
+            return value.clone();
+        };
+        let head = self.head.get(key).map(|item| &item.value);
+        let mut result = self.node(object, head, restored);
+        if let (true, Some(head)) = (selected, head.and_then(Value::as_object)) {
+            result.retain(|name, _| entity_kind(name).is_some());
+            for (name, value) in head {
+                if entity_kind(name).is_none() {
+                    result.insert(name.clone(), value.clone());
+                }
+            }
+        }
+        Value::Object(result)
+    }
+}
+
+fn count_entities(value: &Value) -> usize {
+    value.as_object().map_or(0, |object| {
+        object
+            .iter()
+            .filter(|(name, _)| entity_kind(name).is_some())
+            .filter_map(|(_, children)| children.as_array())
+            .flatten()
+            .filter(|child| child.get("id").and_then(Value::as_str).is_some())
+            .map(|child| 1 + count_entities(child))
+            .sum()
+    })
+}
+
+/// The working copy of a structured file with the entities `ids` (and those
+/// that cannot stay without them, see `revert_closure`) put back as `head`
+/// has them; everything else stays as in `local`. Refuses when the result
+/// would not be exactly that, e.g. an entity whose committed parent no
+/// longer exists.
+fn revert_items(
+    name: &str,
+    local: &[u8],
+    head: Option<&[u8]>,
+    ids: &[String],
+) -> Result<Vec<u8>, VersionControlError> {
+    let local_json = parse_json(Some(local), name)?.unwrap_or(Value::Object(Map::new()));
+    let head_json = parse_json(head, name)?.unwrap_or(Value::Object(Map::new()));
+    let (Some(local_object), true) = (local_json.as_object(), head_json.is_object()) else {
+        return Err(VersionControlError::InvalidStructuredFile(name.to_string()));
+    };
+    let local_items = collect_items(&local_json);
+    let head_items = collect_items(&head_json);
+    let selected = revert_closure(ids, &head_items, &local_items);
+    let revert = ItemRevert {
+        selected: &selected,
+        head: &head_items,
+        local: &local_items,
+    };
+    let result = Value::Object(revert.node(local_object, Some(&head_json), false));
+
+    let result_items = collect_items(&result);
+    let exact = count_entities(&result) == result_items.len()
+        && local_items
+            .keys()
+            .chain(head_items.keys())
+            .chain(result_items.keys())
+            .all(|key| {
+                let expected = if selected.contains(key) {
+                    head_items.get(key)
+                } else {
+                    local_items.get(key)
+                };
+                same_item(expected, result_items.get(key))
+            });
+    if !exact {
+        return Err(VersionControlError::PartialRevertUnsupported(
+            name.to_string(),
+        ));
+    }
+    serde_json::to_vec_pretty(&result)
+        .map_err(|_| VersionControlError::InvalidStructuredFile(name.to_string()))
+}
+
 /// Result of merging one file from a common base (ADR 0074).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FileMerge {
@@ -1437,6 +1643,70 @@ where
     }
 
     Ok((link, rewrote))
+}
+
+/// Discards uncommitted changes of `name`, putting its working copy back as
+/// committed (`remote` serves the committed state): the whole file when
+/// `item_ids` is empty, otherwise only those entities of a structured file.
+/// `expected_local_revision` is the working copy the caller saw.
+pub async fn discard_changes<F, R>(
+    files: &F,
+    remote: &R,
+    link: &WorkspaceLink,
+    name: &str,
+    item_ids: &[String],
+    expected_local_revision: Option<&str>,
+) -> Result<Discarded, VersionControlError>
+where
+    F: WorkspaceFiles + Sync,
+    R: RemoteRepository + Sync,
+{
+    if !link.tracks(name) {
+        return Err(VersionControlError::NotTracked(name.to_string()));
+    }
+    let local = files.read(name).map_err(VersionControlError::Files)?;
+    if local.as_deref().map(content_hash).as_deref() != expected_local_revision {
+        return Err(VersionControlError::StaleSelection);
+    }
+    let committed = remote.read_file(name).await?;
+    let content = if item_ids.is_empty() {
+        committed
+    } else {
+        let too_large = |bytes: &[u8]| bytes.len() > MAX_STRUCTURED_DIFF_BYTES;
+        let Some(local) = local.as_deref().filter(|bytes| !too_large(bytes)) else {
+            return Err(VersionControlError::PartialRevertUnsupported(
+                name.to_string(),
+            ));
+        };
+        if !supports_partial_format(name) || committed.as_deref().is_some_and(too_large) {
+            return Err(VersionControlError::PartialRevertUnsupported(
+                name.to_string(),
+            ));
+        }
+        Some(revert_items(name, local, committed.as_deref(), item_ids)?)
+    };
+    let discarded = Discarded {
+        rewrote: content != local,
+        local_revision: content.as_deref().map(content_hash),
+    };
+    if discarded.rewrote {
+        match content {
+            Some(bytes) => files
+                .write(name, &bytes)
+                .map_err(VersionControlError::Files)?,
+            None if name == MANIFEST_FILE => return Err(VersionControlError::ManifestRemoval),
+            None => files.delete(name).map_err(VersionControlError::Files)?,
+        }
+    }
+    Ok(discarded)
+}
+
+/// Outcome of `discard_changes`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Discarded {
+    pub rewrote: bool,
+    /// Hash of the working copy left behind (`None` when deleted).
+    pub local_revision: Option<String>,
 }
 
 /// Diff entre a versão remota (esquerda) e a local (direita) de um arquivo.
@@ -2705,6 +2975,166 @@ mod tests {
         .await;
 
         assert_eq!(result, Err(VersionControlError::StaleSelection));
+    }
+
+    const DISCARD_FILE: &str = "alcy-collections.json";
+
+    /// Discards `ids` (the whole file when empty) of a working copy `local`
+    /// against the committed `committed`; returns the resulting working copy.
+    async fn discard(
+        committed: Option<&str>,
+        local: Option<&str>,
+        ids: &[&str],
+    ) -> Result<Option<Value>, VersionControlError> {
+        let files = FakeFiles::default();
+        if let Some(local) = local {
+            files.write(DISCARD_FILE, local.as_bytes()).unwrap();
+        }
+        let remote = match committed {
+            Some(committed) => FakeRemote::with(&[(DISCARD_FILE, committed)]),
+            None => FakeRemote::default(),
+        };
+        let ids: Vec<String> = ids.iter().map(|id| id.to_string()).collect();
+        let expected = local.map(|local| content_hash(local.as_bytes()));
+        discard_changes(
+            &files,
+            &remote,
+            &link(),
+            DISCARD_FILE,
+            &ids,
+            expected.as_deref(),
+        )
+        .await?;
+        Ok(files
+            .text(DISCARD_FILE)
+            .map(|text| serde_json::from_str::<Value>(&text).unwrap()))
+    }
+
+    fn names(value: &Value) -> Vec<&str> {
+        value
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| item["name"].as_str().unwrap())
+            .collect()
+    }
+
+    const COMMITTED: &str = r#"{"version":1,"collections":[{"id":"c1","name":"API","folders":[{"id":"f1","name":"Auth","folders":[],"requests":[{"id":"r3","name":"Login","endpoint":"/login"}]}],"requests":[{"id":"r1","name":"One","endpoint":"/one"},{"id":"r2","name":"Two","endpoint":"/two"}]}]}"#;
+
+    #[tokio::test]
+    async fn discarding_a_whole_file_puts_back_the_committed_version() {
+        let local = r#"{"version":1,"collections":[]}"#;
+        let result = discard(Some(COMMITTED), Some(local), &[]).await.unwrap();
+        assert_eq!(result, Some(serde_json::from_str(COMMITTED).unwrap()));
+        // A file that was never committed goes away.
+        assert_eq!(discard(None, Some(local), &[]).await, Ok(None));
+    }
+
+    #[tokio::test]
+    async fn discard_refuses_a_stale_working_copy_and_removing_the_manifest() {
+        let files = FakeFiles::with(&[(DISCARD_FILE, "{}"), (MANIFEST_FILE, "{}")]);
+        let remote = FakeRemote::default();
+        let stale = discard_changes(&files, &remote, &link(), DISCARD_FILE, &[], Some("old")).await;
+        assert_eq!(stale, Err(VersionControlError::StaleSelection));
+        let hash = content_hash(b"{}");
+        let manifest =
+            discard_changes(&files, &remote, &link(), MANIFEST_FILE, &[], Some(&hash)).await;
+        assert_eq!(manifest, Err(VersionControlError::ManifestRemoval));
+        assert_eq!(files.text(MANIFEST_FILE).as_deref(), Some("{}"));
+    }
+
+    #[tokio::test]
+    async fn discarding_an_item_reverts_only_that_item_exactly() {
+        let local = r#"{"version":1,"collections":[{"id":"c1","name":"API","folders":[{"id":"f1","name":"Auth","folders":[],"requests":[{"id":"r3","name":"Login","endpoint":"/login"}]}],"requests":[{"id":"r1","name":"One!","endpoint":"/one-local","notes":"new"},{"id":"r2","name":"Two","endpoint":"/two-local"}]}]}"#;
+        let result = discard(Some(COMMITTED), Some(local), &["request:r1"])
+            .await
+            .unwrap()
+            .unwrap();
+        let requests = &result["collections"][0]["requests"];
+        assert_eq!(
+            requests[0],
+            serde_json::json!({"id":"r1","name":"One","endpoint":"/one"})
+        );
+        assert_eq!(requests[1]["endpoint"], "/two-local");
+    }
+
+    #[tokio::test]
+    async fn discarding_added_and_deleted_items() {
+        let local = r#"{"version":1,"collections":[{"id":"c1","name":"API","folders":[{"id":"f1","name":"Auth","folders":[],"requests":[{"id":"r3","name":"Login","endpoint":"/login"}]}],"requests":[{"id":"r2","name":"Two","endpoint":"/two"},{"id":"r4","name":"Four","endpoint":"/four"}]}]}"#;
+        let result = discard(Some(COMMITTED), Some(local), &["request:r1", "request:r4"])
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(result, serde_json::from_str::<Value>(COMMITTED).unwrap());
+    }
+
+    #[tokio::test]
+    async fn discarding_an_added_folder_moves_borrowed_requests_back() {
+        // New folder f2 holds a new request (r5) and r1, moved from the collection root.
+        let local = r#"{"version":1,"collections":[{"id":"c1","name":"API","folders":[{"id":"f1","name":"Auth","folders":[],"requests":[{"id":"r3","name":"Login","endpoint":"/login"}]},{"id":"f2","name":"New","folders":[],"requests":[{"id":"r5","name":"Five","endpoint":"/five"},{"id":"r1","name":"One","endpoint":"/one"}]}],"requests":[{"id":"r2","name":"Two","endpoint":"/two-local"}]}]}"#;
+        let result = discard(Some(COMMITTED), Some(local), &["folder:f2"])
+            .await
+            .unwrap()
+            .unwrap();
+        let collection = &result["collections"][0];
+        assert_eq!(names(&collection["folders"]), ["Auth"]);
+        assert_eq!(names(&collection["requests"]), ["One", "Two"]);
+        assert_eq!(collection["requests"][1]["endpoint"], "/two-local");
+    }
+
+    #[tokio::test]
+    async fn discarding_a_deleted_folder_restores_it_without_requests_moved_out() {
+        // f1 was deleted after its request r3 moved to the collection root.
+        let local = r#"{"version":1,"collections":[{"id":"c1","name":"API","folders":[],"requests":[{"id":"r1","name":"One","endpoint":"/one"},{"id":"r2","name":"Two","endpoint":"/two"},{"id":"r3","name":"Login","endpoint":"/login-local"}]}]}"#;
+        let result = discard(Some(COMMITTED), Some(local), &["folder:f1"])
+            .await
+            .unwrap()
+            .unwrap();
+        let collection = &result["collections"][0];
+        assert_eq!(names(&collection["folders"]), ["Auth"]);
+        assert_eq!(collection["folders"][0]["requests"], serde_json::json!([]));
+        assert_eq!(names(&collection["requests"]), ["One", "Two", "Login"]);
+
+        // Deleted together, the folder comes back with its request.
+        let local = r#"{"version":1,"collections":[{"id":"c1","name":"API","folders":[],"requests":[{"id":"r1","name":"One","endpoint":"/one"},{"id":"r2","name":"Two","endpoint":"/two"}]}]}"#;
+        let result = discard(Some(COMMITTED), Some(local), &["folder:f1"])
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(result, serde_json::from_str::<Value>(COMMITTED).unwrap());
+    }
+
+    #[tokio::test]
+    async fn discarding_a_move_puts_the_item_back_with_its_committed_fields() {
+        let local = r#"{"version":1,"collections":[{"id":"c1","name":"API","folders":[{"id":"f1","name":"Auth","folders":[],"requests":[{"id":"r3","name":"Login","endpoint":"/login"},{"id":"r1","name":"One","endpoint":"/one-local"}]}],"requests":[{"id":"r2","name":"Two","endpoint":"/two"}]}]}"#;
+        let result = discard(Some(COMMITTED), Some(local), &["request:r1"])
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(result, serde_json::from_str::<Value>(COMMITTED).unwrap());
+    }
+
+    #[tokio::test]
+    async fn discarding_items_refuses_results_it_cannot_build_exactly() {
+        // r3 left f1 and f1 was deleted: r3 alone has no committed place to return to.
+        let local = r#"{"version":1,"collections":[{"id":"c1","name":"API","folders":[],"requests":[{"id":"r1","name":"One","endpoint":"/one"},{"id":"r2","name":"Two","endpoint":"/two"},{"id":"r3","name":"Login","endpoint":"/login"}]}]}"#;
+        assert_eq!(
+            discard(Some(COMMITTED), Some(local), &["request:r3"]).await,
+            Err(VersionControlError::PartialRevertUnsupported(
+                DISCARD_FILE.into()
+            ))
+        );
+
+        let files = FakeFiles::with(&[(MANIFEST_FILE, r#"{"b":2}"#)]);
+        let remote = FakeRemote::with(&[(MANIFEST_FILE, r#"{"a":1}"#)]);
+        let hash = content_hash(br#"{"b":2}"#);
+        let ids = vec!["request:r1".to_string()];
+        assert_eq!(
+            discard_changes(&files, &remote, &link(), MANIFEST_FILE, &ids, Some(&hash)).await,
+            Err(VersionControlError::PartialRevertUnsupported(
+                MANIFEST_FILE.into()
+            ))
+        );
     }
 }
 
