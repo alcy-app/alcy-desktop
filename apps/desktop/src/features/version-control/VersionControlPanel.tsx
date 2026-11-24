@@ -372,7 +372,7 @@ function ChangeFile({ kind, file, detail, detailLoading, allDetails, selection, 
         {action}
       </span>}
     </div>
-    {expanded && detail && <ul className="vc-tree-items">{visibleItems.map((item) => <li key={item.id}>
+    {canExpand && expanded && detail && <ul className="vc-tree-items">{visibleItems.map((item) => <li key={item.id}>
       <button type="button" className="vc-tree-item-label" onClick={() => onReview(item)}><span className="vc-tree-item-icon">{entityIcon(item.itemKind)}</span><span className="vc-tree-item-copy"><span>{item.label}</span><small>{t(itemKindLabelKey(item.itemKind))} · {t(`vc.change.${item.changeKind}`)}</small>{item.dependencies.length > 0 && <em>{t('vc.stage.includesDependencies', { count: item.dependencies.length })}</em>}</span></button>
       {kind !== 'upcoming' && <span className="vc-row-actions">
         {discardable && file.state !== 'localDeleted' && <StageButton label={t('vc.discard.item', { item: item.label })} disabled={vc.busy !== null} onClick={() => discardItem(detail, item)}><DiscardIcon size={13} /></StageButton>}
