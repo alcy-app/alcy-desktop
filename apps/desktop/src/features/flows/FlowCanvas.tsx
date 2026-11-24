@@ -12,7 +12,7 @@ import { describeRunStatus } from './node-run-status'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import type { ScopedVariableChange } from '../../bindings/execute-graphql-request'
 import { addEdge, Background, BackgroundVariant, ConnectionLineType, Controls, Panel, ReactFlow, useEdgesState, useNodesState } from '@xyflow/react'
-import type { Connection, Edge, FinalConnectionState, ReactFlowInstance } from '@xyflow/react'
+import type { Connection, Edge, FinalConnectionState, NodeChange, ReactFlowInstance } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import type { EnvironmentVariableDto } from '../../bindings/list-environments'
 import type { MockServerDto } from '../../bindings/mock-servers'
@@ -35,6 +35,7 @@ import type { ConsoleEntryInput } from '../request-workbench/use-console-state'
 import { BlockPalette } from './BlockPalette'
 import type { PaletteKind } from './BlockPalette'
 import type { FlowEdgeType } from './flow-edge-types'
+import { alignDraggedNodes, trackDragging } from './flow-edge-alignment'
 import { isFlowSourceHandle, isSimpleNodeKind } from './flows.types'
 import type { ConditionState, FlowEdgeState, FlowNodeState, FlowSourceHandle, FlowState, LoadNodeKindState, SimpleNodeKindState } from './flows.types'
 import { RunLogPanel } from './RunLogPanel'
@@ -331,6 +332,13 @@ export function FlowCanvas({
   const [loadingLoadPreview, setLoadingLoadPreview] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const reactFlowInstanceRef = useRef<ReactFlowInstance<FlowNode, FlowEdgeType> | null>(null)
+  const draggingNodeIds = useRef(new Set<string>())
+  const onCanvasNodesChange = useCallback((changes: NodeChange<FlowNode>[]) => {
+    const instance = reactFlowInstanceRef.current
+    const aligned = instance ? alignDraggedNodes(changes, edges, (id) => instance.getInternalNode(id), draggingNodeIds.current) : changes
+    trackDragging(draggingNodeIds.current, changes)
+    onNodesChange(aligned)
+  }, [edges, onNodesChange])
   const organization = useFlowLayout(nodes, edges, setNodes,
     () => { void reactFlowInstanceRef.current?.fitView({ nodes: nodes.filter((node) => node.type !== 'note').map(({ id }) => ({ id })), maxZoom: 1, padding: 0.2 }) },
     () => showToast(t('flows.canvas.organizeFailed'), 'error'))
@@ -1287,7 +1295,7 @@ export function FlowCanvas({
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         connectionLineType={ConnectionLineType.SmoothStep}
-        onNodesChange={onNodesChange}
+        onNodesChange={onCanvasNodesChange}
         onNodeDoubleClick={(_event, node) => { setSelectedNodeId(node.id); setMappingNodeId(node.id); setInspectorTab('configuration') }}
         // A single click only selects the block (to move or connect it); a double click opens its settings. With the settings already open, they follow the clicked block.
         onNodeClick={(_event, node) => { if (selectedNodeId !== null && selectedNodeId !== node.id) { setSelectedNodeId(node.id); setMappingNodeId(node.id); setInspectorTab('configuration') } }}

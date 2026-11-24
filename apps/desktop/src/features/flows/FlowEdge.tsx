@@ -42,9 +42,12 @@ export function FlowEdge({
     borderRadius: 4,
     offset: Math.max(0, Math.min(32, (targetX - sourceX) / 2)),
   })
+  // Aligned handles still measure a fraction of a pixel apart; the smooth step would turn that into a visible kink.
+  const straight = Math.abs(targetY - sourceY) < 1 && targetX > sourceX
+  const forwardPath = straight ? `M ${sourceX},${sourceY} L ${targetX},${sourceY}` : edgePath
   const sourceLane = data?.sourceLaneX ?? sourceX + 24
   const targetLane = data?.targetLaneX ?? targetX - 24
-  const path = data?.outsideY === undefined ? edgePath : roundedReturn([[sourceX, sourceY], [sourceLane, sourceY], [sourceLane, data.outsideY], [targetLane, data.outsideY], [targetLane, targetY], [targetX, targetY]])
+  const path = data?.outsideY === undefined ? forwardPath : roundedReturn([[sourceX, sourceY], [sourceLane, sourceY], [sourceLane, data.outsideY], [targetLane, data.outsideY], [targetLane, targetY], [targetX, targetY]])
   const deleteX = data?.outsideY === undefined ? labelX : (sourceLane + targetLane) / 2
   const deleteY = data?.outsideY ?? labelY
 

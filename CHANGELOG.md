@@ -23,6 +23,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Fazer pull com mesclagem num workspace git que não versiona ambientes não apaga mais os ambientes de quem os versiona.
 - Trocar o ambiente ativo, abrir um flow sem editá-lo ou renomear o apelido do workspace não marca mais alterações para commit no Git.
 - Importar um script k6 com muitos parênteses ou blocos aninhados não fecha mais o Alcy.
+- Nos flows, os conectores entre blocos agora podem ficar retos: ao arrastar um bloco perto da altura do bloco ligado a ele, ele se alinha sozinho.
 - Localizar na resposta não perde mais os destaques das ocorrências nem deixa de avançar para o próximo resultado, inclusive dentro de blocos recolhidos.
 
 ### Security
