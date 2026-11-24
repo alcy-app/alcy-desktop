@@ -51,6 +51,7 @@ import {
   moveFolder as moveFolderInTree,
   moveItems,
   moveRequest as moveRequestInTree,
+  pasteItems as pasteItemsInTree,
   regenerateIds,
   removeNode,
   removeNodes,
@@ -595,6 +596,34 @@ export function useCollectionsState(
     [expand],
   )
 
+  /** Items copied with Ctrl+C in the tree. Only ids are kept: pasting copies them as they are then, and skips removed ones. */
+  const clipboardRef = useRef<string[]>([])
+
+  const copyItems = useCallback(
+    (ids: string[]) => {
+      const copied = topLevelSelection(collections, new Set(ids))
+      if (copied.length === 0) return
+      clipboardRef.current = copied
+      showToast(t(copied.length === 1 ? 'toasts.itemCopied' : 'toasts.itemsCopied', { count: copied.length }))
+    },
+    [collections, t, showToast],
+  )
+
+  /** Paste the copied items into a collection or folder; returns whether anything was pasted. */
+  const pasteItems = useCallback(
+    (targetParentId: string) => {
+      if (clipboardRef.current.length === 0) return false
+      const result = pasteItemsInTree(collections, clipboardRef.current, targetParentId, t('collections.copySuffix'))
+      if (result.blocked > 0) showToast(t('toasts.pasteBlockedUntrustedScripts'), 'error')
+      if (result.pasted === 0) return false
+      setCollections(result.nodes)
+      expand(targetParentId)
+      if (result.blocked === 0) showToast(t(result.pasted === 1 ? 'toasts.itemPasted' : 'toasts.itemsPasted', { count: result.pasted }))
+      return true
+    },
+    [collections, t, showToast, expand],
+  )
+
   /** Persist explicit flow-editor saves before the execution engine reloads collections. */
   const saveRequestContents = useCallback(async (updates: { id: string; content: RequestContent }[]) => {
     if (!loaded || loadError !== null) throw new Error(loadError ?? 'Collections are not loaded')
@@ -802,6 +831,8 @@ export function useCollectionsState(
     remove,
     removeMany,
     moveMany,
+    copyItems,
+    pasteItems,
     updateRequestContent,
     saveRequestContents,
     exportCollection,

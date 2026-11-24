@@ -97,6 +97,11 @@
   padding: 0;
 }
 
+/* Focused only to receive Ctrl+C/Ctrl+V after a click; the rows show what is selected. */
+.collections-tree:focus {
+  outline: none;
+}
+
 .collections-children {
   list-style: none;
   margin: 0;

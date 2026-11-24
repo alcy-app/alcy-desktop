@@ -13,6 +13,7 @@ import type { ItemChangeKind } from '../../bindings/version-control-types'
 import type { SiblingEdge } from '../../shared/use-pointer-drag'
 import { definedVariables } from '../environments/defined-variables'
 import { emptyRestBody } from './body-state'
+import { nodeHasScripts, requestHasScripts } from './script-trust'
 
 export type RequestProtocol = 'graphql' | 'rest' | 'grpc' | 'websocket'
 
@@ -595,6 +596,65 @@ export function moveItems(nodes: TreeNode[], ids: Iterable<string>, targetParent
     next = findNode(next, id) ? moveFolder(next, id, targetParentId) : moveRequest(next, id, targetParentId)
   }
   return next
+}
+
+export interface PasteResult {
+  nodes: TreeNode[]
+  pasted: number
+  /** Copies left out because they would carry scripts from an untrusted collection into a trusted one (spec 0162). */
+  blocked: number
+}
+
+/**
+ * Pastes copies of `ids` (collections, folders and requests, in tree order and
+ * without items whose ancestor is also copied) into `targetParentId`, with new
+ * ids. Copies are taken from `nodes` before any insertion, so a folder pasted
+ * into itself carries only its original content. A copied collection becomes a
+ * folder and drops its root-only fields. A name already taken in the target
+ * gets `copySuffix` and, if still taken, a number.
+ */
+export function pasteItems(
+  nodes: TreeNode[],
+  ids: Iterable<string>,
+  targetParentId: string,
+  copySuffix: string,
+  newId: () => string = () => crypto.randomUUID(),
+): PasteResult {
+  if (!findNode(nodes, targetParentId)) return { nodes, pasted: 0, blocked: 0 }
+  const targetTrusted = !rootOf(nodes, targetParentId)?.untrustedScripts
+  let next = nodes
+  let pasted = 0
+  let blocked = 0
+  const freeName = (kind: ChildKind, name: string) => {
+    const taken = siblingItems(next, targetParentId, kind).map((item) => item.name)
+    return taken.includes(name) ? uniqueAmong(`${name} ${copySuffix}`, taken) : name
+  }
+  for (const id of topLevelSelection(nodes, new Set(ids))) {
+    const folder = findNode(nodes, id)
+    const request = folder ? null : findRequest(nodes, id)
+    if (!folder && !request) continue
+    const hasScripts = folder ? nodeHasScripts(folder) : request !== null && requestHasScripts(request)
+    if (targetTrusted && hasScripts && rootOf(nodes, id)?.untrustedScripts) {
+      blocked++
+      continue
+    }
+    if (folder) {
+      const clone: TreeNode = { ...regenerateIds(folder, newId), name: freeName('folder', folder.name) }
+      // Root-only fields stay with the original collection.
+      delete clone.labels
+      delete clone.untrustedScripts
+      next = insertFolder(next, targetParentId, clone)
+    } else if (request) {
+      next = insertRequest(next, targetParentId, { ...withNewExampleIds(request, newId), id: newId(), name: freeName('request', request.name) })
+    }
+    pasted++
+  }
+  return { nodes: next, pasted, blocked }
+}
+
+/** The collection (root node) holding `id`, which may be the collection itself. */
+function rootOf(nodes: TreeNode[], id: string): TreeNode | null {
+  return nodes.find((root) => root.id === id || findNode([root], id) !== null || findRequest([root], id) !== null) ?? null
 }
 
 /** Nome livre entre os irmãos de `parentId` (`null` = nível das coleções) para um novo item. */

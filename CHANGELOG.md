@@ -12,6 +12,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - **Git**: mock servers, documentos e os arquivos usados pelos flows (como datasets) também entram nos commits e chegam a quem clonar ou fizer pull.
 - Botão para formatar o body raw em JSON ou XML, mantendo comentários e variáveis `{{nome}}` como estão.
 - Menu de botão direito no editor do body, com Copiar, Colar e comentar a linha, o texto selecionado ou tudo.
+- Copiar e colar na árvore de collections: Ctrl+C copia as pastas e requisições selecionadas e Ctrl+V cola uma cópia na collection ou pasta clicada.
 
 ### Changed
 

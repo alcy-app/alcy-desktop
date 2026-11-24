@@ -103,6 +103,8 @@ interface CollectionsPanelSlice {
   onRemove: (id: string) => void
   onRemoveMany: (ids: string[]) => void
   onMoveMany: (ids: string[], targetParentId: string) => void
+  onCopyItems: (ids: string[]) => void
+  onPasteItems: (targetParentId: string) => boolean
   onDuplicateRequest: (id: string) => { id: string; name: string; content: RequestContent }
   onMoveRequest: (id: string, targetParentId: string) => void
   onReorderRequest: (id: string, targetId: string, edge: SiblingEdge) => void

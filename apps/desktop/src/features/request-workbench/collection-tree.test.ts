@@ -20,6 +20,7 @@ import {
   moveItems,
   moveRequest,
   nestedChangeKinds,
+  pasteItems,
   regenerateIds,
   removeNode,
   removeNodes,
@@ -831,5 +832,81 @@ describe('seleção múltipla', () => {
     expect(updated.map((collection) => collection.id)).toEqual(['c1', 'c2'])
     expect(findNode(updated, 'f2')?.folders).toEqual([])
     expect(findNode(updated, 'f2')?.requests.map((item) => item.id)).toEqual(['r2'])
+  })
+})
+
+describe('pasteItems', () => {
+  const ids = () => {
+    let next = 0
+    return () => `new-${++next}`
+  }
+  const tree = () => [
+    node('c1', 'Customer API', [node('f1', 'Orders', [node('f2', 'Old')], [request('r1', 'List orders')])], [
+      request('r2', 'Get user'),
+    ]),
+    { ...node('c2', 'Billing', [], [request('r3', 'Invoice')]), labels: [{ name: 'Prod', color: 'red' as const }] },
+  ]
+
+  it('cola cópias com ids novos na pasta de destino, mantendo os originais', () => {
+    const { nodes, pasted, blocked } = pasteItems(tree(), ['f1', 'r3'], 'c2', 'cópia', ids())
+
+    expect({ pasted, blocked }).toEqual({ pasted: 2, blocked: 0 })
+    expect(findNode(nodes, 'f1')).not.toBeNull()
+    expect(findRequest(nodes, 'r3')).not.toBeNull()
+    const billing = findNode(nodes, 'c2')!
+    expect(billing.folders.map((folder) => folder.name)).toEqual(['Orders'])
+    expect(billing.requests.map((item) => item.name)).toEqual(['Invoice', 'Invoice cópia'])
+    const copy = billing.folders[0]
+    expect(copy.id).not.toBe('f1')
+    expect(copy.folders[0].id).not.toBe('f2')
+    expect(copy.requests[0]).toMatchObject({ name: 'List orders', content: findRequest(tree(), 'r1')!.content })
+    expect(copy.requests[0].id).not.toBe('r1')
+  })
+
+  it('ignora descendentes de itens copiados e ids que não existem mais', () => {
+    const { nodes, pasted } = pasteItems(tree(), ['r1', 'f1', 'gone'], 'c2', 'cópia', ids())
+    expect(pasted).toBe(1)
+    expect(findNode(nodes, 'c2')!.folders).toHaveLength(1)
+  })
+
+  it('colar uma pasta nela mesma leva só o conteúdo original', () => {
+    const { nodes } = pasteItems(tree(), ['f1'], 'f1', 'cópia', ids())
+    const orders = findNode(nodes, 'f1')!
+    expect(orders.folders.map((folder) => folder.name)).toEqual(['Old', 'Orders'])
+    expect(orders.folders[1].folders.map((folder) => folder.name)).toEqual(['Old'])
+  })
+
+  it('uma collection colada vira pasta, sem rótulos', () => {
+    const { nodes } = pasteItems(tree(), ['c2'], 'c1', 'cópia', ids())
+    const pastedFolder = findNode(nodes, 'c1')!.folders[1]
+    expect(pastedFolder.name).toBe('Billing')
+    expect(pastedFolder.labels).toBeUndefined()
+    expect(nodes).toHaveLength(2)
+  })
+
+  it('numera o nome quando a cópia também já existe no destino', () => {
+    const first = pasteItems(tree(), ['f2'], 'f1', 'cópia', ids()).nodes
+    const second = pasteItems(first, ['f2'], 'f1', 'cópia', ids()).nodes
+    expect(findNode(second, 'f1')!.folders.map((folder) => folder.name)).toEqual(['Old', 'Old cópia', 'Old cópia 2'])
+  })
+
+  it('não cola scripts de uma collection não confiável numa confiável', () => {
+    const scripted = request('r9', 'Login', { ...emptyContent(), preRequestScript: 'alcy.log(1)' })
+    const nodes = [
+      { ...node('u1', 'Imported', [], [scripted, request('r8', 'Plain')]), untrustedScripts: true },
+      node('c1', 'Mine'),
+    ]
+
+    const result = pasteItems(nodes, ['r9', 'r8'], 'c1', 'cópia', ids())
+    expect({ pasted: result.pasted, blocked: result.blocked }).toEqual({ pasted: 1, blocked: 1 })
+    expect(findNode(result.nodes, 'c1')!.requests.map((item) => item.name)).toEqual(['Plain'])
+
+    // Inside the same untrusted collection the copy stays locked with it.
+    expect(pasteItems(nodes, ['r9'], 'u1', 'cópia', ids()).blocked).toBe(0)
+  })
+
+  it('não faz nada quando o destino não é uma pasta', () => {
+    const original = tree()
+    expect(pasteItems(original, ['r1'], 'r2', 'cópia', ids()).nodes).toBe(original)
   })
 })

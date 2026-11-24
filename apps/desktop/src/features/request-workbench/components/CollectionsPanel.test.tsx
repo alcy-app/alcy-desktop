@@ -72,6 +72,8 @@ function panelProps(
     onRemove: noop,
     onRemoveMany: noop,
     onMoveMany: noop,
+    onCopyItems: noop,
+    onPasteItems: () => false,
     onDuplicateRequest: () => ({ id: '', name: '', content: emptyContent() }),
     onMoveRequest: noop,
     onReorderRequest: noop,
@@ -1017,5 +1019,63 @@ describe('CollectionsPanel — exemplos de requisição', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remover' }))
 
     expect(onRemove).toHaveBeenCalledWith('e1')
+  })
+})
+
+describe('CollectionsPanel — copiar e colar', () => {
+  const collections = () => [
+    node('c1', 'Customer API', [node('f1', 'Orders')], [request('r1', 'Get user'), request('r2', 'List users')]),
+    node('c2', 'Billing'),
+  ]
+  const tree = () => screen.getByRole('list', { name: 'Collections e pastas' })
+  const press = (letter: 'c' | 'v', target: Element = tree()) => fireEvent.keyDown(target, { key: letter, ctrlKey: true })
+
+  it('Ctrl+C copia o item clicado e Ctrl+V cola na pasta clicada', () => {
+    const onCopyItems = vi.fn()
+    const onPasteItems = vi.fn(() => true)
+    renderPanel(collections(), new Map(), new Set(['c1']), noop, noop, { onCopyItems, onPasteItems })
+
+    fireEvent.click(screen.getByText('Orders'))
+    press('c')
+    expect(onCopyItems).toHaveBeenCalledWith(['f1'])
+
+    fireEvent.click(screen.getByText('Billing'))
+    press('v')
+    expect(onPasteItems).toHaveBeenCalledWith('c2')
+  })
+
+  it('com uma requisição clicada, cola na pasta dela', () => {
+    const onPasteItems = vi.fn(() => true)
+    renderPanel(collections(), new Map(), new Set(['c1']), noop, noop, { onPasteItems })
+
+    fireEvent.click(screen.getByText('Get user'))
+    press('v')
+    expect(onPasteItems).toHaveBeenCalledWith('c1')
+  })
+
+  it('Ctrl+C copia a seleção múltipla inteira', () => {
+    const onCopyItems = vi.fn()
+    renderPanel(collections(), new Map(), new Set(['c1']), noop, noop, { onCopyItems })
+
+    fireEvent.click(screen.getByText('Orders'), { ctrlKey: true })
+    fireEvent.click(screen.getByText('List users'), { ctrlKey: true })
+    press('c')
+    expect(onCopyItems).toHaveBeenCalledWith(['f1', 'r2'])
+  })
+
+  it('não age sem item clicado nem dentro do campo de renomear', () => {
+    const onCopyItems = vi.fn()
+    const onPasteItems = vi.fn(() => true)
+    renderPanel(collections(), new Map(), new Set(['c1']), noop, noop, { onCopyItems, onPasteItems })
+
+    press('c')
+    press('v')
+    expect(onCopyItems).not.toHaveBeenCalled()
+    expect(onPasteItems).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByText('Get user'))
+    fireEvent.keyDown(screen.getByText('Get user'), { key: 'F2' })
+    press('v', screen.getByRole('textbox', { name: 'Nome' }))
+    expect(onPasteItems).not.toHaveBeenCalled()
   })
 })

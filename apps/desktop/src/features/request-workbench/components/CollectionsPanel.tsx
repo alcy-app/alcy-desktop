@@ -159,6 +159,10 @@ interface CollectionsPanelProps {
   onRemoveMany: (ids: string[]) => void
   /** Move selected folders and requests to targetParentId together (spec 0104). */
   onMoveMany: (ids: string[], targetParentId: string) => void
+  /** Ctrl+C: keep these items to paste later. */
+  onCopyItems: (ids: string[]) => void
+  /** Ctrl+V: paste the copied items into targetParentId; returns whether anything was pasted. */
+  onPasteItems: (targetParentId: string) => boolean
   onDuplicateRequest: (id: string) => { id: string; name: string; content: RequestContent }
   openExampleId: string | null
   onAddExample: (requestId: string) => void
@@ -228,6 +232,18 @@ function useItemShortcuts({ rename, remove, duplicate }: ItemShortcutHandlers) {
     event.preventDefault()
     handler()
   }
+}
+
+/** Text fields keep their own copy and paste. */
+function isEditableTarget(target: Node): boolean {
+  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable)
+}
+
+/** Ctrl/Cmd+C and Ctrl/Cmd+V in the tree; fixed, like in text fields, so not in the shortcut settings. */
+function clipboardShortcut(event: ReactKeyboardEvent): 'copy' | 'paste' | null {
+  const combo = comboFromEvent(event)
+  if (!combo?.ctrl || combo.alt || combo.shift) return null
+  return combo.key === 'C' ? 'copy' : combo.key === 'V' ? 'paste' : null
 }
 
 /** Whether a folder contains any request at any depth and can generate a flow. */
@@ -1187,6 +1203,8 @@ export function CollectionsPanel({
   onRemove,
   onRemoveMany,
   onMoveMany,
+  onCopyItems,
+  onPasteItems,
   onDuplicateRequest,
   openExampleId,
   onAddExample,
@@ -1305,6 +1323,20 @@ export function CollectionsPanel({
     for (const id of selection) blocked.add(id)
     return blocked
   }, [collections, selection])
+
+  /** The last clicked folder or request: Ctrl+C copies it when nothing is selected, Ctrl+V pastes into it (or into its folder). */
+  const [activeItemId, setActiveItemId] = useState<string | null>(null)
+
+  const copyFromShortcut = () => {
+    const ids = selection.length > 0 ? selection : activeItemId ? [activeItemId] : []
+    if (ids.length > 0) onCopyItems(ids)
+  }
+
+  const pasteFromShortcut = () => {
+    if (!activeItemId) return
+    const parentId = findNode(collections, activeItemId) ? activeItemId : findParentId(collections, activeItemId)
+    if (typeof parentId === 'string') onPasteItems(parentId)
+  }
 
   const clearSelection = () => {
     setSelectedIds(new Set())
@@ -1898,9 +1930,24 @@ export function CollectionsPanel({
           <ul
             className="collections-tree"
             aria-label={t('collections.treeLabel')}
+            // Focusable so Ctrl+C/Ctrl+V still reach the tree after a folder row releases its focus on click.
+            tabIndex={-1}
+            onClick={(event) => {
+              // Portaled menus and modals bubble through React but are outside the tree.
+              if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return
+              setActiveItemId(event.target.closest('[data-drop-id]')?.getAttribute('data-drop-id') ?? null)
+              if (!event.currentTarget.contains(document.activeElement)) event.currentTarget.focus({ preventScroll: true })
+            }}
             onKeyDown={(event) => {
+              if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target) || isEditableTarget(event.target)) return
+              const clipboardAction = clipboardShortcut(event)
+              if (clipboardAction) {
+                event.preventDefault()
+                if (clipboardAction === 'copy') copyFromShortcut()
+                else pasteFromShortcut()
+                return
+              }
               if (event.key !== 'Escape' || (selectedIds.size === 0 && !selectionMode)) return
-              if (event.target instanceof HTMLInputElement) return
               clearSelection()
             }}
           >
