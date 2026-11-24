@@ -125,15 +125,34 @@ describe('VersionControlPanel — vinculado', () => {
     await waitFor(() => expect(getVersionStatus).toHaveBeenCalledTimes(2))
   })
 
-  it('carrega detalhes estruturados somente quando uma ação precisa deles', async () => {
-    getVersionStatus.mockResolvedValue(status([{ name: 'alcy-collections.json', state: 'localModified' }]))
+  it('does not show the disclosure arrow for changes that cannot be viewed individually', async () => {
+    getVersionStatus.mockResolvedValue(status([
+      { name: 'alcy-environments.json', state: 'localModified' },
+      { name: 'alcy-workspace.json', state: 'localModified' },
+    ]))
     render(<Harness />)
 
-    const expand = await screen.findByRole('button', { name: 'Expandir alterações de alcy-collections.json' })
-    expect(getStructuredFileChanges).not.toHaveBeenCalled()
-    fireEvent.click(expand)
+    expect(await screen.findByText('alcy-environments.json', { selector: '.vc-file-name' })).toBeInTheDocument()
+    expect(screen.getByText('alcy-workspace.json', { selector: '.vc-file-name' })).toBeInTheDocument()
+    await waitFor(() => expect(getStructuredFileChanges).toHaveBeenCalledWith(ROOT, expect.any(String), 'alcy-environments.json', undefined, undefined))
+    expect(screen.queryByRole('button', { name: 'Expandir alterações de alcy-environments.json' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Expandir alterações de alcy-workspace.json' })).not.toBeInTheDocument()
+    expect(getStructuredFileChanges).not.toHaveBeenCalledWith(ROOT, expect.any(String), 'alcy-workspace.json', undefined, undefined)
+  })
 
-    await waitFor(() => expect(getStructuredFileChanges).toHaveBeenCalledWith(ROOT, expect.any(String), 'alcy-collections.json', undefined, undefined))
+  it('shows the disclosure arrow once a structured file lists changes of its own', async () => {
+    getVersionStatus.mockResolvedValue(status([{ name: 'alcy-collections.json', state: 'localModified' }]))
+    getStructuredFileChanges.mockResolvedValue({
+      ok: true,
+      value: {
+        name: 'alcy-collections.json', localRevision: 'local', remoteRevision: 'remote', supportsPartial: true,
+        items: [{ id: 'r1', parentId: null, label: 'Get user', itemKind: 'request', changeKind: 'modified', fields: [], dependencies: [] }],
+      },
+    })
+    render(<Harness />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Expandir alterações de alcy-collections.json' }))
+    expect(await screen.findByText('Get user')).toBeInTheDocument()
   })
 
   it('lista só os arquivos alterados e envia com a mensagem informada', async () => {

@@ -31,3 +31,16 @@ export function itemKindLabelKey(kind: ChangedItemDto['itemKind']): TranslationK
   if (kind === 'monitor' && !FEATURE_FLAGS.valueMonitors) return 'vc.item.generic'
   return `vc.item.${kind}`
 }
+
+const PARTIAL_FORMAT_FILES = new Set([
+  'alcy-collections.json',
+  'alcy-flows.json',
+  'alcy-environments.json',
+  'alcy-value-monitors.json',
+  'alcy-mock-servers.json',
+])
+
+/** Whether a versioned file has structured entities that can be viewed or staged individually (mirrors the backend list). */
+export function supportsPartialFormat(name: string): boolean {
+  return PARTIAL_FORMAT_FILES.has(name)
+}

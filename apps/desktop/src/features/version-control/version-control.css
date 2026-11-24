@@ -251,8 +251,7 @@
 .vc-branch { grid-column: 1 / -1; color: var(--text-muted); font-size: var(--font-size-xs); }
 .vc-repository-actions { display: flex; align-items: center; gap: 1px; }
 .vc-icon-button, .vc-disclosure { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-muted); }
-.vc-icon-button:hover, .vc-disclosure:hover:not(:disabled) { background: var(--surface-overlay); color: var(--text); }
-.vc-disclosure:disabled { opacity: .25; }
+.vc-icon-button:hover, .vc-disclosure:hover { background: var(--surface-overlay); color: var(--text); }
 .vc-primary-action { width: 100%; }
 .vc-commit-message { min-height: 30px; padding: 4px var(--space-2); font-size: var(--font-size-sm); }
 .vc-selection-summary { color: var(--text-muted); font-size: var(--font-size-xs); text-align: center; }
@@ -302,14 +301,14 @@
 .vc-field-new { background: color-mix(in srgb, var(--success) 8%, transparent); }
 @media (max-width: 900px) { .vc-field-change { grid-template-columns: 1fr 1fr; } .vc-field-name { grid-column: 1 / -1; } }
 
-/* Revisão de atualização (pull) */
+/* Pull review */
 .vc-pull-review { width: min(920px, calc(100vw - 32px)); max-height: calc(100vh - 64px); display: flex; flex-direction: column; }
 .vc-pull-review-body { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--space-3); min-height: 360px; max-height: 55vh; }
 .vc-pull-review-files { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; padding-right: var(--space-2); border-right: 1px solid var(--border-subtle); }
 .vc-pull-review-viewer { min-width: 0; overflow-y: auto; }
 .vc-pull-review-conflicts-note { margin: var(--space-3) 0 0; padding: var(--space-2) var(--space-3); border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border)); border-radius: var(--radius-sm); background: var(--warning-soft); color: var(--warning); font-size: var(--font-size-xs); }
 
-/* Resolução de conflito por item */
+/* Per-item conflict resolution */
 .vc-conflict-resolver .vc-review-actions { align-items: flex-end; }
 .vc-resolve-bulk { display: flex; gap: var(--space-1); }
 .vc-resolve-progress { margin: 0; padding: 0 var(--space-4); color: var(--text-muted); font-size: var(--font-size-xs); }
@@ -320,7 +319,7 @@
 .vc-conflict-choice button[aria-pressed='true']:last-child { background: var(--success-soft); color: var(--success); font-weight: 600; }
 .vc-semantic-item[data-undecided='true'] { border-color: color-mix(in srgb, var(--warning) 45%, var(--border)); }
 
-/* Organização por fluxo: conflitos, recebidas, preparadas e alterações. */
+/* Sections by workflow: conflicts, upcoming, staged and changes. */
 .vc-change-section { border-top: 1px solid var(--border-subtle); }
 .vc-section-header { display: flex; align-items: center; min-height: 34px; gap: var(--space-1); }
 .vc-section-header > button:first-child { display: flex; flex: 1; align-items: center; gap: var(--space-1); min-width: 0; padding: var(--space-1) 0; border: 0; background: transparent; color: var(--text); text-align: left; }
@@ -336,15 +335,15 @@
 .vc-stage-button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--text-muted); font: 600 var(--font-size-md)/1 var(--font-mono); }
 .vc-stage-button:hover:not(:disabled) { border-color: var(--border); background: var(--surface-overlay); color: var(--text); }
 .vc-tree-items li { grid-template-columns: minmax(0, 1fr) 26px; }
-/* Prefixados com `.vc-tree-items` para vencer a regra genérica `.vc-tree-items button` acima —
-   sem isso o rótulo virava coluna flex e títulos longos passavam por baixo do botão de stage. */
+/* Prefixed with `.vc-tree-items` to beat the generic `.vc-tree-items button` rule above —
+   without this the label became a flex column and long titles ran under the stage button. */
 .vc-tree-items .vc-tree-item-label { display: grid; min-width: 0; overflow: hidden; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: var(--space-1); padding: var(--space-1) 0; border: 0; background: transparent; color: var(--text); text-align: left; }
 .vc-tree-items .vc-stage-button { display: inline-flex; flex-direction: row; justify-self: end; padding: 0; border: 1px solid transparent; color: var(--text-muted); font: 600 var(--font-size-md)/1 var(--font-mono); }
 .vc-tree-item-icon { display: inline-flex; padding-top: 2px; color: var(--text-muted); }
 .vc-tree-item-copy { display: flex; min-width: 0; flex-direction: column; }
 .vc-tree-item-label small, .vc-tree-item-label em { overflow: hidden; color: var(--text-muted); font-size: var(--font-size-xs); font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Navegador de resolução de conflitos. */
+/* Conflict resolution browser. */
 .vc-conflict-resolver { position: relative; }
 .vc-resolver-header { align-items: center; }
 .vc-resolver-body { display: grid; min-height: 0; flex: 1; grid-template-columns: minmax(190px, 240px) minmax(0, 1fr); }

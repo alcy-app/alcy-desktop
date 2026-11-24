@@ -16,7 +16,7 @@ import { GitActionsMenu, GitAddRemoteButton, GitBranchSelect, GitMergeBanner } f
 import { useGitState } from './use-git-state'
 import { GitLinkForm } from './GitLinkForm'
 import { DiffView } from './DiffView'
-import { fileLabel, itemKindLabelKey } from './file-labels'
+import { fileLabel, itemKindLabelKey, supportsPartialFormat } from './file-labels'
 import { FEATURE_FLAGS } from '../../shared/feature-flags'
 import type { LinkParams, VersionControl } from './use-version-control'
 import './version-control.css'
@@ -152,10 +152,17 @@ function LinkedView({ rootPath, vc, onOpenSettings, onReview, onPull, onResolveC
   const loadingDetailNames = useMemo(() => new Set(detailFiles
     .filter((file) => detailLoading.has(`${detailKeys[file.name]}:request`))
     .map((file) => file.name)), [detailFiles, detailKeys, detailLoading])
-  const stagedNames = Object.keys(vc.staged).sort().join('|')
+  // Staged files need their detail to split items between sections, and files
+  // with a structured format need it to know whether any change can be listed
+  // on its own — the disclosure arrow only shows once that is known.
+  const eagerDetailNames = [...new Set([
+    ...Object.keys(vc.staged),
+    ...detailFiles.filter((file) => file.state !== 'conflict' && supportsPartialFormat(file.name)).map((file) => file.name),
+  ])].sort().join('|')
   useEffect(() => {
-    for (const name of Object.keys(vc.staged)) void loadDetail(name)
-  }, [loadDetail, stagedNames, vc.staged])
+    if (eagerDetailNames === '') return
+    for (const name of eagerDetailNames.split('|')) void loadDetail(name)
+  }, [loadDetail, eagerDetailNames])
 
   if (!vc.link) return null
   const localFiles = vc.files.filter((file) => ['localAdded', 'localModified', 'localDeleted'].includes(file.state))
@@ -186,11 +193,7 @@ function LinkedView({ rootPath, vc, onOpenSettings, onReview, onPull, onResolveC
     if (onReview) onReview({ fileName: file.name, fileLabel: fileLabel(file.name), changes: detail, item, direction })
     else setInlineReview({ name: file.name, direction })
   }
-  const toggleFile = (name: string) => {
-    const opening = !expanded.has(name)
-    setExpanded((current) => toggleSet(current, name))
-    if (opening) void loadDetail(name)
-  }
+  const toggleFile = (name: string) => setExpanded((current) => toggleSet(current, name))
   const openConflict = async (file: FileStatusDto) => {
     const detail = details[file.name] ?? await loadDetail(file.name)
     if (detail) onResolveConflict(file.name, detail)
@@ -304,7 +307,7 @@ function ChangeFile({ kind, file, detail, detailLoading, allDetails, selection, 
   const stagedIds = new Set(selection?.itemIds ?? [])
   const items = detail?.items.filter((item) => kind === 'upcoming' || (kind === 'staged' ? selection?.wholeFile || stagedIds.has(item.id) : !selection?.wholeFile && !stagedIds.has(item.id))) ?? []
   const visibleItems = items.slice(0, visibleCount)
-  const canExpand = !detail || Boolean(detail.supportsPartial && items.length > 0)
+  const canExpand = Boolean(detail?.supportsPartial && items.length > 0)
   const action = kind === 'upcoming' ? null : kind === 'staged'
     ? <StageButton label={t('vc.stage.unstageFile', { file: file.name })} onClick={() => vc.unstageFile(file.name, allDetails)}>−</StageButton>
     : <StageButton label={t('vc.stage.stageFile', { file: file.name })} disabled={detailLoading} onClick={() => void onLoadDetail(file.name).then((loaded) => loaded && vc.stageFile(loaded))}>+</StageButton>
@@ -313,7 +316,9 @@ function ChangeFile({ kind, file, detail, detailLoading, allDetails, selection, 
 
   return <li className="vc-tree-file">
     <div className="vc-tree-file-row">
-      <button type="button" className="vc-disclosure" aria-label={disclosureLabel} {...disclosureTooltip.triggerProps} disabled={!canExpand} onClick={onToggle}>{expanded ? <ChevronDownIcon /> : <ChevronRightIcon />}</button>{disclosureTooltip.tooltip}
+      {canExpand
+        ? <><button type="button" className="vc-disclosure" aria-label={disclosureLabel} {...disclosureTooltip.triggerProps} onClick={onToggle}>{expanded ? <ChevronDownIcon /> : <ChevronRightIcon />}</button>{disclosureTooltip.tooltip}</>
+        : <span className="vc-disclosure-spacer" aria-hidden="true" />}
       <button type="button" className="vc-tree-label" onClick={() => onReview(null)}><span>{fileLabel(file.name)}</span><small className="vc-file-name">{file.name}</small></button>
       <span className="vc-file-badge" data-state={file.state}>{STATE_MARKERS[file.state]}</span>
       {action}
