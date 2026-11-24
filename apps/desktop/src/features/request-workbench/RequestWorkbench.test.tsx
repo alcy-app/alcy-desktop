@@ -127,6 +127,8 @@ const importCollectionsFromText = vi.fn()
 const importCollectionsFromUrl = vi.fn()
 const preparedImportValues = new Map<string, unknown>()
 let preparedImportSequence = 0
+/** When set, committing a prepared import waits for it (a slow, large import). */
+let preparedImportCommitGate: Promise<void> | null = null
 
 type PreparedTestValue = {
   collections: Array<{ name?: string; requests?: unknown[] }>
@@ -294,6 +296,7 @@ vi.mock('../../bindings/prepared-import', () => ({
   prepareImportFromText: async (...args: unknown[]) => preparedResult(await importCollectionsFromText(...args)),
   prepareImportFromUrl: async (...args: unknown[]) => preparedResult(await importCollectionsFromUrl(...args)),
   commitPreparedImport: async (id: string) => {
+    if (preparedImportCommitGate) await preparedImportCommitGate
     const value = preparedImportValues.get(id)
     return value ? { ok: true, value } : { ok: false, error: { kind: 'invalid', message: 'expirou' } }
   },
@@ -393,6 +396,7 @@ beforeEach(() => {
   importCollectionsFromUrl.mockReset()
   preparedImportValues.clear()
   preparedImportSequence = 0
+  preparedImportCommitGate = null
   exportHar.mockReset()
   saveResponseBody.mockReset()
   pickImportFiles.mockReset()
@@ -2974,6 +2978,59 @@ describe('RequestWorkbench', () => {
         const importSlot = importStatus.closest('#rw-import-statusbar-slot')
         expect(importSlot).not.toBeNull()
         expect(importSlot?.previousElementSibling).toHaveTextContent('Console')
+      })
+
+      it('bloqueia o app com o progresso da importação e permite executar em segundo plano', async () => {
+        pickImportFiles.mockResolvedValue(['/import/a.json', '/import/huge.json'])
+        importCollections
+          .mockResolvedValueOnce({ ok: true, value: { collections: [{ id: 'a', name: 'API a', folders: [], requests: [] }], environments: [] } })
+          .mockResolvedValueOnce({ ok: true, value: { collections: [{ id: 'b', name: 'API huge', folders: [], requests: [] }], environments: [] } })
+        let finishCommit = () => {}
+        preparedImportCommitGate = new Promise((resolve) => { finishCommit = resolve })
+
+        render()
+        await screen.findByLabelText('Ambiente')
+        await createRequestFromEmptyState()
+        openCollectionsTab()
+
+        clickChooseFileToImport()
+        await confirmImportReview()
+
+        // A blocking modal shows the progress while the files are written.
+        const progress = await screen.findByRole('dialog', { name: 'Importando' })
+        expect(within(progress).getByRole('status')).toHaveTextContent('Importando 1 de 2…')
+        expect(within(progress).getByRole('status')).toHaveTextContent('a.json')
+
+        // In the background the modal goes away and the status bar keeps the progress.
+        fireEvent.click(within(progress).getByText('Executar em segundo plano'))
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Importando' })).not.toBeInTheDocument())
+        expect(screen.getByText('Importação').closest('button')).toHaveTextContent('0/2')
+
+        finishCommit()
+        expect(await within(collectionsSidebar()).findByText('API huge')).toBeInTheDocument()
+        expect(screen.getByText('Importação').closest('button')).toHaveTextContent('2/2')
+      })
+
+      it('fecha o modal de progresso sozinho quando a importação termina', async () => {
+        pickImportFiles.mockResolvedValue(['/import/a.json'])
+        importCollections.mockResolvedValueOnce({ ok: true, value: { collections: [{ id: 'a', name: 'API a', folders: [], requests: [] }], environments: [] } })
+        let finishCommit = () => {}
+        preparedImportCommitGate = new Promise((resolve) => { finishCommit = resolve })
+
+        render()
+        await screen.findByLabelText('Ambiente')
+        await createRequestFromEmptyState()
+        openCollectionsTab()
+
+        clickChooseFileToImport()
+        await confirmImportReview()
+
+        const progress = await screen.findByRole('dialog', { name: 'Importando' })
+        expect(within(progress).getByRole('status')).toHaveTextContent('Importando…')
+
+        finishCommit()
+        expect(await within(collectionsSidebar()).findByText('API a')).toBeInTheDocument()
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Importando' })).not.toBeInTheDocument())
       })
 
       it('agrupa arquivos que falharam pelo mesmo motivo', async () => {

@@ -79,6 +79,28 @@ describe('ImportDropOverlay', () => {
     expect(onImportFromPath).toHaveBeenCalledTimes(2)
   })
 
+  it('bloqueia o app enquanto importa', async () => {
+    let finish: (value: { ok: true }) => void = () => {}
+    const onImportFromPath = vi.fn(() => new Promise<{ ok: true }>((resolve) => (finish = resolve)))
+    await renderOverlay(onImportFromPath)
+    const shortcut = vi.fn()
+    document.addEventListener('keydown', shortcut)
+
+    emit({ type: 'drop', paths: ['/tmp/colecao.json'] })
+    const overlay = screen.getByRole('status')
+    expect(overlay).toHaveClass('import-drop-overlay--busy')
+    expect(overlay).toHaveAttribute('aria-busy', 'true')
+    expect(openModals).toHaveLength(1)
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', ctrlKey: true, bubbles: true }))
+    expect(shortcut).not.toHaveBeenCalled()
+
+    await act(async () => finish({ ok: true }))
+    expect(openModals).toHaveLength(0)
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', ctrlKey: true, bubbles: true }))
+    expect(shortcut).toHaveBeenCalledTimes(1)
+    document.removeEventListener('keydown', shortcut)
+  })
+
   it('some ao sair da janela e ignora arquivos sem formato importável', async () => {
     const { onImportFromPath } = await renderOverlay()
 

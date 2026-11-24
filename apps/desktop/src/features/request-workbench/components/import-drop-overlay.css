@@ -12,6 +12,16 @@
   animation: import-drop-fade-in var(--duration-base) var(--ease-out);
 }
 
+/* While importing, the overlay takes the pointer so nothing behind it runs. */
+.import-drop-overlay--busy {
+  pointer-events: auto;
+  cursor: progress;
+}
+
+.import-drop-overlay--busy:focus {
+  outline: none;
+}
+
 .import-drop-overlay-card {
   display: flex;
   flex-direction: column;

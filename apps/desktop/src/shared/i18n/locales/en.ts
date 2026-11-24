@@ -2309,6 +2309,8 @@ const en: Record<TranslationKey, string> = {
   'collections.importStatusbar': 'Import',
   'collections.importing': 'Importing…',
   'collections.importingProgress': 'Importing {current} of {total}…',
+  'collections.importInBackground': 'Run in background',
+  'collections.importBackgroundHint': 'In the background, you can keep using the app and progress stays in the bottom bar.',
   'collections.importFolderEmpty': 'No importable files in this folder.',
   'collections.importScriptsSummary': '{count} script(s) imported, not run.',
   'collections.importScriptsIncompatible': '{count} unsupported command(s) became errors.',

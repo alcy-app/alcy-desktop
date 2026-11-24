@@ -79,6 +79,7 @@ import { discardPreparedImport, type ImportVariableSelectionDto, type PrepareImp
 import { importVariableSelections, type ExistingEnvironmentTarget } from '../import-variables'
 import type { PreparedImportSelection } from './ImportCollectionModal'
 import { CollectionLabelsModal, LabelDot } from './CollectionLabelsModal'
+import { ImportProgressModal } from './ImportProgressModal'
 import { MoveRequestModal } from './MoveRequestModal'
 import { NewRequestPopover } from './NewRequestPopover'
 import { NodeSettingsModal } from './NodeSettingsModal'
@@ -1231,6 +1232,7 @@ export function CollectionsPanel({
   const [importJobs, setImportJobs] = useState<Array<PreparedImportSelection & { status: 'pending' | 'running' | 'success' | 'error' | 'cancelled'; message?: string }>>([])
   const [importProgressOpen, setImportProgressOpen] = useState(false)
   const importCancelledRef = useRef(false)
+  const [importInForeground, setImportInForeground] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   /** Folders collapsed during search stay collapsed only for the current search text. */
@@ -1325,8 +1327,14 @@ export function CollectionsPanel({
     setPendingRemove({ id, kind, label })
   }
 
+  // Committing a large import takes a while: a blocking modal shows it until
+  // the user sends it to the background, where the status bar keeps it.
+  const activeImport = importJobs.find((job) => job.status === 'running') ?? importJobs.find((job) => job.status === 'pending')
+  const completedImports = importJobs.filter((job) => job.status !== 'pending' && job.status !== 'running').length
+
   const runPreparedImports = async (items: PreparedImportSelection[]) => {
     importCancelledRef.current = false
+    setImportInForeground(true)
     // The status bar shows progress; the detail panel opens only on click.
     setImportJobs(items.map((item) => ({ ...item, status: 'pending' })))
     for (const item of items) {
@@ -1343,6 +1351,7 @@ export function CollectionsPanel({
           : { ...job, status: 'error', message: result.message }
         : job))
     }
+    setImportInForeground(false)
   }
 
   const discardFailedImports = () => {
@@ -1992,6 +2001,15 @@ export function CollectionsPanel({
           </button>
         </div>,
         document.getElementById('rw-import-statusbar-slot')!,
+      )}
+
+      {importInForeground && activeImport && (
+        <ImportProgressModal
+          current={Math.min(completedImports + 1, importJobs.length)}
+          total={importJobs.length}
+          source={activeImport.source}
+          onBackground={() => setImportInForeground(false)}
+        />
       )}
 
       {addRequestTarget !== null && (

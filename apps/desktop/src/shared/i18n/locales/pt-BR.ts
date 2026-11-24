@@ -2303,6 +2303,8 @@ const ptBR = {
   'collections.importStatusbar': 'Importação',
   'collections.importing': 'Importando…',
   'collections.importingProgress': 'Importando {current} de {total}…',
+  'collections.importInBackground': 'Executar em segundo plano',
+  'collections.importBackgroundHint': 'Em segundo plano, você continua usando o app e o progresso fica na barra inferior.',
   'collections.importFolderEmpty': 'Nenhum arquivo importável na pasta.',
   'collections.importScriptsSummary': '{count} script(s) importados, sem executar.',
   'collections.importScriptsIncompatible': '{count} comando(s) sem suporte viraram erro.',

@@ -1,0 +1,26 @@
+.import-progress-modal-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.import-progress-modal-status > svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.import-progress-modal-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.import-progress-modal-source {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}

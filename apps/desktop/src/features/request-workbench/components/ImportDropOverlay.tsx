@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { onFileDrop } from '../../../bindings/on-file-drop'
 import { useLanguage } from '../../../shared/i18n/use-language'
 import { ImportIcon, Spinner } from '../../../shared/ui/icons'
-import { hasOpenModal } from '../../../shared/ui/open-modals'
+import { hasOpenModal, openModals } from '../../../shared/ui/open-modals'
 import { useToast } from '../../../shared/ui/use-toast'
 import type { ImportOutcome } from '../use-collections-state'
 import { isImportDropPath } from '../import-drop'
@@ -13,12 +13,13 @@ interface ImportDropOverlayProps {
 }
 
 /**
- * Importa sem abrir a modal: soltar arquivos de coleção, comandos curl em
- * arquivo de texto e pastas em qualquer ponto da janela. Imagens do
- * "Compartilhar como imagem" abrem a requisição como rascunho, pelo mesmo
- * caminho. Enquanto o arquivo está sobre a janela, um aviso cobre a tela; ao
- * soltar, cada caminho é importado em sequência. Com um modal aberto
- * (inclusive o de importar, que trata o próprio arraste) nada acontece.
+ * Imports without opening the modal: collection files, text files with curl
+ * commands and folders dropped anywhere on the window. Images from "Share as
+ * image" open the request as a draft through the same path. While the file is
+ * over the window, a notice covers the screen; on drop, each path is imported
+ * in turn and the notice blocks the app (pointer, keyboard and shortcuts) so
+ * nothing changes behind it. With a modal open (including the import one,
+ * which handles its own drag) nothing happens.
  */
 export function ImportDropOverlay({ onImportFromPath }: ImportDropOverlayProps) {
   const { t } = useLanguage()
@@ -26,9 +27,30 @@ export function ImportDropOverlay({ onImportFromPath }: ImportDropOverlayProps) 
   const [state, setState] = useState<'idle' | 'dragging' | 'importing'>('idle')
   const importRef = useRef(onImportFromPath)
   const busyRef = useRef(false)
+  const overlayRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     importRef.current = onImportFromPath
   })
+
+  const importing = state === 'importing'
+  useEffect(() => {
+    if (!importing) return
+    // Counts as a modal, so panel shortcuts stand down, and swallows the keys
+    // before any other listener while the import runs.
+    const token = Symbol('import-drop')
+    openModals.push(token)
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    overlayRef.current?.focus()
+    const swallow = (event: KeyboardEvent) => {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+    window.addEventListener('keydown', swallow, true)
+    return () => {
+      window.removeEventListener('keydown', swallow, true)
+      openModals.splice(openModals.indexOf(token), 1)
+    }
+  }, [importing])
 
   useEffect(() => {
     let disposed = false
@@ -78,11 +100,18 @@ export function ImportDropOverlay({ onImportFromPath }: ImportDropOverlayProps) 
   if (state === 'idle') return null
 
   return (
-    <div className="import-drop-overlay" role="status" aria-live="polite">
+    <div
+      ref={overlayRef}
+      className={importing ? 'import-drop-overlay import-drop-overlay--busy' : 'import-drop-overlay'}
+      role="status"
+      aria-live="polite"
+      aria-busy={importing || undefined}
+      tabIndex={-1}
+    >
       <div className="import-drop-overlay-card">
-        <span className="import-drop-overlay-icon">{state === 'importing' ? <Spinner size={24} /> : <ImportIcon size={24} />}</span>
+        <span className="import-drop-overlay-icon">{importing ? <Spinner size={24} /> : <ImportIcon size={24} />}</span>
         <p className="import-drop-overlay-title">
-          {state === 'importing' ? t('importDrop.importing') : t('importDrop.title')}
+          {importing ? t('importDrop.importing') : t('importDrop.title')}
         </p>
         {state === 'dragging' && <p className="import-drop-overlay-hint">{t('importDrop.hint')}</p>}
       </div>
