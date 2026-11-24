@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLanguage } from '../../shared/i18n/use-language'
+import { useSidebarTabPreference } from '../../shared/use-sidebar-tab-preference'
 import type { FlowRunDetailDto } from '../../bindings/get-flow-run-history'
 import type { RunnerTab } from '../collection-runner/CollectionRunner'
 import type { DropEdge } from '../../shared/use-pointer-drag'
@@ -77,6 +78,7 @@ interface FlowsSlice {
  * Flow contents are persisted separately by useFlowsState. */
 export function useOpenTabs(workbench: WorkbenchTabsSlice, flows: FlowsSlice) {
   const { language, t } = useLanguage()
+  const { alwaysOpenInNewTab } = useSidebarTabPreference()
   const [openFlowIds, setOpenFlowIds] = useState<string[]>([])
   const [activeFlowId, setActiveFlowId] = useState<string | null>(null)
   const [runLogTabs, setRunLogTabs] = useState<RunLogTab[]>([])
@@ -247,11 +249,11 @@ export function useOpenTabs(workbench: WorkbenchTabsSlice, flows: FlowsSlice) {
 
   const openRunLog = useCallback(
     (tab: Omit<RunLogTab, 'pinned'>) => {
-      if (!runLogTabs.some((candidate) => candidate.id === tab.id)) closePreviewTab()
+      if (!alwaysOpenInNewTab && !runLogTabs.some((candidate) => candidate.id === tab.id)) closePreviewTab()
       setRunLogTabs((current) => {
         if (current.some((candidate) => candidate.id === tab.id)) return current
-        const nextTab = { ...tab, pinned: false }
-        const previewIndex = current.findIndex((candidate) => !candidate.pinned)
+        const nextTab = { ...tab, pinned: alwaysOpenInNewTab }
+        const previewIndex = alwaysOpenInNewTab ? -1 : current.findIndex((candidate) => !candidate.pinned)
         if (previewIndex === -1) return [...current, nextTab]
         const next = [...current]
         next[previewIndex] = nextTab
@@ -262,16 +264,16 @@ export function useOpenTabs(workbench: WorkbenchTabsSlice, flows: FlowsSlice) {
       setActiveNotificationId(null)
       setActiveMockServerId(null)
     },
-    [runLogTabs, closePreviewTab],
+    [alwaysOpenInNewTab, runLogTabs, closePreviewTab],
   )
 
   const closeRunLogPreview = useCallback(() => {
-    setRunLogTabs((current) => current.filter((tab) => tab.pinned))
+    if (!alwaysOpenInNewTab) setRunLogTabs((current) => current.filter((tab) => tab.pinned))
     setActiveRunLogId(null)
     setActiveFlowId(null)
     setActiveRunnerId(null)
     setActiveNotificationId(null)
-  }, [])
+  }, [alwaysOpenInNewTab])
 
   const pinOpenTab = useCallback(
     (id: string) => {

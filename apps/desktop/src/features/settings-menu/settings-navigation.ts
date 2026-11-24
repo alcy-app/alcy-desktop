@@ -51,6 +51,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { page: 'requests', target: 'response-limit', label: 'settings.responseLimitLabel', hint: 'settings.responseLimitHint' },
   { page: 'requests', target: 'k6-import-limit', label: 'settings.k6ImportLimitLabel', hint: 'settings.k6ImportLimitHint', keywords: 'k6 import importação script carga load' },
   { page: 'requests', target: 'autocomplete', label: 'settings.schemaAutocompleteLabel', hint: 'settings.schemaAutocompleteHint' },
+  { page: 'requests', target: 'sidebar-tabs', label: 'settings.sidebarTabsLabel', hint: 'settings.sidebarTabsHint', keywords: 'sidebar tabs preview abas barra lateral prévia' },
   { page: 'network', target: 'proxy', label: 'settings.proxyLabel', keywords: 'pac url script system sistema proxy' },
   { page: 'network', target: 'tls', label: 'settings.tlsVerifyLabel', hint: 'settings.tlsVerifyHint', keywords: 'ssl tls https' },
   { page: 'network', target: 'certificates', label: 'settings.customCaLabel', hint: 'settings.customCaHint', keywords: 'ca tls ssl' },

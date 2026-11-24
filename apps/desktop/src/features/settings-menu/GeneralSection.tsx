@@ -4,6 +4,7 @@ import type { GeneralSettingsState } from './use-general-settings'
 import { APP_VERSION } from '../../shared/app-version'
 import { useLanguage } from '../../shared/i18n/use-language'
 import { useSchemaAutocomplete } from '../../shared/schema-autocomplete/use-schema-autocomplete'
+import { useSidebarTabPreference } from '../../shared/use-sidebar-tab-preference'
 import { Button } from '../../shared/ui/Button'
 import { Checkbox } from '../../shared/ui/Checkbox'
 import { InlineAlert } from '../../shared/ui/InlineAlert'
@@ -90,6 +91,7 @@ export function RequestSettings({ saved, loadError, save }: GeneralSettingsState
         />
       </section>
       <SchemaAutocompleteSetting />
+      <SidebarTabsSetting />
     </>
   )
 }
@@ -278,6 +280,25 @@ function SaveHistoryResponsesSetting({
         <span>{t('settings.saveHistoryResponsesToggle')}</span>
       </label>
       {saveError && <InlineAlert>{saveError}</InlineAlert>}
+    </section>
+  )
+}
+
+/** Local presentation preference staged with request limits. */
+function SidebarTabsSetting() {
+  const { t } = useLanguage()
+  const { alwaysOpenInNewTab, setAlwaysOpenInNewTab } = useSidebarTabPreference()
+  const [enabled, setEnabled] = useSettingDraft(alwaysOpenInNewTab, false, setAlwaysOpenInNewTab)
+  return (
+    <section className="settings-section settings-preference" data-setting="sidebar-tabs" tabIndex={-1}>
+      <div>
+        <p className="settings-section-label">{t('settings.sidebarTabsLabel')}</p>
+        <p className="settings-proxy-hint">{t('settings.sidebarTabsHint')}</p>
+      </div>
+      <label className="settings-checkbox">
+        <Checkbox checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
+        <span>{t('settings.sidebarTabsToggle')}</span>
+      </label>
     </section>
   )
 }

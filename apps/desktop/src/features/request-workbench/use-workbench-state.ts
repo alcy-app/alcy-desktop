@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSidebarTabPreference } from '../../shared/use-sidebar-tab-preference'
 import { cancelGraphqlRequest } from '../../bindings/cancel-graphql-request'
 import { executeGraphqlRequest } from '../../bindings/execute-graphql-request'
 import { closeGrpcSend, executeGrpcRequest, sendGrpcMessage } from '../../bindings/execute-grpc-request'
@@ -261,6 +262,7 @@ const EMPTY_TAB: WorkbenchTab = createTab()
 
 /** Environment variables are overlaid by collection/folder scopes (ADR 0031), sent in layers to Rust and merged for display. */
 export function useWorkbenchState(environmentVariables: EnvironmentVariableDto[], rootPath: string, collections: TreeNode[]) {
+  const { alwaysOpenInNewTab } = useSidebarTabPreference()
   const [state, setState] = useState<{ tabs: WorkbenchTab[]; activeTabId: string | null }>({
     tabs: [],
     activeTabId: null,
@@ -728,7 +730,7 @@ export function useWorkbenchState(environmentVariables: EnvironmentVariableDto[]
   )
 
   const openRequest = useCallback(
-    (requestId: string, content: RequestContent, name: string, activate = true, preview = true) => {
+    (requestId: string, content: RequestContent, name: string, activate = true, preview = !alwaysOpenInNewTab) => {
       const snapshot = stateRef.current
       const existing = snapshot.tabs.find((tab) => tab.requestId === requestId)
       if (!existing && preview) {
@@ -752,11 +754,11 @@ export function useWorkbenchState(environmentVariables: EnvironmentVariableDto[]
         return activate ? { tabs, activeTabId: tab.id } : { ...current, tabs }
       })
     },
-    [],
+    [alwaysOpenInNewTab],
   )
 
   /** Open or activate an example tab, as a preview like saved requests unless pinned on open. */
-  const openExample = useCallback((requestId: string, example: RequestExample, preview = true) => {
+  const openExample = useCallback((requestId: string, example: RequestExample, preview = !alwaysOpenInNewTab) => {
     const isOpen = (tab: WorkbenchTab) => tab.example?.exampleId === example.id
     const snapshot = stateRef.current
     if (!snapshot.tabs.some(isOpen) && preview) {
@@ -781,7 +783,7 @@ export function useWorkbenchState(environmentVariables: EnvironmentVariableDto[]
       tabs[previewIndex] = tab
       return { tabs, activeTabId: tab.id }
     })
-  }, [])
+  }, [alwaysOpenInNewTab])
 
   /** Open the draft that tries an example, reusing the previous try's tab. Returns its ID, or null while that tab is still sending. */
   const openTriedExample = useCallback((exampleId: string, requestId: string, name: string, content: RequestContent): string | null => {
@@ -807,7 +809,7 @@ export function useWorkbenchState(environmentVariables: EnvironmentVariableDto[]
       const tabId = `history:${historyId}`
       const snapshot = stateRef.current
       const existing = snapshot.tabs.find((tab) => tab.id === tabId)
-      if (!existing) {
+      if (!existing && !alwaysOpenInNewTab) {
         const replacedPreview = snapshot.tabs.find((candidate) => !candidate.pinned)
         if (replacedPreview) releaseIfWindowed(replacedPreview.execution)
       }
@@ -816,8 +818,8 @@ export function useWorkbenchState(environmentVariables: EnvironmentVariableDto[]
         const existing = current.tabs.find((tab) => tab.id === tabId)
         if (existing) return { ...current, activeTabId: existing.id }
 
-        const tab = { ...tabFromContent(null, name, content), id: tabId, pinned: false, execution }
-        const previewIndex = current.tabs.findIndex((candidate) => !candidate.pinned)
+        const tab = { ...tabFromContent(null, name, content), id: tabId, pinned: alwaysOpenInNewTab, execution }
+        const previewIndex = alwaysOpenInNewTab ? -1 : current.tabs.findIndex((candidate) => !candidate.pinned)
         if (previewIndex !== -1) {
           const tabs = [...current.tabs]
           tabs[previewIndex] = tab
@@ -827,7 +829,7 @@ export function useWorkbenchState(environmentVariables: EnvironmentVariableDto[]
         return { tabs: [...current.tabs, tab], activeTabId: tab.id }
       })
     },
-    [],
+    [alwaysOpenInNewTab],
   )
 
   /** Restore the saved tab session (ADR 0039), retaining IDs for send history and comparing savedContent for dirty state. */
