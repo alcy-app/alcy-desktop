@@ -242,7 +242,7 @@ describe('WorkspaceMenu', () => {
     )
   })
 
-  it('renomeia o alias do workspace atual e avisa o workbench e o controle de versão', async () => {
+  it('renomeia o alias do workspace atual e avisa o workbench sem sujar o controle de versão', async () => {
     renameWorkspace.mockResolvedValue({ ok: true, value: { ...currentWorkspace, name: 'Payments API' } })
     const onWorkspaceChange = vi.fn()
     const onLocalChange = vi.fn()
@@ -268,7 +268,7 @@ describe('WorkspaceMenu', () => {
       expect(renameWorkspace).toHaveBeenCalledWith({ rootPath: currentWorkspace.rootPath, name: 'Payments API' }),
     )
     await waitFor(() => expect(onWorkspaceChange).toHaveBeenCalledWith({ ...currentWorkspace, name: 'Payments API' }))
-    expect(onLocalChange).toHaveBeenCalled()
+    expect(onLocalChange).not.toHaveBeenCalled()
     expect(renameWorkspaceFolder).not.toHaveBeenCalled()
     expect(await within(screen.getByRole('menu')).findByText('Payments API')).toBeInTheDocument()
   })

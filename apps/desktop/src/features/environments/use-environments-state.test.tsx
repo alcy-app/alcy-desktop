@@ -31,6 +31,7 @@ describe('useEnvironmentsState', () => {
   })
 
   beforeEach(() => {
+    window.localStorage.clear()
     listEnvironments.mockReset().mockResolvedValue({
       ok: true,
       value: {
@@ -134,5 +135,38 @@ describe('useEnvironmentsState', () => {
     expect(dev.variables[0].id).toBe(existingRowId)
     expect(prod.name).toBe('Prod')
     expect(prod.id).not.toBe('imported-environment-1')
+  })
+
+  it('keeps active environment selection local to the machine without saving alcy-environments.json', async () => {
+    listEnvironments.mockResolvedValue({
+      ok: true,
+      value: {
+        environments: [
+          { id: 'dev', name: 'Dev', variables: [{ name: 'baseUrl', value: 'https://dev.test', sensitive: false }] },
+          { id: 'prod', name: 'Prod', variables: [{ name: 'baseUrl', value: 'https://prod.test', sensitive: false }] },
+        ],
+        activeEnvironmentId: 'dev',
+      },
+    })
+    const onSaved = vi.fn()
+    const { result } = renderHook(() => useEnvironmentsState('/workspace', onSaved), { wrapper })
+    await waitFor(() => expect(result.current.activeEnvironmentId).toBe('dev'))
+
+    act(() => result.current.setActiveEnvironmentId('prod'))
+    expect(result.current.activeEnvironmentId).toBe('prod')
+    await new Promise((resolve) => setTimeout(resolve, 650))
+
+    expect(saveEnvironments).not.toHaveBeenCalled()
+    expect(onSaved).not.toHaveBeenCalled()
+
+    // Reloading after a pull preserves the person's local active environment selection.
+    act(() => result.current.reload())
+    await waitFor(() => expect(listEnvironments).toHaveBeenCalledTimes(2))
+    expect(result.current.activeEnvironmentId).toBe('prod')
+
+    // Editing a variable saves the environment data while preserving the file's original activeEnvironmentId on disk.
+    act(() => result.current.upsertVariable('prod', 'baseUrl', 'https://prod-v2.test'))
+    await waitFor(() => expect(saveEnvironments).toHaveBeenCalledTimes(1))
+    expect(saveEnvironments.mock.lastCall?.[1].activeEnvironmentId).toBe('dev')
   })
 })

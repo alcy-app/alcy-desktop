@@ -403,6 +403,7 @@ export function FlowCanvas({
   const onChangeRef = useRef(onChange)
   const latestGraphRef = useRef({ nodes, edges })
   const pendingChangeRef = useRef(false)
+  const lastCommittedGraphRef = useRef(JSON.stringify({ nodes: fromFlowNodes(nodes), edges: fromFlowEdges(edges) }))
   useEffect(() => {
     onChangeRef.current = onChange
     latestGraphRef.current = { nodes, edges }
@@ -411,7 +412,12 @@ export function FlowCanvas({
   const flushChange = useCallback(() => {
     if (!pendingChangeRef.current) return
     pendingChangeRef.current = false
-    onChangeRef.current(fromFlowNodes(latestGraphRef.current.nodes), fromFlowEdges(latestGraphRef.current.edges))
+    const nextNodes = fromFlowNodes(latestGraphRef.current.nodes)
+    const nextEdges = fromFlowEdges(latestGraphRef.current.edges)
+    const signature = JSON.stringify({ nodes: nextNodes, edges: nextEdges })
+    if (signature === lastCommittedGraphRef.current) return
+    lastCommittedGraphRef.current = signature
+    onChangeRef.current(nextNodes, nextEdges)
   }, [])
 
   // React Flow deletion respects non-deletable Start nodes and removes connected edges together with the node.
@@ -815,8 +821,12 @@ export function FlowCanvas({
     })
     await onSaveRequestDrafts?.(updates, { nodes: fromFlowNodes(applyUpdates(current.nodes)), edges: fromFlowEdges(current.edges) })
     const next = applyUpdates(latestGraphRef.current.nodes)
+    const nextNodes = fromFlowNodes(next)
+    const nextEdges = fromFlowEdges(latestGraphRef.current.edges)
+    lastCommittedGraphRef.current = JSON.stringify({ nodes: nextNodes, edges: nextEdges })
+    pendingChangeRef.current = false
     setNodes(next)
-    onChange(fromFlowNodes(next), fromFlowEdges(latestGraphRef.current.edges))
+    onChange(nextNodes, nextEdges)
   }
   useEffect(() => {
     if (!runAfterSave || draftNodeIds.length > 0) return
@@ -830,6 +840,11 @@ export function FlowCanvas({
   }, [runAfterSave, draftNodeIds, graphSignature, handleRun])
 
   useEffect(() => {
+    const signature = JSON.stringify({ nodes: fromFlowNodes(nodes), edges: fromFlowEdges(edges) })
+    if (signature === lastCommittedGraphRef.current) {
+      pendingChangeRef.current = false
+      return
+    }
     pendingChangeRef.current = true
     const timeout = window.setTimeout(flushChange, 300)
     return () => window.clearTimeout(timeout)
@@ -1044,6 +1059,8 @@ export function FlowCanvas({
     setMappingNodeId(next)
     setSnapshotNodeIds((current) => { const updated = { ...current, [next]: current[previous] ?? previous }; delete updated[previous]; return updated })
     setDisplayFormats((current) => { const updated = { ...current, [next]: current[previous] ?? 'auto' }; delete updated[previous]; try { localStorage.setItem(`alcy:flows:${flow.id}:display-formats`, JSON.stringify(updated)) } catch { /* Keep presentation preferences in memory. */ } return updated })
+    lastCommittedGraphRef.current = JSON.stringify({ nodes: graph.nodes, edges: graph.edges })
+    pendingChangeRef.current = false
     onChange(graph.nodes, graph.edges)
   }
 
@@ -1054,6 +1071,7 @@ export function FlowCanvas({
     replace: (dto) => {
       if (isRunning || requestSaving || savingDrafts) throw new Error('The flow is busy.')
       const next = flowFromDto(dto)
+      lastCommittedGraphRef.current = JSON.stringify({ nodes: next.nodes, edges: next.edges })
       pendingChangeRef.current = false
       setNodes(toFlowNodes(next.nodes))
       setEdges(toFlowEdges(next.edges))

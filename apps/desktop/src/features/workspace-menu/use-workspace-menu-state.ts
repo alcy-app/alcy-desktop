@@ -13,6 +13,7 @@ import { renameWorkspace } from '../../bindings/rename-workspace'
 import { renameWorkspaceFolder } from '../../bindings/rename-workspace-folder'
 import { runBeforeExit } from '../../shared/app-lifecycle/before-exit'
 import { FEATURE_FLAGS } from '../../shared/feature-flags'
+import { moveActiveEnvironment } from '../environments/use-environments-state'
 import { moveCollectionFavorites } from '../request-workbench/use-collection-favorites'
 import { folderNameOf } from './workspace-folder'
 
@@ -38,7 +39,6 @@ export function useWorkspaceMenuState({
   currentWorkspace,
   onWorkspaceChange,
   onExitToStartScreen,
-  onLocalChange,
 }: UseWorkspaceMenuStateArgs) {
   const [isOpen, setIsOpen] = useState(false)
   const [recents, setRecents] = useState<RecentWorkspaceDto[]>([])
@@ -177,11 +177,10 @@ export function useWorkspaceMenuState({
       )
       if (renamed.rootPath === currentWorkspace.rootPath) {
         onWorkspaceChange(renamed)
-        onLocalChange?.()
       }
       return null
     },
-    [currentWorkspace.rootPath, onLocalChange, onWorkspaceChange],
+    [currentWorkspace.rootPath, onWorkspaceChange],
   )
 
   const commitFolderRename = useCallback(
@@ -195,6 +194,7 @@ export function useWorkspaceMenuState({
 
       const renamed = result.value
       moveCollectionFavorites(entry.rootPath, renamed.rootPath)
+      moveActiveEnvironment(entry.rootPath, renamed.rootPath)
       setRecents((current) =>
         current.map((recent) => (recent.rootPath === entry.rootPath ? { ...recent, rootPath: renamed.rootPath } : recent)),
       )

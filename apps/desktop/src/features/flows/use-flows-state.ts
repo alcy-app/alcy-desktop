@@ -230,6 +230,7 @@ export function useFlowsState(workspaceRootPath: string, onSaved?: () => void) {
     }
 
     saveTimeoutRef.current = window.setTimeout(() => {
+      saveTimeoutRef.current = null
       void saveFlows(workspaceRootPath, { flows: flows.map(dtoFromFlow), folders }).then((result) => {
         setSaveError(result.ok ? null : result.error.message)
         if (result.ok) onSaved?.()
@@ -239,6 +240,7 @@ export function useFlowsState(workspaceRootPath: string, onSaved?: () => void) {
     return () => {
       if (saveTimeoutRef.current !== null) {
         window.clearTimeout(saveTimeoutRef.current)
+        saveTimeoutRef.current = null
       }
     }
   }, [flows, folders, loaded, loadError, workspaceRootPath, onSaved])
@@ -337,7 +339,15 @@ export function useFlowsState(workspaceRootPath: string, onSaved?: () => void) {
 
   const renameFolder = useCallback((id: string, name: string) => {
     if (!name.trim()) return
-    setFolders((current) => current.map((folder) => folder.id === id ? { ...folder, name } : folder))
+    setFolders((current) => {
+      let changed = false
+      const next = current.map((folder) => {
+        if (folder.id !== id || folder.name === name) return folder
+        changed = true
+        return { ...folder, name }
+      })
+      return changed ? next : current
+    })
   }, [])
 
   const removeFolder = useCallback((id: string) => {
@@ -361,9 +371,15 @@ export function useFlowsState(workspaceRootPath: string, onSaved?: () => void) {
   }, [])
 
   const renameFlow = useCallback((id: string, name: string) => {
-    setFlows((current) =>
-      current.map((flow) => (flow.id === id ? { ...flow, name, updatedAtMs: Date.now() } : flow)),
-    )
+    setFlows((current) => {
+      let changed = false
+      const next = current.map((flow) => {
+        if (flow.id !== id || flow.name === name) return flow
+        changed = true
+        return { ...flow, name, updatedAtMs: Date.now() }
+      })
+      return changed ? next : current
+    })
   }, [])
 
   /** Save an inline node request from its workbench tab; return false if the node was removed. */
@@ -411,19 +427,43 @@ export function useFlowsState(workspaceRootPath: string, onSaved?: () => void) {
   )
 
   const updatePresentation = useCallback((id: string, presentation: import('../../bindings/flow-forms').FlowPresentation) => {
-    setFlows((current) => current.map((flow) => flow.id === id ? { ...flow, presentation, updatedAtMs: Date.now() } : flow))
+    setFlows((current) => {
+      let changed = false
+      const next = current.map((flow) => {
+        if (flow.id !== id) return flow
+        if (JSON.stringify(flow.presentation?.panels ?? []) === JSON.stringify(presentation.panels)) return flow
+        changed = true
+        return { ...flow, presentation, updatedAtMs: Date.now() }
+      })
+      return changed ? next : current
+    })
   }, [])
 
   const updateFlowGraph = useCallback((id: string, nodes: FlowNodeState[], edges: FlowEdgeState[]) => {
-    setFlows((current) =>
-      current.map((flow) => (flow.id === id ? { ...flow, nodes, edges, presentation: presentationForNodes(flow, nodes), updatedAtMs: Date.now() } : flow)),
-    )
+    setFlows((current) => {
+      let changed = false
+      const next = current.map((flow) => {
+        if (flow.id !== id) return flow
+        const presentation = presentationForNodes(flow, nodes)
+        if (
+          JSON.stringify(flow.nodes) === JSON.stringify(nodes) &&
+          JSON.stringify(flow.edges) === JSON.stringify(edges) &&
+          JSON.stringify(flow.presentation?.panels ?? []) === JSON.stringify(presentation?.panels ?? [])
+        ) {
+          return flow
+        }
+        changed = true
+        return { ...flow, nodes, edges, presentation, updatedAtMs: Date.now() }
+      })
+      return changed ? next : current
+    })
   }, [])
 
   /** Flush the latest graph before native commands read it; propagate persistence failures so execution cannot silently use an older plan. */
   const saveNow = useCallback(async () => {
     if (!loaded) return
     if (loadError !== null) throw new Error(loadError)
+    const hadPending = saveTimeoutRef.current !== null
     if (saveTimeoutRef.current !== null) {
       window.clearTimeout(saveTimeoutRef.current)
       saveTimeoutRef.current = null
@@ -431,7 +471,7 @@ export function useFlowsState(workspaceRootPath: string, onSaved?: () => void) {
     const result = await saveFlows(workspaceRootPath, { flows: flowsRef.current.map(dtoFromFlow), folders: foldersRef.current })
     if (!result.ok) throw new Error(result.error.message)
     setSaveError(null)
-    onSaved?.()
+    if (hadPending) onSaved?.()
   }, [loaded, loadError, onSaved, workspaceRootPath])
 
   /** Explicit node-request saves finish on disk before their shared draft is marked saved. */

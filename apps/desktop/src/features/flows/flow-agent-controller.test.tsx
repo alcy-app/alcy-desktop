@@ -27,12 +27,15 @@ describe('flow agent controller', () => {
   it('applies edits to the mounted canvas and unregisters its controller when unmounted', async () => {
     const flow = createFlow('Example')
     const bridge = new AgentResourceBridge('/canvas-agent-tests')
-    const view = render(<FlowCanvas agentBridge={bridge} rootPath={bridge.rootPath} flow={flow} collections={[]} environmentVariables={[]} onChange={vi.fn()} />, { wrapper })
-    await act(async () => {})
+    const onChange = vi.fn()
+    const view = render(<FlowCanvas agentBridge={bridge} rootPath={bridge.rootPath} flow={flow} collections={[]} environmentVariables={[]} onChange={onChange} />, { wrapper })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 350)) })
+    expect(onChange).not.toHaveBeenCalled()
     const next = patchFlow(dtoFromFlow(flow), { upsertNodes: [{ id: 'log', kind: 'log', message: 'Hello' }] }).flow
     act(() => bridge.get('flow', flow.id)!.replace(next))
     expect(bridge.get('flow', flow.id)!.read().nodes).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'log', message: 'Hello' })]))
     view.unmount()
+    expect(onChange).not.toHaveBeenCalled()
     expect(bridge.get('flow', flow.id)).toBeUndefined()
   })
 

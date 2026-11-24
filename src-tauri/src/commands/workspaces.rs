@@ -304,10 +304,14 @@ fn open_workspace_inner(
     let root_path = PathBuf::from(&input.root_path);
     let store = WorkspaceStore::new(root_path.clone());
 
-    let workspace = store.load().map_err(|error| match error {
+    let mut workspace = store.load().map_err(|error| match error {
         StorageError::NotFound(message) => WorkspaceCommandError::NotAWorkspace { message },
         other => storage_error(other),
     })?;
+
+    if let Some(alias) = recent_store.name_of(&root_path).map_err(storage_error)? {
+        let _ = workspace.rename(&alias);
+    }
 
     record_recent(recent_store, root_path, workspace.name().to_string())?;
 
@@ -324,8 +328,8 @@ pub async fn rename_workspace(
     crate::logging::logged("alcy::workspace", "renomear workspace", result)
 }
 
-/// Changes only the name stored in the manifest. Moving the folder is
-/// `rename_workspace_folder`, since the root path changes with it.
+/// Changes only the local alias in recent workspaces without modifying
+/// `alcy-workspace.json`, so renaming an alias never dirties version control.
 fn rename_workspace_inner(
     input: RenameWorkspaceInput,
     recent_store: &RecentWorkspacesStore,
@@ -343,7 +347,6 @@ fn rename_workspace_inner(
             message: error.to_string(),
         })?;
 
-    store.save(&workspace).map_err(storage_error)?;
     recent_store
         .rename(&root_path, workspace.name())
         .map_err(storage_error)?;
@@ -393,12 +396,16 @@ fn rename_workspace_folder_inner(
     script_trust: &ScriptTrustStore,
 ) -> Result<WorkspaceDto, WorkspaceCommandError> {
     let old_root = PathBuf::from(&input.root_path);
-    let workspace = WorkspaceStore::new(old_root.clone())
-        .load()
-        .map_err(|error| match error {
-            StorageError::NotFound(message) => WorkspaceCommandError::NotAWorkspace { message },
-            other => storage_error(other),
-        })?;
+    let mut workspace =
+        WorkspaceStore::new(old_root.clone())
+            .load()
+            .map_err(|error| match error {
+                StorageError::NotFound(message) => WorkspaceCommandError::NotAWorkspace { message },
+                other => storage_error(other),
+            })?;
+    if let Some(alias) = recent_store.name_of(&old_root).map_err(storage_error)? {
+        let _ = workspace.rename(&alias);
+    }
 
     let invalid_name = || WorkspaceCommandError::InvalidFolderName {
         message: input.folder_name.clone(),
@@ -899,7 +906,7 @@ mod tests {
     }
 
     #[test]
-    fn rename_updates_the_manifest_and_the_recent_entry_keeping_the_folder() {
+    fn rename_updates_the_local_recent_entry_without_modifying_the_manifest() {
         let documents_dir = temp_dir("rename-documents");
         let (recent_store, recent_path) = temp_recent_store();
 
@@ -920,7 +927,13 @@ mod tests {
             },
             &recent_store,
         );
-        let reopened = WorkspaceStore::new(PathBuf::from(&created.root_path)).load();
+        let manifest_on_disk = WorkspaceStore::new(PathBuf::from(&created.root_path)).load();
+        let reopened = open_workspace_inner(
+            OpenWorkspaceInput {
+                root_path: created.root_path.clone(),
+            },
+            &recent_store,
+        );
         let recents = list_recent_workspaces_inner(&recent_store);
 
         fs::remove_dir_all(&documents_dir).ok();
@@ -930,7 +943,10 @@ mod tests {
         assert_eq!(renamed.id, "workspace-1");
         assert_eq!(renamed.name, "Payments API");
         assert_eq!(renamed.root_path, created.root_path);
-        assert_eq!(reopened.unwrap().name(), "Payments API");
+        // The versioned manifest file on disk remains untouched.
+        assert_eq!(manifest_on_disk.unwrap().name(), "Workspace");
+        // Reopening the workspace preserves the local alias from recent_store.
+        assert_eq!(reopened.unwrap().name, "Payments API");
         assert_eq!(recents.unwrap()[0].name, "Payments API");
     }
 

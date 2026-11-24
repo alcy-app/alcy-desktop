@@ -22,6 +22,43 @@ function createEnvironment(name: string): EnvironmentState {
   return { id: crypto.randomUUID(), name, variables: [] }
 }
 
+/** The active environment is personal per workspace: it stays on this machine
+ * and does not rewrite `alcy-environments.json`, so switching environments never dirties version control. */
+export function activeEnvironmentStorageKey(workspaceRootPath: string): string {
+  return `alcy:environments:active:${workspaceRootPath}`
+}
+
+function loadPersistedActiveEnvironmentId(workspaceRootPath: string): string | null | undefined {
+  try {
+    const raw = window.localStorage.getItem(activeEnvironmentStorageKey(workspaceRootPath))
+    if (raw === null) return undefined
+    const parsed: unknown = JSON.parse(raw)
+    return typeof parsed === 'string' || parsed === null ? parsed : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function persistActiveEnvironmentId(workspaceRootPath: string, activeEnvironmentId: string | null): void {
+  try {
+    window.localStorage.setItem(activeEnvironmentStorageKey(workspaceRootPath), JSON.stringify(activeEnvironmentId))
+  } catch {
+    // localStorage unavailable: the selection still works in memory for this session.
+  }
+}
+
+/** Active environment selection is stored by workspace path, so it follows a renamed workspace folder. */
+export function moveActiveEnvironment(fromRootPath: string, toRootPath: string): void {
+  try {
+    const raw = window.localStorage.getItem(activeEnvironmentStorageKey(fromRootPath))
+    if (raw === null) return
+    window.localStorage.setItem(activeEnvironmentStorageKey(toRootPath), raw)
+    window.localStorage.removeItem(activeEnvironmentStorageKey(fromRootPath))
+  } catch {
+    // localStorage unavailable: there is nothing to carry over.
+  }
+}
+
 /** Upserts imported variables by name into existing environments (spec 0130), keeping the ids of rows already there. */
 export function mergeImportedVariables(environments: EnvironmentState[], merges: EnvironmentMergeDto[]): EnvironmentState[] {
   if (merges.length === 0) return environments
@@ -49,6 +86,16 @@ export function useEnvironmentsState(workspaceRootPath: string, onSaved?: () => 
   const [reloadToken, setReloadToken] = useState(0)
   // Loading changes environments and loaded together; skip persistence until an actual edit occurs.
   const skipNextSaveRef = useRef(false)
+  // Keep the file's active_environment_id stable on disk so personal environment switches do not appear in Git diffs.
+  const persistedActiveEnvironmentIdRef = useRef<string | null>(null)
+
+  const persistedActiveIdFor = useCallback(
+    (items: EnvironmentState[]) =>
+      items.some((environment) => environment.id === persistedActiveEnvironmentIdRef.current)
+        ? persistedActiveEnvironmentIdRef.current
+        : null,
+    [],
+  )
 
   /** An edit still waiting for its autosave; reloading now would discard it. */
   const hasPendingSave = useCallback(() => saveTimeoutRef.current !== null, [])
@@ -76,11 +123,16 @@ export function useEnvironmentsState(workspaceRootPath: string, onSaved?: () => 
           variables: environment.variables.map((variable) => ({ id: nextVariableId(), ...variable })),
         }))
         setEnvironments(loadedEnvironments)
+        persistedActiveEnvironmentIdRef.current = result.value.activeEnvironmentId
 
-        const requestedActiveId = result.value.activeEnvironmentId
-        const activeId = loadedEnvironments.some((environment) => environment.id === requestedActiveId)
-          ? requestedActiveId
-          : (loadedEnvironments[0]?.id ?? null)
+        const storedActiveId = loadPersistedActiveEnvironmentId(workspaceRootPath)
+        const requestedActiveId = storedActiveId !== undefined ? storedActiveId : result.value.activeEnvironmentId
+        const activeId =
+          storedActiveId === null
+            ? null
+            : loadedEnvironments.some((environment) => environment.id === requestedActiveId)
+              ? requestedActiveId
+              : (loadedEnvironments[0]?.id ?? null)
         setActiveEnvironmentId(activeId)
       }
 
@@ -105,6 +157,9 @@ export function useEnvironmentsState(workspaceRootPath: string, onSaved?: () => 
     }
 
     saveTimeoutRef.current = window.setTimeout(() => {
+      saveTimeoutRef.current = null
+      const fileActiveId = persistedActiveIdFor(environments)
+      persistedActiveEnvironmentIdRef.current = fileActiveId
       void saveEnvironments(workspaceRootPath, {
         environments: environments.map((environment) => ({
           id: environment.id,
@@ -112,30 +167,38 @@ export function useEnvironmentsState(workspaceRootPath: string, onSaved?: () => 
           // Unnamed rows are drafts; persisting them would reject the entire snapshot.
           variables: definedVariables(environment.variables).map(({ name, value, sensitive }) => ({ name, value, sensitive })),
         })),
-        activeEnvironmentId,
+        activeEnvironmentId: fileActiveId,
       }).then(() => onSaved?.())
     }, SAVE_DEBOUNCE_MS)
 
     return () => {
       if (saveTimeoutRef.current !== null) {
         window.clearTimeout(saveTimeoutRef.current)
+        saveTimeoutRef.current = null
       }
     }
-  }, [environments, activeEnvironmentId, loaded, loadError, workspaceRootPath, onSaved])
+  }, [environments, loaded, loadError, workspaceRootPath, onSaved, persistedActiveIdFor])
 
   const commitEnvironments = useCommittedState({
     scope: workspaceRootPath,
     value: { environments, activeEnvironmentId }, ready: loaded, error: loadError,
     cancelPending: () => { if (saveTimeoutRef.current !== null) window.clearTimeout(saveTimeoutRef.current); saveTimeoutRef.current = null },
     persist: async (next) => {
+      const fileActiveId = persistedActiveIdFor(next.environments)
       const result = await saveEnvironments(workspaceRootPath, {
         environments: next.environments.map((environment) => ({ ...environment, variables: definedVariables(environment.variables).map(({ name, value, sensitive }) => ({ name, value, sensitive })) })),
-        activeEnvironmentId: next.activeEnvironmentId,
+        activeEnvironmentId: fileActiveId,
       })
       if (!result.ok) throw new Error(result.error.message)
+      persistedActiveEnvironmentIdRef.current = fileActiveId
       onSaved?.()
     },
-    apply: (next) => { skipNextSaveRef.current = true; setEnvironments([...next.environments]); setActiveEnvironmentId(next.activeEnvironmentId) },
+    apply: (next) => {
+      skipNextSaveRef.current = true
+      setEnvironments([...next.environments])
+      persistActiveEnvironmentId(workspaceRootPath, next.activeEnvironmentId)
+      setActiveEnvironmentId(next.activeEnvironmentId)
+    },
     restorePending: () => setEnvironments((current) => [...current]),
   })
 
@@ -144,16 +207,22 @@ export function useEnvironmentsState(workspaceRootPath: string, onSaved?: () => 
   const addEnvironment = useCallback(() => {
     const environment = createEnvironment(t('environments.newEnvironmentName'))
     setEnvironments((current) => [...current, environment])
+    persistActiveEnvironmentId(workspaceRootPath, environment.id)
     setActiveEnvironmentId(environment.id)
-  }, [t])
+  }, [t, workspaceRootPath])
 
   const removeEnvironment = useCallback((id: string) => {
     setEnvironments((current) => {
       const remaining = current.filter((environment) => environment.id !== id)
-      setActiveEnvironmentId((currentActiveId) => (currentActiveId === id ? (remaining[0]?.id ?? null) : currentActiveId))
+      setActiveEnvironmentId((currentActiveId) => {
+        if (currentActiveId !== id) return currentActiveId
+        const nextActiveId = remaining[0]?.id ?? null
+        persistActiveEnvironmentId(workspaceRootPath, nextActiveId)
+        return nextActiveId
+      })
       return remaining
     })
-  }, [])
+  }, [workspaceRootPath])
 
   /** Duplicate below the original with new ids and select the copy. Sensitive values stay
    * in the same workspace and are encrypted again on save. */
@@ -169,17 +238,24 @@ export function useEnvironmentsState(workspaceRootPath: string, onSaved?: () => 
           name: t('environments.copyName', { name: original.name || t('common.unnamed') }),
           variables: original.variables.map((variable) => ({ ...variable, id: nextVariableId() })),
         }
+        persistActiveEnvironmentId(workspaceRootPath, copyId)
         setActiveEnvironmentId(copyId)
         return [...current.slice(0, index + 1), copy, ...current.slice(index + 1)]
       })
     },
-    [t],
+    [t, workspaceRootPath],
   )
 
   const renameEnvironment = useCallback((id: string, name: string) => {
-    setEnvironments((current) =>
-      current.map((environment) => (environment.id === id ? { ...environment, name } : environment)),
-    )
+    setEnvironments((current) => {
+      let changed = false
+      const next = current.map((environment) => {
+        if (environment.id !== id || environment.name === name) return environment
+        changed = true
+        return { ...environment, name }
+      })
+      return changed ? next : current
+    })
   }, [])
 
   /** Reorder environments by pointer or keyboard; the order is persisted. */
@@ -218,18 +294,30 @@ export function useEnvironmentsState(workspaceRootPath: string, onSaved?: () => 
 
   const updateVariable = useCallback(
     (environmentId: string, variableId: string, patch: Partial<Omit<VariableRow, 'id'>>) => {
-      setEnvironments((current) =>
-        current.map((environment) =>
-          environment.id === environmentId
-            ? {
-                ...environment,
-                variables: environment.variables.map((variable) =>
-                  variable.id === variableId ? { ...variable, ...patch } : variable,
-                ),
-              }
-            : environment,
-        ),
-      )
+      setEnvironments((current) => {
+        let changed = false
+        const next = current.map((environment) => {
+          if (environment.id !== environmentId) return environment
+          let rowChanged = false
+          const variables = environment.variables.map((variable) => {
+            if (variable.id !== variableId) return variable
+            const updated = { ...variable, ...patch }
+            if (
+              updated.name === variable.name &&
+              updated.value === variable.value &&
+              updated.sensitive === variable.sensitive
+            ) {
+              return variable
+            }
+            rowChanged = true
+            return updated
+          })
+          if (!rowChanged) return environment
+          changed = true
+          return { ...environment, variables }
+        })
+        return changed ? next : current
+      })
     },
     [],
   )
@@ -324,8 +412,9 @@ export function useEnvironmentsState(workspaceRootPath: string, onSaved?: () => 
   // The person picked another environment (never its name: spec 0142).
   const selectActiveEnvironment = useCallback((id: string | null) => {
     if (id !== activeEnvironmentId) trackUsage({ name: 'environment_switched' })
+    persistActiveEnvironmentId(workspaceRootPath, id)
     setActiveEnvironmentId(id)
-  }, [activeEnvironmentId])
+  }, [activeEnvironmentId, workspaceRootPath])
 
   return {
     commitEnvironments,

@@ -39,4 +39,23 @@ describe('explicit flow graph persistence', () => {
     await expect(result.current.saveGraph('flow', [], [])).rejects.toThrow('Disk full')
     expect(result.current.flows[0].nodes).toHaveLength(1)
   })
+
+  it('does not bump updatedAtMs or trigger autosave when updateFlowGraph receives unchanged nodes and edges', async () => {
+    const onSaved = vi.fn()
+    const { result } = renderHook(() => useFlowsState('/workspace', onSaved), { wrapper })
+    await waitFor(() => expect(result.current.loaded).toBe(true))
+
+    const initialFlow = result.current.flows[0]
+    act(() => {
+      result.current.updateFlowGraph('flow', [{ id: 'start', kind: 'start', position: { x: 0, y: 0 } }], [])
+      result.current.updatePresentation('flow', { panels: [] })
+      result.current.renameFlow('flow', 'Flow')
+    })
+
+    expect(result.current.flows[0]).toBe(initialFlow)
+    expect(result.current.flows[0].updatedAtMs).toBe(0)
+    await new Promise((resolve) => setTimeout(resolve, 650))
+    expect(saveFlows).not.toHaveBeenCalled()
+    expect(onSaved).not.toHaveBeenCalled()
+  })
 })

@@ -131,7 +131,11 @@ impl<T> SecretFields<T> {
                 .map_err(|error| StorageError::Write(error.to_string()))?,
             _ => {}
         }
-        write_atomic(path, &(self.serialize)(&file)?)
+        let json = (self.serialize)(&file)?;
+        if read_optional(path)?.as_deref() != Some(json.as_slice()) {
+            write_atomic(path, &json)?;
+        }
+        Ok(())
     }
 
     /// Portable view of the file: what version control reads, compares and

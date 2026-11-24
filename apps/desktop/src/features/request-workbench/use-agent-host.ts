@@ -338,7 +338,7 @@ export function useAgentHost(sources: AgentHostSources): WorkbenchAgentHost {
         await afterRender()
       },
       async setActiveEnvironment(activeEnvironmentId) {
-        await latest.current.environments.commitEnvironments((current) => ({ ...current, activeEnvironmentId }))
+        latest.current.environments.setActiveEnvironmentId(activeEnvironmentId)
         await afterRender()
       },
     }

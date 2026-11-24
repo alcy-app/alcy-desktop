@@ -48,6 +48,15 @@ impl RecentWorkspacesStore {
         Ok(self.load_file()?.entries)
     }
 
+    /// Returns the local alias stored for `root_path`, if present among recent workspaces.
+    pub fn name_of(&self, root_path: &std::path::Path) -> Result<Option<String>, StorageError> {
+        Ok(self
+            .load()?
+            .into_iter()
+            .find(|existing| existing.root_path == root_path)
+            .map(|entry| entry.name))
+    }
+
     /// Registra `entry` como o workspace aberto mais recentemente:
     /// remove qualquer entrada existente com o mesmo `root_path`, insere
     /// `entry` no início, trunca em `MAX_RECENT_WORKSPACES` e persiste.
