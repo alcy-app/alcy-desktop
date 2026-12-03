@@ -194,7 +194,7 @@ function LinkedView({ rootPath, vc, onOpenSettings, onReview, onPull, onResolveC
   const openReview = async (file: FileStatusDto, item: ChangedItemDto | null, direction: 'outgoing' | 'incoming') => {
     const detail = details[file.name] ?? await loadDetail(file.name)
     if (!detail) return
-    if (onReview) onReview({ fileName: file.name, fileLabel: fileLabel(file.name), changes: detail, item, direction })
+    if (onReview) onReview({ fileName: file.name, fileLabel: fileLabel(file.name, t), changes: detail, item, direction })
     else setInlineReview({ name: file.name, direction })
   }
   const toggleFile = (name: string) => setExpanded((current) => toggleSet(current, name))
@@ -249,7 +249,7 @@ function LinkedView({ rootPath, vc, onOpenSettings, onReview, onPull, onResolveC
       {conflicts.length > 0 && <section className="vc-change-section vc-change-section--conflicts">
         <header className="vc-section-header"><button type="button" onClick={() => toggleSection('conflicts')} aria-expanded={!collapsed.has('conflicts')}>{collapsed.has('conflicts') ? <ChevronRightIcon /> : <ChevronDownIcon />}<h3>{t('vc.sections.conflicts')} <span>{conflicts.length}</span></h3></button></header>
         {!collapsed.has('conflicts') && conflicts.map((file) => <div className="vc-conflict-row" key={file.name}>
-          <button type="button" className="vc-tree-label" onClick={() => void openReview(file, null, 'outgoing')}><span>{fileLabel(file.name)}</span><small>{file.name}</small></button>
+          <button type="button" className="vc-tree-label" onClick={() => void openReview(file, null, 'outgoing')}><span>{fileLabel(file.name, t)}</span><small>{file.name}</small></button>
           <Button variant="ghost" disabled={working || loadingDetailNames.has(file.name)} onClick={() => void openConflict(file)}>{t('vc.resolve.open')}</Button>
         </div>)}
       </section>}
@@ -347,8 +347,8 @@ function ChangeFile({ kind, file, detail, detailLoading, allDetails, selection, 
       itemIds: partial ? listed.map((item) => item.id) : [],
       expectedLocalRevision: loaded?.localRevision ?? file.localRevision ?? null,
       description: partial
-        ? t('vc.discard.confirmFileItems', { count: listed.length, file: fileLabel(file.name) })
-        : t('vc.discard.confirmFile', { file: fileLabel(file.name) }),
+        ? t('vc.discard.confirmFileItems', { count: listed.length, file: fileLabel(file.name, t) })
+        : t('vc.discard.confirmFile', { file: fileLabel(file.name, t) }),
     })
   })
   const discardItem = (loaded: StructuredFileChangesDto, item: ChangedItemDto) => onDiscard?.({
@@ -365,10 +365,10 @@ function ChangeFile({ kind, file, detail, detailLoading, allDetails, selection, 
       {canExpand
         ? <><button type="button" className="vc-disclosure" aria-label={disclosureLabel} {...disclosureTooltip.triggerProps} onClick={onToggle}>{expanded ? <ChevronDownIcon /> : <ChevronRightIcon />}</button>{disclosureTooltip.tooltip}</>
         : <span className="vc-disclosure-spacer" aria-hidden="true" />}
-      <button type="button" className="vc-tree-label" onClick={() => onReview(null)}><span>{fileLabel(file.name)}</span><small className="vc-file-name">{file.name}</small></button>
+      <button type="button" className="vc-tree-label" onClick={() => onReview(null)}><span>{fileLabel(file.name, t)}</span><small className="vc-file-name">{file.name}</small></button>
       <span className="vc-file-badge" data-state={file.state}>{STATE_MARKERS[file.state]}</span>
       {kind !== 'upcoming' && <span className="vc-row-actions">
-        {discardable && <StageButton label={t('vc.discard.file', { file: fileLabel(file.name) })} disabled={vc.busy !== null || detailLoading} onClick={discardFile}><DiscardIcon size={13} /></StageButton>}
+        {discardable && <StageButton label={t('vc.discard.file', { file: fileLabel(file.name, t) })} disabled={vc.busy !== null || detailLoading} onClick={discardFile}><DiscardIcon size={13} /></StageButton>}
         {action}
       </span>}
     </div>

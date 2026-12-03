@@ -98,7 +98,7 @@ export function PullReviewModal({ rootPath, vc, onClose }: PullReviewModalProps)
                   className="vc-file-button"
                   onClick={() => setSelected(fileName)}
                 >
-                  {fileLabel(fileName)}
+                  {fileLabel(fileName, t)}
                 </button>
               ))}
             </div>

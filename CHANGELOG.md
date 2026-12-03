@@ -28,6 +28,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Importar um script k6 com muitos parênteses ou blocos aninhados não fecha mais o Alcy.
 - Nos flows, os conectores entre blocos agora podem ficar retos: ao arrastar um bloco perto da altura do bloco ligado a ele, ele se alinha sozinho.
 - No painel do Git, a seta para expandir só aparece nos arquivos cujas alterações dá para ver item por item, em vez de aparecer e sumir ao ser clicada.
+- No Git, os nomes dos arquivos alterados (como Coleções e Ambientes) seguem o idioma da interface, em vez de aparecerem sempre em português.
 - Localizar na resposta não perde mais os destaques das ocorrências nem deixa de avançar para o próximo resultado, inclusive dentro de blocos recolhidos.
 
 ### Security

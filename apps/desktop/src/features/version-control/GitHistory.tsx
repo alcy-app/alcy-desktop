@@ -151,7 +151,7 @@ function CommitFile({ rootPath, vc, commit, file, onReview }: { rootPath: string
   const [open, setOpen] = useState(false)
   const [changes, setChanges] = useState<{ value: StructuredFileChangesDto | null; error: string | null } | null>(null)
   const [confirmRestore, setConfirmRestore] = useState(false)
-  const label = fileLabel(file)
+  const label = fileLabel(file, t)
 
   useEffect(() => {
     if (!open || changes) return
