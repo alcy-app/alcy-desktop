@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useId, useMemo, useState, type FormEvent } from 'react'
 import { useLanguage } from '../../shared/i18n/use-language'
 import { Button } from '../../shared/ui/Button'
 import { Checkbox } from '../../shared/ui/Checkbox'
@@ -6,7 +6,7 @@ import { EmptyState } from '../../shared/ui/EmptyState'
 import { Input } from '../../shared/ui/Input'
 import { Select } from '../../shared/ui/Select'
 import { Tabs } from '../../shared/ui/Tabs'
-import { ChevronDownIcon, ChevronRightIcon, SearchIcon } from '../../shared/ui/icons'
+import { AlertIcon, ChevronDownIcon, ChevronRightIcon, FilterIcon, FolderIcon, ReplaceIcon, SearchIcon } from '../../shared/ui/icons'
 import type { EditorSearchOptions } from '../request-workbench/editor-search'
 import { ExampleBadge, RequestMethodBadge } from '../request-workbench/components/RequestMethodBadge'
 import { VirtualizedList } from '../request-workbench/components/VirtualizedList'
@@ -93,9 +93,10 @@ function rowsOf(scope: SearchScope, entities: EntityResult[]): ResultRow[] {
   return rows
 }
 
-/** Workspace find and replace (spec 0167), shown as a bottom panel tab. */
+/** Workspace find and replace, shown as a bottom panel tab. */
 export function FindReplacePanel({ readSource, revision, collections, environments, onReplace, onOpen }: FindReplacePanelProps) {
   const { t } = useLanguage()
+  const panelId = useId()
   const [query, setQuery] = useState('')
   const [matchCase, setMatchCase] = useState(false)
   const [wholeWord, setWholeWord] = useState(false)
@@ -147,32 +148,33 @@ export function FindReplacePanel({ readSource, revision, collections, environmen
     return { tabs: filterByKind(results.tabs, kinds), collections: filterByKind(results.collections, kinds), environments: filterByKind(results.environments, kinds) }
   }, [run, kinds])
 
-  const visibleFieldKeys = useMemo(
-    () => (filtered ? SEARCH_SCOPES.flatMap((candidate) => filtered[candidate].flatMap((entity) => entity.fields.map((result) => result.key))) : []),
+  const visibleFields = useMemo(
+    () => (filtered ? SEARCH_SCOPES.flatMap((candidate) => filtered[candidate].flatMap((entity) => entity.fields.map(({ key }) => ({ key, scope: candidate })))) : []),
     [filtered],
   )
   // Only fields still listed count: a filter change never replaces hidden fields.
-  const selectedVisible = useMemo(() => visibleFieldKeys.filter((key) => selected.has(key)), [visibleFieldKeys, selected])
-  const allSelected = visibleFieldKeys.length > 0 && selectedVisible.length === visibleFieldKeys.length
+  const selectedFields = useMemo(() => visibleFields.filter(({ key }) => selected.has(key)), [visibleFields, selected])
+  const selectedCount = selectedFields.length
+  const allSelected = visibleFields.length > 0 && selectedCount === visibleFields.length
+  const hasDraftSelection = selectedFields.some((field) => field.scope === 'tabs')
+  const hasSavedSelection = selectedFields.some((field) => field.scope !== 'tabs')
+  const replaceNote = hasDraftSelection
+    ? t(hasSavedSelection ? 'findReplace.mixedNote' : 'findReplace.tabsNote')
+    : hasSavedSelection ? t('findReplace.savedNote') : null
 
   const rows = useMemo(() => (filtered ? rowsOf(scope, filtered[scope]) : []), [filtered, scope])
 
   const handleReplace = async () => {
-    if (!run || selectedVisible.length === 0) return
+    if (!run || selectedCount === 0) return
     setReplacing(true)
     try {
-      await onReplace(selectedVisible, { query: run.query, options: run.options, replacement })
+      await onReplace(selectedFields.map(({ key }) => key), { query: run.query, options: run.options, replacement })
     } finally {
       setReplacing(false)
     }
   }
 
   const toggleFields = (keys: string[], on: boolean) => setSelected((current) => toggled(current, keys, on))
-
-  const scopeLabel = (candidate: SearchScope) => {
-    const count = filtered ? filtered[candidate].length : 0
-    return `${t(`findReplace.scope.${candidate}`)} (${count})`
-  }
 
   const renderField = (result: FieldResult) => {
     const snippets = matchSnippets(result.text, result.matches)
@@ -181,10 +183,10 @@ export function FindReplacePanel({ readSource, revision, collections, environmen
       <li key={result.key} className="fr-field">
         <label className="fr-field-label">
           <Checkbox checked={selected.has(result.key)} onChange={() => toggleFields([result.key], !selected.has(result.key))} />
-          <span>
+          <span className="fr-field-name">
             {label}
             {result.detail ? <span className="fr-field-detail"> · {result.detail}</span> : null}
-          </span>
+          </span>{' '}
           <span className="fr-field-count">
             {result.matches.length === 1 && !result.limited
               ? t('findReplace.matchCountOne')
@@ -220,6 +222,7 @@ export function FindReplacePanel({ readSource, revision, collections, environmen
     const count = keys.filter((key) => selected.has(key)).length
     const ref = entity.ref
     const name = entity.name || t('common.unnamed')
+    const path = entity.path.slice(entity.group ? 1 : 0).map((segment) => segment || t('common.unnamed')).join(' › ')
     const openable = ref.kind === 'request' || ref.kind === 'example' || ref.kind === 'tab'
     return (
       <article className="fr-entity" aria-label={name}>
@@ -230,17 +233,20 @@ export function FindReplacePanel({ readSource, revision, collections, environmen
             onChange={() => toggleFields(keys, count !== keys.length)}
             aria-label={t('findReplace.selectEntity', { name })}
           />
-          {entity.path.length > 0 && <span className="fr-entity-path">{entity.path.map((segment) => segment || t('common.unnamed')).join(' › ')} ›</span>}
           {ref.kind === 'request' && <RequestMethodBadge protocol={ref.request.protocol} method={ref.request.content.method} aria-hidden />}
           {ref.kind === 'tab' && (ref.example ? <ExampleBadge aria-hidden /> : <RequestMethodBadge protocol={ref.content.protocol} method={ref.content.method} aria-hidden />)}
           {ref.kind === 'example' && <ExampleBadge aria-hidden />}
           {(ref.kind === 'collection' || ref.kind === 'folder' || ref.kind === 'environment') && (
             <span className="fr-entity-kind">{t(`findReplace.entity.${ref.kind}`)}</span>
           )}
-          <span className="fr-entity-name">{name}</span>
+          <div className="fr-entity-identity">
+            <span className="fr-entity-name" title={name}>{name}</span>
+            {path && <span className="fr-entity-path" title={path}>{path}</span>}
+          </div>
           {openable && (
             <Button variant="ghost" className="fr-entity-open" onClick={() => onOpen(ref)}>
               {t('findReplace.open')}
+              <ChevronRightIcon size={12} />
             </Button>
           )}
         </header>
@@ -252,6 +258,7 @@ export function FindReplacePanel({ readSource, revision, collections, environmen
   const renderRow = (row: ResultRow) =>
     row.kind === 'group' ? (
       <div className="fr-group">
+        <FolderIcon size={14} />
         <span className="fr-group-name">{row.name || t('common.unnamed')}</span>
         <span className="fr-group-count">{row.count}</span>
       </div>
@@ -264,24 +271,36 @@ export function FindReplacePanel({ readSource, revision, collections, environmen
       return <EmptyState icon={<SearchIcon size={20} />} title={t('findReplace.idleTitle')} description={t('findReplace.idleDescription')} />
     }
     if (!run.outcome.ok) {
-      return <EmptyState title={run.outcome.reason === 'invalidRegularExpression' ? t('findReplace.invalidRegex') : t('findReplace.emptyQuery')} />
+      return <EmptyState icon={<AlertIcon size={20} />} title={run.outcome.reason === 'invalidRegularExpression' ? t('findReplace.invalidRegex') : t('findReplace.emptyQuery')} />
     }
-    const totals = countMatches(SEARCH_SCOPES.flatMap((candidate) => filtered?.[candidate] ?? []))
+    const totals = countMatches(filtered?.[scope] ?? [])
+    const summary = totals.limited
+      ? t('findReplace.summaryLimited', { matches: totals.matches, query: run.query })
+      : totals.matches === 1
+        ? t('findReplace.summaryOne', { query: run.query })
+        : t('findReplace.summaryMany', { matches: totals.matches, query: run.query })
     return (
       <>
         <div className="fr-results-header">
           <Tabs
-            tabs={SEARCH_SCOPES.map((candidate) => ({ id: candidate, label: scopeLabel(candidate) }))}
+            tabs={SEARCH_SCOPES.map((candidate) => ({
+              id: candidate,
+              label: (
+                <>
+                  <span>{t(`findReplace.scope.${candidate}`)}</span>{' '}
+                  <span className="fr-tab-count">{filtered?.[candidate].length ?? 0}</span>
+                </>
+              ),
+            }))}
             activeTab={scope}
             onChange={setScope}
             ariaLabel={t('findReplace.resultsLabel')}
             idPrefix="find-replace-"
-            variant="compact"
             className="fr-scope-tabs"
           />
-          <label className="fr-filter">
-            <span className="fr-filter-label">{t('findReplace.filterLabel')}</span>
-            <Select value={kindFilter} onChange={(event) => setKindFilter(event.target.value as FieldKind | 'all')}>
+          <div className="fr-filter">
+            <FilterIcon size={14} />
+            <Select aria-label={t('findReplace.filterLabel')} value={kindFilter} onChange={(event) => setKindFilter(event.target.value as FieldKind | 'all')}>
               <option value="all">{t('findReplace.kind.all')}</option>
               {FIELD_KINDS.map((kind) => (
                 <option key={kind} value={kind}>
@@ -289,17 +308,17 @@ export function FindReplacePanel({ readSource, revision, collections, environmen
                 </option>
               ))}
             </Select>
-          </label>
+          </div>
         </div>
-        <p className="fr-summary" role="status">
-          {totals.limited
-            ? t('findReplace.summaryLimited', { matches: totals.matches, query: run.query })
-            : totals.matches === 1
-              ? t('findReplace.summaryOne', { query: run.query })
-              : t('findReplace.summaryMany', { matches: totals.matches, query: run.query })}
-          {' '}
-          {scope === 'tabs' ? t('findReplace.tabsNote') : t('findReplace.savedNote')}
-        </p>
+        {SEARCH_SCOPES.filter((candidate) => candidate !== scope).map((candidate) => (
+          <div
+            key={candidate}
+            id={`tabpanel-find-replace-${candidate}`}
+            role="tabpanel"
+            aria-labelledby={`tab-find-replace-${candidate}`}
+            hidden
+          />
+        ))}
         <div
           id={`tabpanel-find-replace-${scope}`}
           role="tabpanel"
@@ -307,16 +326,23 @@ export function FindReplacePanel({ readSource, revision, collections, environmen
           className="fr-results-list"
         >
           {rows.length === 0 ? (
-            <EmptyState title={t('findReplace.noResults', { query: run.query })} />
+            <div className="fr-empty-results" role="status">
+              <EmptyState icon={<SearchIcon size={20} />} title={t('findReplace.noResults', { query: run.query })} />
+            </div>
           ) : (
-            <VirtualizedList
-              items={rows}
-              getKey={(row) => row.key}
-              estimatedRowHeight={96}
-              renderItem={renderRow}
-              ariaLabel={t(`findReplace.scope.${scope}`)}
-              className="fr-virtual-list"
-            />
+            <>
+              <p className="fr-summary" role="status">
+                <span title={summary}>{summary}</span>
+              </p>
+              <VirtualizedList
+                key={scope}
+                items={rows}
+                getKey={(row) => row.key}
+                estimatedRowHeight={104}
+                renderItem={renderRow}
+                ariaLabel={t(`findReplace.scope.${scope}`)}
+              />
+            </>
           )}
         </div>
       </>
@@ -331,7 +357,6 @@ export function FindReplacePanel({ readSource, revision, collections, environmen
   ) => {
     const ids = items.map((item) => item.id)
     const count = ids.filter((id) => chosen.has(id)).length
-    const disabled = where !== 'chosen'
     const isExpanded = expanded[kind]
     return (
       <div className="fr-choose-group">
@@ -340,7 +365,7 @@ export function FindReplacePanel({ readSource, revision, collections, environmen
             <TriStateCheckbox
               checked={ids.length > 0 && count === ids.length}
               partial={count > 0}
-              disabled={disabled || ids.length === 0}
+              disabled={ids.length === 0}
               onChange={() => setChosen(toggled(chosen, ids, count !== ids.length))}
             />
             <span>{t(`findReplace.where.${kind}`, { count: ids.length })}</span>
@@ -349,7 +374,6 @@ export function FindReplacePanel({ readSource, revision, collections, environmen
             <button
               type="button"
               className="fr-expand"
-              disabled={disabled}
               aria-expanded={isExpanded}
               aria-label={t(isExpanded ? 'findReplace.collapse' : 'findReplace.expand', { name: t(`findReplace.scope.${kind}`) })}
               onClick={() => setExpanded((current) => ({ ...current, [kind]: !current[kind] }))}
@@ -358,7 +382,7 @@ export function FindReplacePanel({ readSource, revision, collections, environmen
             </button>
           )}
         </div>
-        {isExpanded && !disabled && (
+        {isExpanded && (
           <ul className="fr-choose-list">
             {items.map((item) => (
               <li key={item.id}>
@@ -375,92 +399,120 @@ export function FindReplacePanel({ readSource, revision, collections, environmen
   }
 
   const invalidRegex = queryProblem(query, { matchCase, wholeWord, regularExpression }) === 'invalidRegularExpression'
+  const searchOptions = [
+    { label: t('editorSearch.matchCase'), symbol: 'Aa', checked: matchCase, onChange: setMatchCase },
+    { label: t('editorSearch.wholeWord'), symbol: 'ab', checked: wholeWord, onChange: setWholeWord },
+    { label: t('findReplace.regex'), symbol: '.*', checked: regularExpression, onChange: setRegularExpression },
+  ]
 
   return (
-    <div className="fr-panel">
-      <div className="fr-form">
-        <form className="fr-section" onSubmit={handleFind} role="search" aria-label={t('findReplace.findLabel')}>
-          <h3 className="fr-heading">{t('findReplace.findHeading')}</h3>
-          <div className="fr-input-row">
-            <Input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t('findReplace.findPlaceholder')}
-              aria-label={t('findReplace.findLabel')}
-              aria-invalid={invalidRegex || undefined}
-              mono
-            />
-            <Button type="submit" disabled={query === '' || invalidRegex}>
-              {t('findReplace.find')}
-            </Button>
-          </div>
-          {invalidRegex && <p className="fr-error">{t('findReplace.invalidRegex')}</p>}
-          <div className="fr-options">
-            <label className="fr-option">
-              <Checkbox checked={matchCase} onChange={(event) => setMatchCase(event.target.checked)} />
-              <span>{t('editorSearch.matchCase')}</span>
-            </label>
-            <label className="fr-option">
-              <Checkbox checked={wholeWord} onChange={(event) => setWholeWord(event.target.checked)} />
-              <span>{t('editorSearch.wholeWord')}</span>
-            </label>
-            <label className="fr-option">
-              <Checkbox checked={regularExpression} onChange={(event) => setRegularExpression(event.target.checked)} />
-              <span>{t('findReplace.regex')}</span>
-            </label>
-          </div>
-        </form>
+    <div className="fr-layout">
+      <div className="fr-panel">
+        <div className="fr-form">
+          <form className="fr-section" onSubmit={handleFind} role="search" aria-label={t('findReplace.findLabel')}>
+            <label className="fr-heading" htmlFor={`${panelId}-query`}>{t('findReplace.findHeading')}</label>
+            <div className="fr-input-row">
+              <div className="fr-input">
+                <SearchIcon size={15} />
+                <Input
+                  id={`${panelId}-query`}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={t('findReplace.findPlaceholder')}
+                  aria-label={t('findReplace.findLabel')}
+                  aria-invalid={invalidRegex || undefined}
+                  aria-describedby={invalidRegex ? `${panelId}-error` : undefined}
+                  spellCheck={false}
+                  mono
+                />
+              </div>
+              <Button type="submit" disabled={query === '' || invalidRegex}>
+                {t('findReplace.find')}
+              </Button>
+            </div>
+            {invalidRegex && <p className="fr-error" id={`${panelId}-error`} role="status">{t('findReplace.invalidRegex')}</p>}
+            <div className="fr-options">
+              {searchOptions.map(({ label, symbol, checked, onChange }) => (
+                <label key={symbol} className="fr-toggle" title={label}>
+                  <input type="checkbox" aria-label={label} checked={checked} onChange={(event) => onChange(event.target.checked)} />
+                  <span aria-hidden="true">{symbol}</span>
+                </label>
+              ))}
+            </div>
+          </form>
 
-        <fieldset className="fr-section">
-          <legend className="fr-heading">{t('findReplace.whereHeading')}</legend>
-          <label className="fr-option">
-            <input type="radio" name="find-replace-where" checked={where === 'everything'} onChange={() => setWhere('everything')} />
-            <span>{t('findReplace.where.everything')}</span>
-          </label>
-          <label className="fr-option">
-            <input type="radio" name="find-replace-where" checked={where === 'chosen'} onChange={() => setWhere('chosen')} />
-            <span>{t('findReplace.where.chosen')}</span>
-          </label>
-          <div className="fr-choose" aria-disabled={where !== 'chosen'}>
-            {chooseGroup('collections', collections, chosenCollections, setChosenCollections)}
-            {chooseGroup('environments', environments, chosenEnvironments, setChosenEnvironments)}
-            <label className="fr-option">
-              <Checkbox checked={chosenTabs} disabled={where !== 'chosen'} onChange={(event) => setChosenTabs(event.target.checked)} />
-              <span>{t('findReplace.scope.tabs')}</span>
-            </label>
+          <div className="fr-section">
+            <label className="fr-heading" htmlFor={`${panelId}-replacement`}>{t('findReplace.replaceHeading')}</label>
+            <div className="fr-input">
+              <ReplaceIcon size={15} />
+              <Input
+                id={`${panelId}-replacement`}
+                value={replacement}
+                onChange={(event) => setReplacement(event.target.value)}
+                placeholder={t('findReplace.replacePlaceholder')}
+                aria-label={t('findReplace.replaceLabel')}
+                spellCheck={false}
+                mono
+              />
+            </div>
           </div>
-        </fieldset>
 
-        <div className="fr-section">
-          <h3 className="fr-heading">{t('findReplace.replaceHeading')}</h3>
-          <div className="fr-input-row">
-            <Input
-              value={replacement}
-              onChange={(event) => setReplacement(event.target.value)}
-              placeholder={t('findReplace.replacePlaceholder')}
-              aria-label={t('findReplace.replaceLabel')}
-              disabled={!run?.outcome.ok}
-              mono
-            />
-            <Button onClick={() => void handleReplace()} disabled={selectedVisible.length === 0} isLoading={replacing}>
-              {t('findReplace.replaceSelected', { count: selectedVisible.length })}
-            </Button>
-          </div>
-          <label className="fr-option">
-            <TriStateCheckbox
-              checked={allSelected}
-              partial={selectedVisible.length > 0}
-              disabled={visibleFieldKeys.length === 0}
-              onChange={() => setSelected(allSelected ? new Set() : new Set(visibleFieldKeys))}
-            />
-            <span>{t('findReplace.selectAll')}</span>
-          </label>
+          <fieldset className="fr-section fr-scope">
+            <legend className="fr-heading">{t('findReplace.whereHeading')}</legend>
+            <div className="fr-scope-options">
+              <label className="fr-toggle">
+                <input type="radio" name={`${panelId}-where`} checked={where === 'everything'} onChange={() => setWhere('everything')} />
+                <span>{t('findReplace.where.everything')}</span>
+              </label>
+              <label className="fr-toggle">
+                <input type="radio" name={`${panelId}-where`} checked={where === 'chosen'} onChange={() => setWhere('chosen')} />
+                <span>{t('findReplace.where.chosen')}</span>
+              </label>
+            </div>
+            {where === 'chosen' && (
+              <div className="fr-choose">
+                {chooseGroup('collections', collections, chosenCollections, setChosenCollections)}
+                {chooseGroup('environments', environments, chosenEnvironments, setChosenEnvironments)}
+                <label className="fr-option">
+                  <Checkbox checked={chosenTabs} onChange={(event) => setChosenTabs(event.target.checked)} />
+                  <span>{t('findReplace.scope.tabs')}</span>
+                </label>
+              </div>
+            )}
+          </fieldset>
         </div>
-      </div>
 
-      <section className="fr-results" aria-label={t('findReplace.resultsLabel')}>
-        {renderResults()}
-      </section>
+        <section className="fr-results" aria-label={t('findReplace.resultsLabel')}>
+          {renderResults()}
+          <div className="fr-actions">
+            <label className="fr-option">
+              <TriStateCheckbox
+                checked={allSelected}
+                partial={selectedCount > 0}
+                disabled={visibleFields.length === 0}
+                onChange={() => setSelected(allSelected ? new Set() : new Set(visibleFields.map(({ key }) => key)))}
+              />
+              <span>{t('findReplace.selectAll')}</span>
+            </label>
+            <div className="fr-selection" role="status">
+              <span className="fr-selection-count">
+                {selectedCount === 1 ? t('findReplace.selectedOne') : t('findReplace.selectedMany', { count: selectedCount })}
+              </span>
+              {replaceNote && <span id={`${panelId}-replace-note`}>{replaceNote}</span>}
+            </div>
+            <Button
+              className="fr-replace-button"
+              onClick={() => void handleReplace()}
+              disabled={selectedCount === 0}
+              isLoading={replacing}
+              aria-describedby={replaceNote ? `${panelId}-replace-note` : undefined}
+            >
+              {!replacing && <ReplaceIcon size={14} />}
+              {t('findReplace.replace')}
+            </Button>
+          </div>
+        </section>
+      </div>
     </div>
   )
 }
