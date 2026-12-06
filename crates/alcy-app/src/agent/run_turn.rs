@@ -318,6 +318,22 @@ async fn summarize_conversation<M: ChatModel>(
     Ok(response.usage)
 }
 
+/// Runs one tool call the way a turn does: checks the name, fits the
+/// arguments to the catalog schema and limits the output. For agents that
+/// run their own loop and only call Alcy's tools (MCP, ADR 0083).
+pub async fn run_agent_tool<H: AgentToolHost>(
+    host: &H,
+    id: &str,
+    name: &str,
+    input: &Value,
+) -> ToolOutcome {
+    let outcome = run_tool(host, id, name, input).await;
+    ToolOutcome {
+        content: limit_tool_output(outcome.content),
+        is_error: outcome.is_error,
+    }
+}
+
 async fn run_tool<H: AgentToolHost>(host: &H, id: &str, name: &str, input: &Value) -> ToolOutcome {
     let Some(class) = agent_tool_class(name) else {
         return ToolOutcome::error(format!("Unknown tool '{name}'."));
@@ -884,6 +900,21 @@ mod tests {
         .unwrap();
         assert_eq!(*sink.compacted.lock().unwrap(), 0);
         assert_eq!(*model.seen_lengths.lock().unwrap(), vec![7]);
+    }
+
+    #[tokio::test]
+    async fn a_single_tool_call_is_checked_classified_and_limited() {
+        let host = RecordingHost::default();
+        let unknown = run_agent_tool(&host, "1", "rm_rf", &json!({})).await;
+        assert!(unknown.is_error && unknown.content.contains("Unknown tool 'rm_rf'"));
+        let bad = run_agent_tool(&host, "2", "send_request", &json!("not an object")).await;
+        assert!(bad.is_error);
+        let ran = run_agent_tool(&host, "3", "list_open_tabs", &json!({})).await;
+        assert_eq!(ran.content, "ran list_open_tabs");
+        assert_eq!(
+            *host.calls.lock().unwrap(),
+            vec![("list_open_tabs".to_string(), ToolClass::Read)]
+        );
     }
 
     #[test]

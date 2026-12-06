@@ -24,7 +24,7 @@ describe('sidebar tab setting', () => {
     fireEvent.click(screen.getByRole('checkbox', { name }))
     expect(window.localStorage.getItem('alcy:always-open-sidebar-item-in-new-tab')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }))
-    await waitFor(() => expect(screen.getByText('Alterações aplicadas')).toBeVisible())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Aplicar' })).toBeDisabled())
     unmount()
 
     renderSettings()

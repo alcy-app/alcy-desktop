@@ -41,6 +41,7 @@ pub mod load_dataset_assets;
 pub mod load_schema;
 pub mod load_test_import;
 pub mod local_git;
+pub mod mcp_server;
 pub mod mock_servers;
 pub mod notify_when_unfocused;
 pub mod open_external_url;

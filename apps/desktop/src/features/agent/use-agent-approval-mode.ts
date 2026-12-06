@@ -5,7 +5,8 @@ export type AgentApprovalMode = 'automatic' | 'autoApprove'
 
 const STORAGE_KEY = 'alcy:agent:approval-mode'
 
-function readMode(): AgentApprovalMode {
+/** The mode saved on this machine; read at call time by the MCP bridge (ADR 0083), which follows the chat's choice. */
+export function readApprovalMode(): AgentApprovalMode {
   try {
     return window.localStorage.getItem(STORAGE_KEY) === 'autoApprove' ? 'autoApprove' : 'automatic'
   } catch {
@@ -15,7 +16,7 @@ function readMode(): AgentApprovalMode {
 
 /** The approval mode of the agent panel, remembered on this machine. */
 export function useAgentApprovalMode() {
-  const [mode, setModeState] = useState<AgentApprovalMode>(readMode)
+  const [mode, setModeState] = useState<AgentApprovalMode>(readApprovalMode)
   const setMode = useCallback((next: AgentApprovalMode) => {
     setModeState(next)
     try {

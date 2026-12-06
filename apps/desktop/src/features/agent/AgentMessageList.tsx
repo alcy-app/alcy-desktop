@@ -630,7 +630,8 @@ interface ToolCallCardProps {
   onRevert: (callId: string) => void
 }
 
-function ToolCallCard({ item, onApprove, onDecline, onRevert }: ToolCallCardProps) {
+/** One tool call: its state, the approval question and the revert action. Also lists external agents' calls (MCP). */
+export function ToolCallCard({ item, onApprove, onDecline, onRevert }: ToolCallCardProps) {
   const { t } = useLanguage()
   const label = toolLabel(item.name, t)
   const icon =

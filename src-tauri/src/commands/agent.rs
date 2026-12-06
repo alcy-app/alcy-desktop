@@ -83,6 +83,23 @@ impl AgentRuns {
     fn next_id(&self) -> u64 {
         self.sequence.fetch_add(1, Ordering::Relaxed)
     }
+
+    /// Registers a tool call that waits for `submit_agent_tool_result`
+    /// outside a turn (the MCP server, ADR 0083).
+    pub(crate) fn wait_for_tool_result(
+        &self,
+        prefix: &str,
+    ) -> (String, oneshot::Receiver<ToolOutcome>) {
+        let wait_id = format!("{prefix}:{}", self.next_id());
+        let (sender, receiver) = oneshot::channel();
+        lock(&self.pending_tools).insert(wait_id.clone(), sender);
+        (wait_id, receiver)
+    }
+
+    /// Drops a wait; `true` when the UI had not answered it yet.
+    pub(crate) fn forget_tool_wait(&self, wait_id: &str) -> bool {
+        lock(&self.pending_tools).remove(wait_id).is_some()
+    }
 }
 
 /// Removes the run's registrations however the turn ends.
@@ -247,6 +264,16 @@ pub enum ToolClassDto {
     Read,
     Edit,
     SideEffect,
+}
+
+impl From<ToolClass> for ToolClassDto {
+    fn from(class: ToolClass) -> Self {
+        match class {
+            ToolClass::Read => Self::Read,
+            ToolClass::Edit => Self::Edit,
+            ToolClass::SideEffect => Self::SideEffect,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
@@ -730,11 +757,7 @@ impl AgentToolHost for UiToolBridge<'_> {
             call_id: call.id.into(),
             name: call.name.into(),
             input: call.input.clone(),
-            class: match call.class {
-                ToolClass::Read => ToolClassDto::Read,
-                ToolClass::Edit => ToolClassDto::Edit,
-                ToolClass::SideEffect => ToolClassDto::SideEffect,
-            },
+            class: call.class.into(),
         });
         let guard = PendingToolGuard {
             runs: self.runs,

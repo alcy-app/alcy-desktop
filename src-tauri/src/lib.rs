@@ -85,6 +85,10 @@ use commands::local_git::{
     get_git_state, inspect_workspace_folder, merge_git_branch, pull_git_remote, push_git_remote,
     restore_git_file, save_git_identity, set_git_remote, switch_git_branch, trust_git_folder,
 };
+use commands::mcp_server::{
+    McpServerState, attach_mcp_bridge, detach_mcp_bridge, get_mcp_server_connection,
+    get_mcp_server_status, regenerate_mcp_server_token, save_mcp_server_settings,
+};
 use commands::mock_servers::{
     MockServerRuntime, clear_mock_calls, delete_mock_server, get_mock_server, list_mock_calls,
     list_mock_servers, save_mock_server, start_mock_server, stop_mock_server, validate_mock_server,
@@ -315,6 +319,13 @@ pub fn run_with(extensions: Vec<Extension>) {
                 settings: app_data_dir.join("agent-settings.json"),
                 sessions: app_data_dir.join("agent-sessions"),
             });
+            app.manage(McpServerState::new(
+                app_data_dir.join("mcp-server.json"),
+                app.handle().clone(),
+            ));
+            tauri::async_runtime::spawn(commands::mcp_server::start_on_launch(
+                app.handle().clone(),
+            ));
             app.manage(DocumentationState::default());
             app.manage(UpdateSettingsStore::new(
                 app_data_dir.join("update-settings.json"),
@@ -423,6 +434,12 @@ pub fn run_with(extensions: Vec<Extension>) {
                 list_agent_sessions,
                 load_agent_session,
                 delete_agent_session,
+                get_mcp_server_status,
+                save_mcp_server_settings,
+                get_mcp_server_connection,
+                regenerate_mcp_server_token,
+                attach_mcp_bridge,
+                detach_mcp_bridge,
                 execute_graphql_request,
                 execute_rest_request,
                 execute_grpc_request,

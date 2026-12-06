@@ -19,7 +19,8 @@ import { rememberSession, rememberedSession } from './agent-session-memory'
 import { runAgentTool, summarizeToolCall, toolNeedsApproval } from './agent-tools'
 import { toolLabel } from './agent-tool-labels'
 
-export type AgentToolState = 'running' | 'awaitingApproval' | 'done' | 'failed' | 'declined' | 'reverted'
+/** `cancelled`: the external agent left before the user answered (MCP, ADR 0083). */
+export type AgentToolState = 'running' | 'awaitingApproval' | 'done' | 'failed' | 'declined' | 'reverted' | 'cancelled'
 
 export type AgentChatItem =
   /** `atMs`: when the message was sent or started arriving; unknown in older chats. */

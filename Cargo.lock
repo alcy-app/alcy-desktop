@@ -85,6 +85,7 @@ dependencies = [
  "alcy-graphql",
  "alcy-grpc",
  "alcy-http-proxy",
+ "alcy-mcp",
  "alcy-openapi",
  "alcy-platform",
  "alcy-rest",
@@ -220,6 +221,15 @@ dependencies = [
  "thiserror 2.0.20",
  "tokio",
  "url",
+]
+
+[[package]]
+name = "alcy-mcp"
+version = "0.1.0"
+dependencies = [
+ "alcy-app",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

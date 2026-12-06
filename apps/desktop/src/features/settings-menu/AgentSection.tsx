@@ -21,6 +21,7 @@ import { AlertIcon, CheckIcon, ChevronDownIcon, LockIcon, PlusIcon, SparkleIcon 
 import { agentErrorMessage } from '../agent/use-agent-session'
 import { providerInput } from '../agent/use-agent-settings'
 import { AGENT_DOCKS, useAgentPreferences, type AgentDock } from '../agent/use-agent-preferences'
+import { McpServerSection } from './McpServerSection'
 import { ModelCombobox } from './ModelCombobox'
 import { useSettingDraft, useSettingsAction } from './settings-actions'
 
@@ -240,6 +241,8 @@ export function AgentSection() {
           )}
         </section>
       )}
+
+      <McpServerSection />
     </div>
   )
 }

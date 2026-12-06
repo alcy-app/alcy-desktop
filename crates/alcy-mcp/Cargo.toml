@@ -1,0 +1,18 @@
+[package]
+name = "alcy-mcp"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Local MCP server for external agents (ADR 0083): the agent's tool catalog
+# over Streamable HTTP on loopback. Plain tokio, no HTTP framework.
+[dependencies]
+alcy-app = { path = "../alcy-app" }
+serde_json = "1.0"
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

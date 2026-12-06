@@ -24,6 +24,7 @@ alcy-git = { path = "../crates/alcy-git" }
 alcy-graphql = { path = "../crates/alcy-graphql" }
 alcy-grpc = { path = "../crates/alcy-grpc" }
 alcy-http-proxy = { path = "../crates/alcy-http-proxy" }
+alcy-mcp = { path = "../crates/alcy-mcp" }
 alcy-openapi = { path = "../crates/alcy-openapi" }
 alcy-platform = { path = "../crates/alcy-platform" }
 alcy-rest = { path = "../crates/alcy-rest" }

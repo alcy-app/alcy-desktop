@@ -5,6 +5,7 @@
 mod chat_model;
 mod context_window;
 mod conversation;
+mod mcp_token;
 mod prompt;
 mod run_turn;
 mod session_title;
@@ -19,14 +20,15 @@ pub use conversation::{
     AgentMessage, AgentRole, ContentBlock, last_user_text_index, push_user_text,
     remove_last_user_text,
 };
+pub use mcp_token::{mcp_server_token, rotate_mcp_server_token};
 pub use prompt::{
     AgentLanguage, ContextReference, MAX_CONTEXT_REFERENCES, QUOTE_CONTEXT_KIND,
-    SELECTION_CONTEXT_KIND, agent_system_prompt, compose_user_message,
+    SELECTION_CONTEXT_KIND, agent_system_prompt, compose_user_message, mcp_server_instructions,
 };
 pub use run_turn::{
     AgentCompactionOutcome, AgentToolHost, AgentTurnOutcome, AgentTurnRequest, AgentTurnSink,
     DEFAULT_MAX_OUTPUT_TOKENS, MAX_TOOL_RESULT_BYTES, MAX_TOOL_ROUNDS, ToolCall, ToolOutcome,
-    TurnStop, compact_agent_conversation, run_agent_turn,
+    TurnStop, compact_agent_conversation, run_agent_tool, run_agent_turn,
 };
 pub use session_title::{MAX_SESSION_TITLE_CHARS, generate_session_title};
 pub use tools::{

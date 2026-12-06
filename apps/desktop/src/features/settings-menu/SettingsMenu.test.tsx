@@ -112,7 +112,7 @@ describe('SettingsMenu — search and shared preferences', () => {
     expect(saveGeneralSettings).not.toHaveBeenCalled()
     fireEvent.submit(timeout.closest('form')!)
 
-    await waitFor(() => expect(screen.getByText('Alterações aplicadas')).toBeVisible())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Aplicar' })).toBeDisabled())
     expect(saveGeneralSettings).toHaveBeenLastCalledWith({
       requestTimeoutSeconds: 20, responseSizeLimitMb: 100, k6ImportLimitKb: 1024,
       historyRetentionDays: 7, saveHistoryResponses: false,
@@ -561,7 +561,6 @@ describe('SettingsMenu — general preferences', () => {
 
     await waitFor(() => expect(saveGeneralSettings).toHaveBeenCalledWith({ requestTimeoutSeconds: 15, responseSizeLimitMb: 50, historyRetentionDays: 7, saveHistoryResponses: false, k6ImportLimitKb: 512 }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Aplicar' })).toBeDisabled())
-    expect(screen.getByText('Alterações aplicadas')).toBeVisible()
   })
 
   it('disables timeout', async () => {

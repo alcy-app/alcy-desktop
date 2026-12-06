@@ -179,3 +179,69 @@ mod tests {
         assert_eq!(agent_credential_key("claude"), "agent:claude");
     }
 }
+
+/// Port the local MCP server uses unless the user picks another (ADR 0083).
+pub const DEFAULT_MCP_SERVER_PORT: u16 = 47_820;
+const MIN_MCP_SERVER_PORT: u16 = 1024;
+
+/// Local MCP server for external agents (ADR 0083). Off until the user turns
+/// it on. The token is not part of it: it lives in the keyring under
+/// `MCP_SERVER_TOKEN_KEY`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct McpServerSettings {
+    pub enabled: bool,
+    pub port: u16,
+}
+
+impl Default for McpServerSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            port: DEFAULT_MCP_SERVER_PORT,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+#[error("the port must be between {MIN_MCP_SERVER_PORT} and 65535")]
+pub struct InvalidMcpServerPort;
+
+impl McpServerSettings {
+    /// Ports below 1024 need privileges on most systems.
+    pub fn validated(self) -> Result<Self, InvalidMcpServerPort> {
+        if self.port < MIN_MCP_SERVER_PORT {
+            return Err(InvalidMcpServerPort);
+        }
+        Ok(self)
+    }
+}
+
+/// Keyring entry holding the MCP server's bearer token. Provider ids cannot
+/// contain ':', so it never meets an `agent:<id>` entry.
+pub const MCP_SERVER_TOKEN_KEY: &str = "mcp-server:token";
+
+#[cfg(test)]
+mod mcp_server_tests {
+    use super::*;
+
+    #[test]
+    fn starts_off_on_the_default_port_and_refuses_privileged_ports() {
+        assert_eq!(
+            McpServerSettings::default(),
+            McpServerSettings {
+                enabled: false,
+                port: DEFAULT_MCP_SERVER_PORT
+            }
+        );
+        let privileged = McpServerSettings {
+            enabled: true,
+            port: 80,
+        };
+        assert_eq!(privileged.validated(), Err(InvalidMcpServerPort));
+        let ok = McpServerSettings {
+            enabled: true,
+            port: 1024,
+        };
+        assert_eq!(ok.validated(), Ok(ok));
+    }
+}

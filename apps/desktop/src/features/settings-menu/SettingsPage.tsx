@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLanguage } from '../../shared/i18n/use-language'
 import { Button } from '../../shared/ui/Button'
-import { AlertIcon, CheckIcon } from '../../shared/ui/icons'
+import { AlertIcon } from '../../shared/ui/icons'
 import { SettingsActionsContext, type SettingsAction } from './settings-actions'
 import type { SettingsPage as Page } from './settings-navigation'
 
@@ -17,7 +17,7 @@ export function SettingsPage({ page, active, id, destination, children }: {
   const applying = useRef(false)
   const [actions, setActions] = useState<Map<string, SettingsAction>>(() => new Map())
   const [busy, setBusy] = useState(false)
-  const [feedback, setFeedback] = useState<'saved' | 'error' | null>(null)
+  const [feedback, setFeedback] = useState<'error' | null>(null)
   const register = useCallback((key: string, action: SettingsAction) => {
     setActions((current) => new Map(current).set(key, action))
     return () => setActions((current) => {
@@ -56,7 +56,6 @@ export function SettingsPage({ page, active, id, destination, children }: {
           return
         }
       }
-      setFeedback('saved')
     } catch {
       setFeedback('error')
     } finally {
@@ -76,10 +75,8 @@ export function SettingsPage({ page, active, id, destination, children }: {
           <fieldset className="settings-page-fields" disabled={busy}>{children}</fieldset>
         </div>
         {fields.length > 0 && <footer className="settings-page-footer" aria-label={t('settings.actions.label', { tab: t(`settings.category.${page}`) })}>
-          <p className="settings-page-status" role="status" data-state={feedback === 'error' ? 'error' : dirty ? 'pending' : feedback}>
-            {feedback === 'error' ? <><AlertIcon size={14} />{t('settings.actions.error')}</>
-              : dirty ? <><span className="settings-pending-dot" />{t('settings.actions.pending')}</>
-                : feedback === 'saved' ? <><CheckIcon size={14} />{t('settings.actions.saved')}</> : t('settings.actions.scope')}
+          <p className="settings-page-status" role="status">
+            {feedback === 'error' && <><AlertIcon size={14} />{t('settings.actions.error')}</>}
           </p>
           <div className="settings-page-buttons">
             <Button variant="ghost" disabled={busy || blocked || isDefault} onClick={() => {

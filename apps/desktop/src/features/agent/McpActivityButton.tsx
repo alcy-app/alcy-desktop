@@ -1,0 +1,84 @@
+import { useRef, useState, type FocusEvent } from 'react'
+import { useLanguage } from '../../shared/i18n/use-language'
+import { Button } from '../../shared/ui/Button'
+import { TerminalIcon } from '../../shared/ui/icons'
+import { useTooltip } from '../../shared/ui/use-tooltip'
+import { ToolCallCard } from './AgentMessageList'
+import type { McpToolCall } from './use-mcp-bridge'
+import './agent.css'
+import './mcp-activity.css'
+
+interface McpActivityButtonProps {
+  calls: McpToolCall[]
+  pendingApprovals: number
+  url: string
+  onApprove: (id: string) => void
+  onDecline: (id: string) => void
+  onRevert: (id: string) => void
+  onClearFinished: () => void
+}
+
+/** Status bar button of the local MCP server (ADR 0083): external agents' calls and their approvals. */
+export function McpActivityButton({ calls, pendingApprovals, url, onApprove, onDecline, onRevert, onClearFinished }: McpActivityButtonProps) {
+  const { t } = useLanguage()
+  const [open, setOpen] = useState(false)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const label = pendingApprovals > 0 ? t('mcp.activity.ariaPending', { count: pendingApprovals }) : t('mcp.activity.aria')
+  const tooltip = useTooltip(label, { side: 'top', enabled: !open })
+  const newestFirst = [...calls].reverse()
+  const hasFinished = calls.some((call) => call.state !== 'awaitingApproval' && call.state !== 'running')
+
+  const closeOnBlur = (event: FocusEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false)
+  }
+
+  return (
+    <div
+      className="mcp-activity-host"
+      onBlur={closeOnBlur}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && open) {
+          setOpen(false)
+          buttonRef.current?.focus()
+        }
+      }}
+    >
+      <button
+        ref={buttonRef}
+        type="button"
+        className="mcp-activity-button"
+        data-pending={pendingApprovals > 0}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={label}
+        {...tooltip.triggerProps}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <TerminalIcon size={14} />
+        {pendingApprovals > 0 && <span className="rw-statusbar-count">{pendingApprovals}</span>}
+      </button>
+      {tooltip.tooltip}
+
+      {open && (
+        <div className="mcp-activity-popup" role="dialog" aria-label={t('mcp.activity.title')} tabIndex={-1}>
+          <header className="mcp-activity-header">
+            <span>{t('mcp.activity.title')}</span>
+            {hasFinished && <Button variant="ghost" onClick={onClearFinished}>{t('mcp.activity.clear')}</Button>}
+          </header>
+          <p className="mcp-activity-address">
+            {t('mcp.activity.listening')} <code>{url}</code>
+          </p>
+          {newestFirst.length === 0 ? (
+            <p className="mcp-activity-empty">{t('mcp.activity.empty')}</p>
+          ) : (
+            <div className="mcp-activity-list">
+              {newestFirst.map((call) => (
+                <ToolCallCard key={call.id} item={call} onApprove={onApprove} onDecline={onDecline} onRevert={onRevert} />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

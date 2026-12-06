@@ -51,6 +51,8 @@ import { dockPreviewRect, unionRect, useAgentDockDrag, type DockRect } from '../
 import { useAgentPanelHost } from '../agent/use-agent-panel-host'
 import type { AgentDock } from '../agent/use-agent-preferences'
 import { useAgentPreferences } from '../agent/use-agent-preferences'
+import { useMcpBridge } from '../agent/use-mcp-bridge'
+import { McpActivityButton } from '../agent/McpActivityButton'
 import { subscribeMentionRequests } from '../agent/agent-mention-bridge'
 import { AuthorizationPanel } from './components/AuthorizationPanel'
 import { ConsolePanel, type ConsolePanelTab } from './components/ConsolePanel'
@@ -1164,6 +1166,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     environments,
     sendActive: () => handleSendRef.current(),
   })
+  const mcpBridge = useMcpBridge({ host: agentHost, defaultRequestName: t('collections.newRequestName'), enabled: FEATURE_FLAGS.agent })
   const toggleAgentPanel = useCallback(() => setAgentShown((shown) => !shown), [setAgentShown])
   const openAgentSettings = useCallback(() => {
     setSettingsCategory('agent')
@@ -2907,6 +2910,20 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
               <>
                 <span className="rw-statusbar-divider" aria-hidden="true" />
                 <NotificationsButton notifications={notifications} onOpenDetails={handleOpenNotification} />
+              </>
+            )}
+            {FEATURE_FLAGS.agent && (mcpBridge.status?.running || mcpBridge.calls.length > 0) && (
+              <>
+                <span className="rw-statusbar-divider" aria-hidden="true" />
+                <McpActivityButton
+                  calls={mcpBridge.calls}
+                  pendingApprovals={mcpBridge.pendingApprovals}
+                  url={mcpBridge.status?.url ?? ''}
+                  onApprove={mcpBridge.approve}
+                  onDecline={mcpBridge.decline}
+                  onRevert={mcpBridge.revert}
+                  onClearFinished={mcpBridge.clearFinished}
+                />
               </>
             )}
             {agentEnabled && (

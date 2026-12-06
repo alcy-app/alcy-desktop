@@ -457,6 +457,20 @@ applies edits to open tabs with a revert, and masks secrets before any value
 reaches the model. Every agent front end goes through the same bridge, so
 approval and masking hold for all of them.
 
+Agents the person runs themselves (Claude Code, Codex) reach the same tools
+through a local MCP server (ADR 0083), off by default and enabled in
+Settings › Agent. `alcy-mcp` serves the catalog over Streamable HTTP on
+`127.0.0.1`, without sessions or server-initiated streams, behind a bearer
+token kept in the keyring; requests with an `Origin` header, another `Host`,
+another path or an oversized body are refused before any tool runs. Calls go
+through `run_agent_tool` (the turn loop's name check, argument normalization
+and output limit) and a second `AgentToolHost` in `src-tauri`, which sends
+them over a channel the workbench attaches while a workspace is open. The
+workbench runs them with the chat's approval mode, reverts and masking, and
+lists them under a status bar button. Document tools stay out: they take the
+chat transcript as a source. Alcy runs no process and holds no credential of
+the agent's vendor.
+
 The tool catalog also exposes flows, value monitors, collection runners and
 loopback mock servers, together with collection and environment management.
 A workbench-owned editor bridge registers typed controllers for mounted
@@ -681,6 +695,7 @@ src-tauri/             # Tauri adapter and composition root
 crates/alcy-domain/    # core types and rules
 crates/alcy-app/       # use cases and ports
 crates/alcy-agent/     # agent model providers (Anthropic, OpenAI-compatible)
+crates/alcy-mcp/       # local MCP server exposing the agent tools on loopback
 crates/alcy-collection-import/ # import of external collection formats
 crates/alcy-git/       # git in the workspace (gix) and its remote (system git)
 crates/alcy-load/      # reusable load plan, scheduler, runtime and metrics
