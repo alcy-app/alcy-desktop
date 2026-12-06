@@ -1327,8 +1327,14 @@ describe('RequestWorkbench', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Abrir console de requisições' }))
     const tools = screen.getByRole('tablist', { name: 'Ferramentas de diagnóstico' })
-    expect(within(tools).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Gravador HAR', 'Console'])
+    expect(within(tools).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Gravador HAR', 'Console', 'Localizar e substituir'])
     expect(within(tools).getByRole('tab', { name: 'Console' })).toHaveAttribute('aria-selected', 'true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir localizar e substituir' }))
+    expect(within(tools).getByRole('tab', { name: 'Localizar e substituir' })).toHaveAttribute('aria-selected', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir console de requisições' }))
+    fireEvent.keyDown(document.body, { key: 'F', ctrlKey: true, shiftKey: true })
+    expect(within(tools).getByRole('tab', { name: 'Localizar e substituir' })).toHaveAttribute('aria-selected', 'true')
 
     fireEvent.click(screen.getByRole('button', { name: 'Abrir gravador HAR' }))
     expect(within(tools).getByRole('tab', { name: 'Gravador HAR' })).toHaveAttribute('aria-selected', 'true')
@@ -2977,7 +2983,7 @@ describe('RequestWorkbench', () => {
         expect(screen.queryByText('3 de 3 concluídos')).not.toBeInTheDocument()
         const importSlot = importStatus.closest('#rw-import-statusbar-slot')
         expect(importSlot).not.toBeNull()
-        expect(importSlot?.previousElementSibling).toHaveTextContent('Console')
+        expect(importSlot?.previousElementSibling).toHaveTextContent('Localizar e substituir')
       })
 
       it('bloqueia o app com o progresso da importação e permite executar em segundo plano', async () => {

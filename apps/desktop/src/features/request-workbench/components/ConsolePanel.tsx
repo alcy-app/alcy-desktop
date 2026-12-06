@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useLanguage } from '../../../shared/i18n/use-language'
 import { IconButton } from '../../../shared/ui/IconButton'
 import { CloseIcon } from '../../../shared/ui/icons'
@@ -7,11 +8,11 @@ import { HarRecorderView, type HarRecorderControls } from './HarRecorderView'
 import type { ConsoleEntry } from '../use-console-state'
 import './console-panel.css'
 
-export type ConsolePanelTab = 'console' | 'recording'
+export type ConsolePanelTab = 'console' | 'recording' | 'findReplace'
 export type ConsoleRecorderControls = HarRecorderControls
 
 /** Mesma ordem dos botões da barra inferior; o painel sempre mostra todas as abas. */
-const PANEL_TABS: ConsolePanelTab[] = ['recording', 'console']
+const PANEL_TABS: ConsolePanelTab[] = ['recording', 'console', 'findReplace']
 
 interface ConsolePanelProps {
   entries: ConsoleEntry[]
@@ -21,6 +22,8 @@ interface ConsolePanelProps {
   tab: ConsolePanelTab
   onTabChange: (tab: ConsolePanelTab) => void
   recorder: ConsoleRecorderControls
+  /** Workspace find and replace (spec 0167); stays mounted while the panel is open. */
+  findReplace: ReactNode
 }
 
 export function ConsolePanel({
@@ -31,6 +34,7 @@ export function ConsolePanel({
   tab,
   onTabChange,
   recorder,
+  findReplace,
 }: ConsolePanelProps) {
   const { t } = useLanguage()
 
@@ -46,6 +50,8 @@ export function ConsolePanel({
                   {recorder.recording && <span className="console-panel-rec-dot" aria-hidden="true" />}
                   {t('devConsole.recorderTab')}
                 </span>
+              ) : tabId === 'findReplace' ? (
+                t('findReplace.tab')
               ) : (
                 t('devConsole.title')
               ),
@@ -76,6 +82,15 @@ export function ConsolePanel({
         hidden={tab !== 'console'}
       >
         <ConsoleLogView entries={entries} onClear={onClear} onRemove={onRemove} />
+      </div>
+      <div
+        id="tabpanel-console-panel-findReplace"
+        role="tabpanel"
+        aria-labelledby="tab-console-panel-findReplace"
+        className="console-panel-content ui-tabpanel-motion"
+        hidden={tab !== 'findReplace'}
+      >
+        {findReplace}
       </div>
     </div>
   )

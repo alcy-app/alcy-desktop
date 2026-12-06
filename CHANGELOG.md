@@ -8,6 +8,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Added
 
+- **Localizar e substituir no workspace**: nova aba no painel inferior (Ctrl+Shift+F) que busca um texto em collections, ambientes e abas abertas e o substitui só nos campos escolhidos. Autenticação e valores sensíveis ficam de fora da busca.
 - Opção para sempre abrir itens da barra lateral em novas abas, mantendo as abas abertas anteriormente.
 - **Git**: os ambientes entram nos commits e chegam completos a quem clonar o workspace. A opção vem marcada ao iniciar o Git e, num repositório que ainda não os versiona, fica em "Versionar ambientes", no menu do repositório.
 - **Git**: mock servers, documentos e os arquivos usados pelos flows (como datasets) também entram nos commits e chegam a quem clonar ou fizer pull.
@@ -20,6 +21,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Changed
 
+- O atalho para buscar nas collections passa a ser Ctrl+K; Ctrl+Shift+F agora abre o localizar e substituir.
 - Com parte do texto selecionada, Ctrl+/ e Ctrl+; comentam só o trecho selecionado (`/* */`), não mais a linha inteira.
 - Scripts k6 importados como teste de carga podem ter até 512 KB. O limite pode ser alterado em Configurações › Requisições.
 

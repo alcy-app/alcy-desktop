@@ -54,6 +54,9 @@ import { useAgentPreferences } from '../agent/use-agent-preferences'
 import { subscribeMentionRequests } from '../agent/agent-mention-bridge'
 import { AuthorizationPanel } from './components/AuthorizationPanel'
 import { ConsolePanel, type ConsolePanelTab } from './components/ConsolePanel'
+import { FindReplacePanel } from '../find-replace/FindReplacePanel'
+import { useWorkspaceFindReplace } from '../find-replace/use-workspace-find-replace'
+import type { EntityRef } from '../find-replace/workspace-search'
 import { DocsPanel } from './components/DocsPanel'
 import { EndpointBar } from './components/EndpointBar'
 import { HeadersPanel, type GeneratedHeaderEntry } from './components/HeadersPanel'
@@ -396,6 +399,15 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     [activeEnvironmentId, applyScriptChanges, applyScopedChanges],
   )
   const workbench = useWorkbenchState(activeEnvironmentVariables, workspace.rootPath, collections.collections)
+  const findReplace = useWorkspaceFindReplace({
+    collections: collections.collections,
+    commitCollections: collections.commitCollections,
+    environments: environments.environments,
+    commitEnvironments: environments.commitEnvironments,
+    tabs: workbench.tabs,
+    replaceTabDraft: workbench.replaceTabDraft,
+    followSavedContent: workbench.followSavedContent,
+  })
   // Collection/folder variables override environment values for highlighting, suggestions, sharing and HAR.
   const effectiveVariables = workbench.effectiveVariables
   const scriptCount = [workbench.preRequestScript, workbench.postResponseScript].filter((script) => script.trim() !== '').length
@@ -1995,6 +2007,19 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     else openTabs.selectOpenTab(id)
   }
 
+  // "Open" on a find and replace result (spec 0167); the saved item is read again, since results are a snapshot.
+  const openFindResult = (ref: EntityRef) => {
+    if (ref.kind === 'tab') {
+      if (workbench.tabs.some((tab) => tab.id === ref.id)) selectBarTab(ref.id)
+    } else if (ref.kind === 'request') {
+      const request = findRequest(collections.collections, ref.id)
+      if (request) handleOpenRequest(request.id, request.content, request.name)
+    } else if (ref.kind === 'example') {
+      const owner = findExample(collections.collections, ref.id)
+      if (owner) handleOpenExample(owner.request.id, owner.example)
+    }
+  }
+
   // Cycle through adjacent tabs (1 = right, -1 = left).
   const cycleBarTab = (step: number) => {
     const currentIndex = barTabs.findIndex((tab) => tab.id === barActiveTabId)
@@ -2026,6 +2051,8 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
         return !hasOpenModal()
       case 'toggleAgentPanel':
         if (!agentEnabled) return false
+        return !hasOpenModal()
+      case 'findReplace':
         return !hasOpenModal()
       case 'closeTab':
       case 'groupTabs':
@@ -2083,6 +2110,9 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
         return
       case 'toggleAgentPanel':
         toggleAgentPanel()
+        return
+      case 'findReplace':
+        openConsoleTab('findReplace')
         return
       case 'openSettings':
         setSettingsCategory('general')
@@ -2776,6 +2806,16 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
                   onRemove: recorder.remove,
                   onSave: () => void handleSaveHar(),
                 }}
+                findReplace={
+                  <FindReplacePanel
+                    readSource={findReplace.readSource}
+                    revision={findReplace.revision}
+                    collections={collections.collections}
+                    environments={environments.environments}
+                    onReplace={findReplace.replace}
+                    onOpen={openFindResult}
+                  />
+                }
               />
             </div>
           </>
@@ -2801,6 +2841,15 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
             onClick={() => openConsoleTab('console')}
           >
             <span className="rw-statusbar-label">{t('devConsole.title')}</span>
+          </button>
+          <button
+            type="button"
+            className="rw-statusbar-console"
+            aria-expanded={consoleOpen && consoleTab === 'findReplace'}
+            aria-label={consoleOpen && consoleTab === 'findReplace' ? t('findReplace.closeAria') : t('findReplace.openAria')}
+            onClick={() => openConsoleTab('findReplace')}
+          >
+            <span className="rw-statusbar-label">{t('findReplace.tab')}</span>
           </button>
           <div id="rw-import-statusbar-slot" className="rw-statusbar-import-slot" />
           <div className="rw-statusbar-end">

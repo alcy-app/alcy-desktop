@@ -45,6 +45,7 @@ function renderConsole(entries: ConsoleEntry[]) {
       tab="console"
       onTabChange={vi.fn()}
       recorder={recorder()}
+      findReplace={null}
     />,
   )
 }
@@ -101,6 +102,7 @@ describe('ConsolePanel', () => {
         tab="console"
         onTabChange={vi.fn()}
         recorder={recorder()}
+        findReplace={null}
       />,
     )
 
@@ -189,6 +191,7 @@ describe('ConsolePanel', () => {
         tab="recording"
         onTabChange={vi.fn()}
         recorder={controls}
+        findReplace={null}
       />,
     )
 
@@ -213,6 +216,7 @@ describe('ConsolePanel', () => {
           tab="recording"
           onTabChange={vi.fn()}
           recorder={recorder({ redactingSensitive })}
+          findReplace={null}
         />,
       )
 

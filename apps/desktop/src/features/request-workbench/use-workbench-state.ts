@@ -187,6 +187,30 @@ function tabFromContent(requestId: string | null, name: string, content: Request
   })
 }
 
+/** Editor fields of a tab loaded with new content. Changes the section only when the protocol changes. */
+function contentPatch(tab: WorkbenchTab, content: RequestContent): Partial<WorkbenchTab> {
+  const next = tabFromContent(tab.requestId, tab.name, content)
+  return {
+    protocol: next.protocol,
+    activeSection: next.protocol === tab.protocol ? tab.activeSection : next.activeSection,
+    endpointUrl: next.endpointUrl,
+    query: next.query,
+    variables: next.variables,
+    method: next.method,
+    body: next.body,
+    preRequestScript: next.preRequestScript,
+    postResponseScript: next.postResponseScript,
+    headers: next.headers,
+    params: next.params,
+    routeParams: next.routeParams,
+    authorization: next.authorization,
+    grpc: next.grpc,
+    websocket: next.websocket,
+    grpcSchema: { status: 'idle' },
+    schemaExecutionId: null,
+  }
+}
+
 /** Savable tab content, also stored as the draft in the tab session. */
 export function contentOf(tab: WorkbenchTab): RequestContent {
   return {
@@ -1125,28 +1149,31 @@ export function useWorkbenchState(environmentVariables: EnvironmentVariableDto[]
 
   /** Replace tab content while preserving identity and the saved snapshot for dirty checks. Change the section only when the protocol changes. */
   const replaceTabContent = useCallback(
-    (tabId: string, content: RequestContent) =>
+    (tabId: string, content: RequestContent) => updateTab(tabId, (tab) => contentPatch(tab, content)),
+    [updateTab],
+  )
+
+  /** Workspace find and replace (spec 0167) rewrote this draft; it stays unsaved. */
+  const replaceTabDraft = useCallback(
+    (tabId: string, content: RequestContent, exampleResponse?: ExampleResponse) =>
+      updateTab(tabId, (tab) => ({
+        ...contentPatch(tab, content),
+        ...(tab.example && exampleResponse ? { example: { ...tab.example, response: exampleResponse } } : {}),
+      })),
+    [updateTab],
+  )
+
+  /** The saved request or example of this tab changed elsewhere: a tab without unsaved
+   * changes shows the new content, one with unsaved changes keeps its draft and only
+   * moves its saved snapshot. */
+  const followSavedContent = useCallback(
+    (tabId: string, content: RequestContent, exampleResponse?: ExampleResponse) =>
       updateTab(tabId, (tab) => {
-        const next = tabFromContent(tab.requestId, tab.name, content)
-        return {
-          protocol: next.protocol,
-          activeSection: next.protocol === tab.protocol ? tab.activeSection : next.activeSection,
-          endpointUrl: next.endpointUrl,
-          query: next.query,
-          variables: next.variables,
-          method: next.method,
-          body: next.body,
-          preRequestScript: next.preRequestScript,
-          postResponseScript: next.postResponseScript,
-          headers: next.headers,
-          params: next.params,
-          routeParams: next.routeParams,
-          authorization: next.authorization,
-          grpc: next.grpc,
-          websocket: next.websocket,
-          grpcSchema: { status: 'idle' },
-          schemaExecutionId: null,
-        }
+        const example = tab.example && exampleResponse
+          ? { ...tab.example, savedResponse: exampleResponse, ...(tab.dirty ? {} : { response: exampleResponse }) }
+          : tab.example
+        if (tab.dirty) return { savedContent: content, example }
+        return { ...contentPatch(tab, content), savedContent: content, example }
       }),
     [updateTab],
   )
@@ -1272,6 +1299,8 @@ export function useWorkbenchState(environmentVariables: EnvironmentVariableDto[]
     detachRequest,
     contentOfTab,
     replaceTabContent,
+    replaceTabDraft,
+    followSavedContent,
     endpointUrl: activeTab.endpointUrl,
     setEndpointUrl,
     activeSection: activeTab.activeSection,

@@ -21,7 +21,7 @@ describe('installBrowserFindSuppression', () => {
     expect(press({ key: 'G', ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(true)
   })
 
-  it('leaves other keys alone, including the app shortcut Ctrl+Shift+F', () => {
+  it('leaves other keys alone, including the find and replace shortcut Ctrl+Shift+F', () => {
     uninstall = installBrowserFindSuppression()
 
     expect(press({ key: 'F', ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(false)
