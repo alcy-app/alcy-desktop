@@ -1,5 +1,4 @@
-/* Paleta fixa de rótulos (ADR 0060): cada elemento marcado com `data-label-color` ganha
-   `--label-color`, e os estilos abaixo usam só essa variável. */
+/* An element's data-label-color selects its --label-color from the fixed palette (ADR 0060). */
 [data-label-color='gray'] {
   --label-color: var(--label-gray);
 }
@@ -45,18 +44,24 @@
   background: var(--label-color);
 }
 
-/* Bolinhas dos rótulos na linha da collection, depois do nome. */
-.collection-label-dots {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: 3px;
+.collection-label-border {
+  position: absolute;
+  inset-block: 3px;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  width: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--radius-full);
 }
 
-.collection-label-dots-more {
-  color: var(--text-muted);
-  font-size: var(--font-size-2xs);
-  font-weight: var(--font-weight-medium);
+.collection-label-border > span {
+  flex: 1;
+  background: var(--label-color);
+}
+
+.collection-label-border + .collections-row-actions {
+  right: var(--space-1);
 }
 
 .collection-label-chip {
@@ -91,7 +96,7 @@
   min-width: 16px;
 }
 
-/* ---- Modal de rótulos ---- */
+/* ---- Labels dialog ---- */
 
 .collection-labels-modal {
   width: min(440px, 92vw);
@@ -218,7 +223,7 @@
   outline-offset: 1px;
 }
 
-/* Paleta compacta da edição de um rótulo existente, na própria linha. */
+/* Compact palette for editing an existing label inline. */
 .collection-labels-palette--inline .collection-labels-swatch {
   width: 16px;
   height: 16px;

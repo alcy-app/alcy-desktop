@@ -744,22 +744,19 @@ function UntrustedScriptsMark() {
   )
 }
 
-/** Label dots follow the collection name; the tooltip lists their names. */
-function CollectionLabelDots({ labels }: { labels: CollectionLabelDto[] }) {
+function CollectionLabelBorder({ labels }: { labels: CollectionLabelDto[] }) {
   const { t } = useLanguage()
   const names = labels.map((label) => label.name).join(', ')
   const description = t('collections.labels.rowAria', { names })
-  const tooltip = useTooltip(description)
-  const visible = labels.slice(0, 3)
+  const tooltip = useTooltip(description, { side: 'right', multiline: true })
+  const colors = [...new Set(labels.map((label) => label.color))]
+
   return (
     <>
-      <span className="collection-label-dots" role="img" aria-label={description} {...tooltip.triggerProps}>
-        {visible.map((label) => (
-          <LabelDot key={labelKey(label.name)} color={label.color} />
+      <span className="collection-label-border" role="img" aria-label={description} {...tooltip.triggerProps}>
+        {colors.map((color) => (
+          <span key={color} data-label-color={color} aria-hidden="true" />
         ))}
-        {labels.length > visible.length && (
-          <span className="collection-label-dots-more">+{labels.length - visible.length}</span>
-        )}
       </span>
       {tooltip.tooltip}
     </>
@@ -923,10 +920,11 @@ function FolderRow({
           </span>
         )}
 
-        {kind === 'collection' && node.labels && node.labels.length > 0 && <CollectionLabelDots labels={node.labels} />}
         {kind === 'collection' && node.untrustedScripts && <UntrustedScriptsMark />}
 
         {changeKind ? <ChangeMarker kind={changeKind} /> : nestedChangeKind ? <ChangeDot kind={nestedChangeKind} /> : null}
+
+        {kind === 'collection' && node.labels && node.labels.length > 0 && <CollectionLabelBorder labels={node.labels} />}
 
         <div className="collections-row-actions">
           {kind === 'collection' && onToggleFavorite && (

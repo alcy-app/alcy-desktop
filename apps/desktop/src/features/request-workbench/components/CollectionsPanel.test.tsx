@@ -768,6 +768,7 @@ describe('CollectionsPanel — rótulos e favoritas', () => {
   })
   const collectionNames = () =>
     Array.from(document.querySelectorAll('.collections-row--collection .collections-node-name')).map((element) => element.textContent)
+  const rowOf = (name: string) => screen.getByText(name).closest('.collections-row') as HTMLElement
   const openFilterMenu = () => fireEvent.click(screen.getByRole('button', { name: 'Filtrar collections' }))
 
   const collections = [
@@ -804,11 +805,24 @@ describe('CollectionsPanel — rótulos e favoritas', () => {
     expect(onSetFavorites).toHaveBeenCalledWith(['c1'], true, ['c1'])
   })
 
-  it('mostra as cores dos rótulos na linha da collection', () => {
-    renderPanel(collections, new Map(), new Set())
+  it('shows the label colors in a border separate from the Git change dot', () => {
+    const labels: TreeNode['labels'] = [
+      { name: 'Pagamentos', color: 'green' },
+      { name: 'Legado', color: 'gray' },
+      { name: 'Interno', color: 'green' },
+    ]
+    renderPanel(
+      [labeled('c1', 'Pedidos', labels, [request('r1', 'Listar pedidos')]), node('c2', 'Catálogo')],
+      new Map([['r1', 'modified']]),
+      new Set(['c1']),
+    )
 
-    expect(screen.getByRole('img', { name: 'Rótulos: Pagamentos' })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Rótulos: Legado' })).toBeInTheDocument()
+    const row = within(rowOf('Pedidos'))
+    const border = row.getByRole('img', { name: 'Rótulos: Pagamentos, Legado, Interno' })
+    expect(border).toHaveClass('collection-label-border')
+    expect([...border.children].map((segment) => segment.getAttribute('data-label-color'))).toEqual(['green', 'gray'])
+    expect(row.getByLabelText('Contém alterações não enviadas')).toHaveClass('ui-change-dot')
+    expect(within(rowOf('Catálogo')).queryByRole('img')).not.toBeInTheDocument()
   })
 
   it('filtra só pelas favoritas', () => {

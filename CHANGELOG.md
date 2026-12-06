@@ -26,6 +26,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Scripts k6 importados como teste de carga podem ter até 512 KB. O limite pode ser alterado em Configurações › Requisições.
 - Barra de abas abertas redesenhada com abas em altura total, separadores mais discretos e borda inferior alinhada à base da aba ativa e dos grupos.
 - Barras laterais de collections e flows redesenhadas com guias verticais de hierarquia, nomes alinhados ao lado do método e destaque para a requisição ou flow aberto.
+- Os rótulos das coleções aparecem como uma borda colorida à direita da linha para facilitar a distinção dos indicadores do Git.
 
 ### Fixed
 
