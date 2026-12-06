@@ -83,6 +83,7 @@ export function ImportVariablesReview({
         <div className="import-variables-name">
           <Input
             mono
+            spellCheck={false}
             value={row.name}
             aria-label={t('common.name')}
             aria-invalid={hasError}
@@ -93,6 +94,7 @@ export function ImportVariablesReview({
         </div>
         <Input
           mono
+          spellCheck={false}
           type={row.sensitive && !collectionTarget ? 'password' : 'text'}
           value={row.value}
           aria-label={t('common.value')}

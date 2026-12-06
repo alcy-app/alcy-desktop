@@ -27,6 +27,7 @@ export function WebSocketSettingsPanel({ websocket, onChange }: WebSocketSetting
         {(id) => (
           <Input
             id={id}
+            spellCheck={false}
             value={websocket.subprotocols.join(', ')}
             placeholder="graphql-transport-ws"
             onChange={(event) =>

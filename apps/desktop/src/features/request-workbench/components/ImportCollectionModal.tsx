@@ -237,7 +237,7 @@ export function ImportCollectionModal({
             )}
             {activeTab === 'url' && (
               <>
-                <Field label={t('collections.importUrlLabel')} htmlFor={`${fieldId}-url`}><Input id={`${fieldId}-url`} mono value={url} placeholder={t('collections.importUrlPlaceholder')} onChange={(event) => setUrl(event.target.value)} /></Field>
+                <Field label={t('collections.importUrlLabel')} htmlFor={`${fieldId}-url`}><Input id={`${fieldId}-url`} mono spellCheck={false} value={url} placeholder={t('collections.importUrlPlaceholder')} onChange={(event) => setUrl(event.target.value)} /></Field>
                 <div className="ui-modal-actions"><Button onClick={() => void prepareSingle(url, () => onPrepareFromUrl(url.trim()))} isLoading={loading} disabled={!url.trim() || loading}>{t('collections.importReviewAction')}</Button></div>
               </>
             )}

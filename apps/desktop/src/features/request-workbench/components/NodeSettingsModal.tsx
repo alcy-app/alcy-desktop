@@ -23,8 +23,8 @@ interface NodeSettingsModalProps {
   name: string
   authentication: AuthenticationInput
   variables: ScopedVariableDto[]
-  /** Variáveis vigentes acima desta coleção/pasta (ambiente ativo e ancestores) — destaque e sugestões de
-   * `{{variável}}` nos campos de autenticação, junto com as variáveis em edição aqui. */
+  /** Variables from the active environment and ancestors, combined with the draft variables
+   * for `{{variable}}` highlighting and suggestions in authentication fields. */
   environmentVariables: EffectiveVariable[]
   onSave: (settings: { name: string; authentication: AuthenticationInput; variables: ScopedVariableDto[] }) => void
   onClose: () => void
@@ -38,8 +38,7 @@ interface VariableDraft {
 
 type VariablesError = { kind: 'emptyName' } | { kind: 'invalidName' | 'duplicate'; name: string } | null
 
-/** Mesmas regras do backend (`EnvironmentVariable::new` e nomes únicos por escopo); linhas totalmente vazias são
- * ignoradas. */
+/** Applies the backend's name rules and per-scope uniqueness while skipping blank rows. */
 function validateVariables(rows: VariableDraft[]): VariablesError {
   const seen = new Set<string>()
   for (const row of rows) {
@@ -58,8 +57,7 @@ function toDrafts(variables: ScopedVariableDto[]): VariableDraft[] {
   return variables.map((variable) => ({ id: crypto.randomUUID(), ...variable }))
 }
 
-/** Gerencia uma coleção ou pasta: nome, a autenticação herdada pelas requisições e pastas filhas que usam "herdar"
- * e as variáveis de escopo local (ADR 0031). */
+/** Edits a collection or folder's name, inheritable authentication, and scoped variables (ADR 0031). */
 export function NodeSettingsModal({
   kind,
   nodeId,
@@ -81,7 +79,7 @@ export function NodeSettingsModal({
   const updateRow = (id: string, patch: Partial<Omit<VariableDraft, 'id'>>) =>
     setVariableRows((rows) => rows.map((row) => (row.id === id ? { ...row, ...patch } : row)))
 
-  // As variáveis em edição valem nos campos de autenticação daqui, com a origem nesta coleção/pasta.
+  // Authentication fields use draft variables from this collection or folder.
   const draftSource = useMemo<VariableSource>(() => ({ nodeId, kind, name: draftName }), [nodeId, kind, draftName])
   const fieldVariables = useMemo(() => {
     const merged = new Map<string, EffectiveVariable>(environmentVariables.map((variable) => [variable.name, variable]))
@@ -91,8 +89,7 @@ export function NodeSettingsModal({
     return [...merged.values()]
   }, [environmentVariables, variableRows, draftSource])
 
-  // Editar pelo cartão de hover uma variável desta coleção/pasta altera o rascunho (gravado só ao salvar); as demais
-  // seguem para o ambiente ou para o ancestral que as define.
+  // The hover card edits this scope's draft until save. Other edits go to the environment or ancestor that defines the variable.
   const outerEditing = useVariableEditing()
   const editing = useMemo<VariableEditing | null>(() => {
     if (!outerEditing) return null
@@ -182,6 +179,7 @@ export function NodeSettingsModal({
                         </label>
                         <InlineEditInput
                           id={`${fieldId}-var-name-${row.id}`}
+                          spellCheck={false}
                           value={row.name}
                           onChange={(event) => updateRow(row.id, { name: event.target.value })}
                           placeholder={t('environments.namePlaceholder')}
@@ -193,6 +191,7 @@ export function NodeSettingsModal({
                         </label>
                         <InlineEditInput
                           id={`${fieldId}-var-value-${row.id}`}
+                          spellCheck={false}
                           value={row.value}
                           onChange={(event) => updateRow(row.id, { value: event.target.value })}
                           placeholder={t('environments.valuePlaceholder')}

@@ -40,6 +40,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - A lista de variáveis que aparece ao digitar `{{` não fecha mais quando a janela perde o foco, como ao abrir o histórico da área de transferência do Windows (Win+V) para colar algo.
 - Na aba Scripts, rolar um script longo não esconde mais a escolha entre pré-requisição e pós-resposta nem a mensagem de erro: só o editor rola.
 - As descrições das sugestões de autocomplete nos scripts de pré-requisição e pós-resposta seguem o idioma da interface.
+- Nomes de variáveis, URLs e outros valores técnicos não recebem mais sublinhados do corretor ortográfico nos flows e nos editores de requisições, variáveis e mocks.
 
 ### Security
 

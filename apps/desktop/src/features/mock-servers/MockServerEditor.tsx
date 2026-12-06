@@ -317,7 +317,7 @@ interface RouteEditorProps {
   onDelete: () => void
   onInvalidRule: (id: string, value: string) => void
   onValidRule: (id: string) => void
-  /** `null` descarta o rascunho JSON, que passa a ser gerado a partir das regras salvas no estado. */
+  /** `null` discards the JSON draft so it is generated from the current rules. */
   onRuleDraft: (id: string, value: string | null) => void
 }
 
@@ -371,7 +371,7 @@ function RouteEditor({ route, invalidRules, ruleDrafts, onChange, onDelete, onIn
     </header>
     <div className="mock-route-editor__details">
       <label>{t('mockServers.route.name')}<Input value={route.name} onChange={(event) => onChange({ ...route, name: event.target.value })} /></label>
-      <label>{t('mockServers.route.endpoint')}<div className="mock-route-editor__endpoint"><Select aria-label={t('mockServers.route.method')} className={'mock-method-select mock-method-select--' + route.method.toLowerCase()} value={route.method} onChange={(event) => onChange({ ...route, method: event.target.value })}>{['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].map((method) => <option key={method}>{method}</option>)}</Select><Input aria-label={t('mockServers.route.path')} value={route.path} mono onChange={(event) => onChange({ ...route, path: event.target.value })} placeholder="/users/:id" /></div></label>
+      <label>{t('mockServers.route.endpoint')}<div className="mock-route-editor__endpoint"><Select aria-label={t('mockServers.route.method')} className={'mock-method-select mock-method-select--' + route.method.toLowerCase()} value={route.method} onChange={(event) => onChange({ ...route, method: event.target.value })}>{['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].map((method) => <option key={method}>{method}</option>)}</Select><Input aria-label={t('mockServers.route.path')} value={route.path} mono spellCheck={false} onChange={(event) => onChange({ ...route, path: event.target.value })} placeholder="/users/:id" /></div></label>
     </div>
     <div className="mock-response-picker">
       <label>{t('mockServers.route.response')}<Select aria-label={t('mockServers.route.responseSelect')} value={response.id} onChange={(event) => setSelectedResponseId(event.target.value)}>{responses.map((item, index) => <option key={item.id} value={item.id}>{item.name} · {index === 0 ? t('mockServers.route.defaultResponseTag') : t('mockServers.route.conditionalResponseTag')} · {item.status}</option>)}</Select></label>
@@ -391,7 +391,27 @@ function RouteEditor({ route, invalidRules, ruleDrafts, onChange, onDelete, onIn
     <div className={section === 'body' ? 'mock-response-content' : 'mock-response-content mock-response-content--grow'} role="tabpanel" id={'tabpanel-' + prefix + section} aria-labelledby={'tab-' + prefix + section}>
       {section === 'body' ? <><div className="mock-response-content__hint"><span>{t('mockServers.route.responseBody')}</span><code>{contentType || t('mockServers.route.plainText')}</code></div><div className="mock-response-code"><RequestBodyPanel key={response.id} value={response.body} language={language} label={t('mockServers.route.responseBody')} onChange={(body) => updateResponse({ ...response, body })} /></div></> : section === 'headers' ? <div className="mock-response-headers">
         <div className="mock-response-headers__heading"><span>{t('mockServers.route.headerName')}</span><span>{t('mockServers.route.headerValue')}</span><span /></div>
-        {response.headers.map((header, index) => <div className="mock-response-headers__row" key={index}><Input aria-label={t('mockServers.route.headerNameAria', { number: index + 1 })} mono placeholder="content-type" value={header.name} onChange={(event) => updateResponse({ ...response, headers: response.headers.map((item, position) => position === index ? { ...item, name: event.target.value } : item) })} /><Input aria-label={t('mockServers.route.headerValueAria', { number: index + 1 })} mono placeholder="application/json" value={header.value} onChange={(event) => updateResponse({ ...response, headers: response.headers.map((item, position) => position === index ? { ...item, value: event.target.value } : item) })} /><IconButton icon={<TrashIcon size={14} />} variant="danger" label={t('mockServers.route.removeHeaderAria', { number: index + 1 })} onClick={() => updateResponse({ ...response, headers: response.headers.filter((_, position) => position !== index) })} /></div>)}
+        {response.headers.map((header, index) => (
+          <div className="mock-response-headers__row" key={index}>
+            <Input
+              aria-label={t('mockServers.route.headerNameAria', { number: index + 1 })}
+              mono
+              spellCheck={false}
+              placeholder="content-type"
+              value={header.name}
+              onChange={(event) => updateResponse({ ...response, headers: response.headers.map((item, position) => position === index ? { ...item, name: event.target.value } : item) })}
+            />
+            <Input
+              aria-label={t('mockServers.route.headerValueAria', { number: index + 1 })}
+              mono
+              spellCheck={false}
+              placeholder="application/json"
+              value={header.value}
+              onChange={(event) => updateResponse({ ...response, headers: response.headers.map((item, position) => position === index ? { ...item, value: event.target.value } : item) })}
+            />
+            <IconButton icon={<TrashIcon size={14} />} variant="danger" label={t('mockServers.route.removeHeaderAria', { number: index + 1 })} onClick={() => updateResponse({ ...response, headers: response.headers.filter((_, position) => position !== index) })} />
+          </div>
+        ))}
         {response.headers.length === 0 && <p className="mock-muted">{t('mockServers.route.noHeaders')}</p>}
         <Button variant="ghost" onClick={() => updateResponse({ ...response, headers: [...response.headers, { name: '', value: '' }] })}><PlusIcon size={14} />{t('mockServers.route.addHeader')}</Button>
       </div> : conditional ? <div className="mock-response-rules">

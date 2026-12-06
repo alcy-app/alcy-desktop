@@ -13,7 +13,7 @@ const VIEWPORT_MARGIN_PX = 8
 const GAP_PX = 6
 
 interface RequestPickerProps {
-  /** Retângulo do gatilho que abriu o seletor (botão "Escolher requisição" do node) — usado para ancorar o popover. */
+  /** Bounding rectangle of the trigger that anchors the popover. */
   anchor: DOMRect
   collections: TreeNode[]
   onClose: () => void
@@ -24,14 +24,8 @@ type PickerEntry = { kind: 'folder'; node: TreeNode } | { kind: 'request'; reque
 
 const methodLabel = requestMethodLabel
 
-/** Seletor navegável (coleção → pastas → requisição) ancorado no
- * `RequestNode` que disparou a abertura — mesmo padrão de portal/ancoragem
- * de `BlockPalette`, duplicado propositalmente em vez de extraído
- * (convenção já seguida por `TemplateHighlightedField`). `path` é a pilha de
- * nodes percorridos (coleção, depois pastas); cada nível mostra suas
- * subpastas e suas requisições diretas, como no explorador de coleções —
- * substitui a antiga lista achatada de todas as requisições do workspace na
- * paleta de blocos. */
+/** Navigates from collections to requests through nested folders. The popover
+ * follows the same portal and positioning pattern as `BlockPalette`. */
 export function RequestPicker({ anchor, collections, onClose, onSelectRequest }: RequestPickerProps) {
   const { t } = useLanguage()
   const backTooltip = useTooltip(t('flows.canvas.requestPickerBackAria'))
@@ -48,12 +42,8 @@ export function RequestPicker({ anchor, collections, onClose, onSelectRequest }:
   }, [currentNode])
 
   useEffect(() => {
-    // Fase de captura (não bubble, como `BlockPalette`) — o canvas do xyflow
-    // (pan/zoom, drag de node) pode interceptar e parar a propagação de
-    // pointerdown/mousedown antes de chegar ao listener no `document` em
-    // fase de bubble, o que deixava o popover aberto ao clicar no canvas.
-    // Capturar primeiro garante que este listener roda antes de qualquer
-    // `stopPropagation` do próprio xyflow.
+    // Listen during capture so the popover closes even when xyflow stops
+    // pointer event propagation for canvas and drag interactions.
     function onPointerDown(event: PointerEvent) {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         onClose()
@@ -167,6 +157,7 @@ export function RequestPicker({ anchor, collections, onClose, onSelectRequest }:
         <input
           ref={inputRef}
           type="text"
+          spellCheck={false}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value)

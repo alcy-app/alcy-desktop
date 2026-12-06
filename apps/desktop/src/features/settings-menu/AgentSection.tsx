@@ -384,7 +384,7 @@ function ProviderCard({ provider, active, expanded, onToggle, onSave, onActivate
             </label>
             <label className="settings-agent-field">
               <span>{t('settings.agent.baseUrl')}</span>
-              <Input mono value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} />
+              <Input mono spellCheck={false} value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} />
             </label>
             <div className="settings-agent-field">
               <span>{t('settings.agent.model')}</span>

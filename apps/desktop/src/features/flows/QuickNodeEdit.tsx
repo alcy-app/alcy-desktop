@@ -29,7 +29,7 @@ export function QuickNodeEdit({ config, onChange, nodeId }: { config: QuickConfi
   if (!['sleep', 'log', 'display', 'setVariables', 'if', 'while'].includes(config.kind)) return null
   return <span className="nodrag" ref={trigger} onDoubleClick={(event) => event.stopPropagation()}>
     <IconButton icon={<FormatIcon size={12} />} label={t('flows.studio.quickEdit')} onMouseDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); setAnchor(anchor ? null : event.currentTarget.getBoundingClientRect()) }} />
-    {anchor && createPortal(<div ref={popover} className="flow-quick-editor" role="dialog" aria-label={t('flows.studio.quickEdit')} data-flow-fields data-flow-node-id={nodeId} style={{ left: `clamp(12px, ${anchor.left}px, calc(100vw - 352px))`, top, maxHeight: `calc(100dvh - ${top} - 12px)` }} onMouseDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
+    {anchor && createPortal(<div ref={popover} className="flow-quick-editor" role="dialog" aria-label={t('flows.studio.quickEdit')} data-flow-fields data-flow-node-id={nodeId} spellCheck={false} style={{ left: `clamp(12px, ${anchor.left}px, calc(100vw - 352px))`, top, maxHeight: `calc(100dvh - ${top} - 12px)` }} onMouseDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
       <div className="flow-quick-heading">{t('flows.studio.quickEdit')}<IconButton icon={<CloseIcon size={12} />} label={t('common.close')} onClick={close} /></div>
       <div className="flow-quick-body">
       <p className="flow-inspector-hint">{t('flows.studio.autocompleteFieldHint')}</p>

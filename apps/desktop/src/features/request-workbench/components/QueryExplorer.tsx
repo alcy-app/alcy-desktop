@@ -410,6 +410,7 @@ function ArgRow({ arg, field, path, pathLabel, parsed, hasSubfields, onSetArgume
         ref={inputRef}
         type="text"
         className="query-explorer-arg-input"
+        spellCheck={false}
         value={value}
         placeholder={arg.defaultValue ?? undefined}
         aria-label={t('queryExplorer.argValueAria', { arg: arg.name, field: pathLabel })}

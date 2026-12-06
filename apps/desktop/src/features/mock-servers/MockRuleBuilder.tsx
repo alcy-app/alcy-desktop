@@ -16,7 +16,7 @@ interface MockRuleBuilderProps {
   onChange: (condition: MockConditionGroupDto) => void
 }
 
-/** Editor visual das regras de uma resposta condicional, sem exigir JSON. */
+/** Visual editor for conditional response rules. */
 export function MockRuleBuilder({ condition, pathParameters, onChange }: MockRuleBuilderProps) {
   const { t } = useLanguage()
   const datalistId = useId()
@@ -43,7 +43,7 @@ export function MockRuleBuilder({ condition, pathParameters, onChange }: MockRul
 
 interface RuleListProps {
   group: MockConditionGroupDto
-  /** Posição do grupo na árvore (`""` na raiz, `"2"`, `"2.1"`…), usada nos rótulos acessíveis. */
+  /** Group position in the tree (`""` at the root, `"2"`, `"2.1"`, etc.) for accessible labels. */
   path: string
   datalistId: string | undefined
   onChange: (group: MockConditionGroupDto) => void
@@ -114,7 +114,7 @@ function RuleFields({ rule, path, datalistId, onChange, onRemove }: RuleFieldsPr
       onChange({ ...rule, source: next, key: sourceNeedsKey(next) ? rule.key : '' })
     }}>{RULE_SOURCES.map((item) => <option key={item.value} value={item.value}>{t(item.label)}</option>)}</Select>
     {sourceNeedsKey(rule.source)
-      ? <Input aria-label={t('mockServers.rules.keyAria', { path })} mono placeholder={keyPlaceholder} value={rule.key}
+      ? <Input aria-label={t('mockServers.rules.keyAria', { path })} mono spellCheck={false} placeholder={keyPlaceholder} value={rule.key}
         list={rule.source === 'pathParameter' ? datalistId : undefined} onChange={(event) => onChange({ ...rule, key: event.target.value })} />
       : <span className="mock-rule-fields__none">—</span>}
     <Select aria-label={t('mockServers.rules.operatorAria', { path })} value={rule.operator} onChange={(event) => {
@@ -122,7 +122,7 @@ function RuleFields({ rule, path, datalistId, onChange, onRemove }: RuleFieldsPr
       onChange({ ...rule, operator: next, value: operatorNeedsValue(next) ? rule.value : '' })
     }}>{RULE_OPERATORS.map((item) => <option key={item.value} value={item.value}>{t(item.label)}</option>)}</Select>
     {operatorNeedsValue(rule.operator)
-      ? <Input aria-label={t('mockServers.rules.valueAria', { path })} mono placeholder={t('mockServers.rules.valuePlaceholder')} value={rule.value} onChange={(event) => onChange({ ...rule, value: event.target.value })} />
+      ? <Input aria-label={t('mockServers.rules.valueAria', { path })} mono spellCheck={false} placeholder={t('mockServers.rules.valuePlaceholder')} value={rule.value} onChange={(event) => onChange({ ...rule, value: event.target.value })} />
       : <span className="mock-rule-fields__none">—</span>}
     <IconButton className="mock-rule-fields__remove" icon={<TrashIcon size={13} />} variant="danger" label={t('mockServers.rules.removeRuleAria', { path })} onClick={onRemove} />
   </div>

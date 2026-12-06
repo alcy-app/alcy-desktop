@@ -40,7 +40,7 @@ const MAX_VISIBLE_ENVIRONMENTS = 10
 
 interface EnvironmentsPanelProps {
   environments: EnvironmentState[]
-  /** Variáveis sensíveis cujo valor cifrado não pôde ser lido nesta máquina. */
+  /** Sensitive variables whose encrypted value could not be read on this machine. */
   activeEnvironmentId: string | null
   onSelectEnvironment: (id: string) => void
   onAddEnvironment: () => void
@@ -71,7 +71,7 @@ interface ReorderHandleProps {
   onKeyDown: (event: KeyboardEvent) => void
 }
 
-/** Alça de reordenação: arrastar com o mouse ou, com foco, usar ↑/↓/Home/End. */
+/** Drag to reorder, or focus the handle and use ↑/↓/Home/End. */
 function ReorderHandle({ kind, id, label, hint, disabled, describedBy, onPointerDown, onKeyDown }: ReorderHandleProps) {
   return (
     <Tooltip label={hint} className="env-grip-host">
@@ -126,12 +126,11 @@ export function EnvironmentsPanel({
   const refocusRowIdRef = useRef<string | null>(null)
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null)
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null)
-  // Rascunho da edição em massa, atrelado ao ambiente em que foi aberto: trocar de ambiente volta à tabela.
+  // The bulk edit draft belongs to its environment. Switching environments returns to the table.
   const [bulk, setBulk] = useState<{ environmentId: string; text: string } | null>(null)
-  // Anúncio para leitores de tela após mover pelo teclado (o arraste já é visual).
+  // Announce keyboard reordering to screen readers. Dragging already provides visual feedback.
   const [announcement, setAnnouncement] = useState('')
-  // Alça que deve recuperar o foco depois de mover pelo teclado: ao reordenar, o React pode
-  // reinserir o nó da linha no DOM, e o navegador tira o foco de um nó reinserido.
+  // Restore focus to the handle after keyboard reordering if React reinserts its row in the DOM.
   const pendingFocusRef = useRef<string | null>(null)
   // Variable search, scoped to the environment it was typed in. `keepIds` are rows edited while filtering: they
   // stay visible until the query changes, so a row does not vanish mid-typing once it stops matching.
@@ -159,7 +158,7 @@ export function EnvironmentsPanel({
       dropTargetAttribute: 'data-env-drop-id',
       dropKindAttribute: 'data-env-drop-kind',
       onDrop: (dragged, target, edge) => {
-        // Só reordena entre irmãos do mesmo tipo: ambiente sobre ambiente, variável sobre variável.
+        // Reorder only among siblings of the same kind.
         if (dragged.kind !== target.kind || edge === 'inside') return
         if (dragged.kind === 'environment') {
           onMoveEnvironment(dragged.id, target.id, edge)
@@ -176,7 +175,7 @@ export function EnvironmentsPanel({
     const grip = Array.from(document.querySelectorAll<HTMLElement>('[data-env-grip]')).find(
       (element) => element.dataset.envGrip === key,
     )
-    // Só devolve o foco se ele foi perdido na reinserção — nunca o tira de outro campo.
+    // Restore focus only if reinsertion left no field focused.
     const focusLost = document.activeElement === null || document.activeElement === document.body
     if (grip && focusLost) grip.focus()
   }, [environments])
@@ -198,7 +197,7 @@ export function EnvironmentsPanel({
     input.scrollIntoView?.({ block: 'nearest' })
   }, [environments, activeEnvironmentId])
 
-  /** Classes de estado de arraste de uma linha: a própria linha sendo arrastada ou o alvo da soltura. */
+  /** Drag state classes for the dragged row or the drop target. */
   const dragClasses = (kind: ReorderKind, id: string, base: string) => {
     const classes = [base]
     if (draggedKind === kind && draggedId === id) classes.push(`${base}--dragging`)
@@ -294,14 +293,15 @@ export function EnvironmentsPanel({
                   )
                 }
               />
-              {/* Nome e menu formam um bloco só: o fundo de hover/ativo cobre também o "⋯". */}
+              {/* The name and menu share a background on hover and when active. */}
               <div className={`env-list-entry${isActive ? ' env-list-entry--active' : ''}`}>
                 {isRenaming ? (
-                  // Fora de um <button>: clicar num input aninhado em botão move o foco para o botão e encerra a edição.
+                  // Keep the input outside the button so clicking it keeps focus in the field.
                   <div className="env-list-item env-list-item--renaming" aria-current={isActive}>
                     <span className={`env-dot${isActive ? ' env-dot--active' : ''}`} aria-hidden="true" />
                     <InlineEditInput
                       value={environment.name}
+                      spellCheck={false}
                       autoFocus
                       aria-label={t('environments.nameInputAria')}
                       onChange={(event) => onRenameEnvironment(environment.id, event.target.value)}
@@ -439,6 +439,7 @@ export function EnvironmentsPanel({
                     ref={searchInputRef}
                     type="text"
                     className="env-search-input"
+                    spellCheck={false}
                     value={searchQuery}
                     placeholder={t('environments.searchPlaceholder')}
                     aria-label={t('environments.searchAria')}
@@ -559,6 +560,7 @@ export function EnvironmentsPanel({
                               </label>
                               <InlineEditInput
                                 id={`env-var-name-${variable.id}`}
+                                spellCheck={false}
                                 value={variable.name}
                                 onChange={(event) =>
                                   updateVariable(activeEnvironment.id, variable.id, { name: event.target.value })
@@ -574,6 +576,7 @@ export function EnvironmentsPanel({
                                 <InlineEditInput
                                   id={`env-var-value-${variable.id}`}
                                   type={variable.sensitive && !isRevealed ? 'password' : 'text'}
+                                  spellCheck={false}
                                   value={variable.value}
                                   onChange={(event) =>
                                     updateVariable(activeEnvironment.id, variable.id, { value: event.target.value })

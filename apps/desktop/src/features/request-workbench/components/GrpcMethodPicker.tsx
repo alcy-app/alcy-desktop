@@ -177,6 +177,7 @@ export function GrpcMethodPicker({ schema, service, method, onSelect, onLoad }: 
               <input
                 ref={searchRef}
                 className="ui-input"
+                spellCheck={false}
                 value={query}
                 placeholder={t('grpc.searchMethods')}
                 aria-label={t('grpc.searchMethods')}

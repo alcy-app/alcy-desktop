@@ -178,7 +178,7 @@ export function NodeInspectorPanel({
       <FlowTabs items={(['configuration', 'data', 'output'] as const).map((id) => ({ id, label: t(`flows.studio.${id}`) }))} value={tab} onChange={changeTab} label={t('flows.studio.details')} />
       {outdated && flowExecutionId && <p className="flow-data-notice">{t('flows.studio.outdated')}</p>}
       <div className="flow-studio-workspace">
-      <div className="flow-inspector-body" role="tabpanel" aria-label={t('flows.studio.configuration')} data-flow-fields hidden={tab !== 'configuration'}>
+      <div className="flow-inspector-body" role="tabpanel" aria-label={t('flows.studio.configuration')} data-flow-fields spellCheck={false} hidden={tab !== 'configuration'}>
         {onRenameNode && <NodeIdentifierField key={selection.id} nodeId={selection.id} nodes={nodeIdentifiers} disabled={renameDisabled} onRename={onRenameNode} />}
         <p className="flow-inspector-hint">{t('flows.studio.autocompleteFieldHint')}</p>
         {selection.kind === 'start' && <>
