@@ -159,21 +159,24 @@
   align-items: center;
   gap: 6px;
   min-height: var(--control-height-sm);
-  margin-left: -8px;
-  padding: 0 8px;
+  margin-left: -6px;
+  padding: 0 6px;
   background: transparent;
   border: none;
   border-radius: var(--radius-md);
   color: var(--text-muted);
   cursor: pointer;
   font: inherit;
-  transition: background-color var(--duration-fast) var(--ease-out);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
 }
 
 .component-kind-trigger:hover,
 .component-kind-trigger:focus-visible,
 .component-kind-trigger[aria-expanded='true'] {
-  background: var(--surface-raised);
+  background: var(--control-hover-bg);
+  color: var(--text);
 }
 
 /* The background above indicates keyboard focus instead of an accent ring. */

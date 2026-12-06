@@ -1842,11 +1842,14 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     ],
   )
 
+  const activeFlowId = openTabs.activeOpenTab?.kind === 'flow' ? openTabs.activeOpenTab.id : null
+
   const flowsSlice = useMemo(
     () => ({
       exportContext: { rootPath: workspace.rootPath, environmentVariables: activeEnvironmentVariables },
       flows: FEATURE_FLAGS.loadTesting ? flows.flows : flows.flows.filter((flow) => flow.executionKind !== 'load'),
       folders: flows.folders,
+      activeFlowId,
       saveError: flows.saveError,
       onAddFolder: flows.addFolder,
       onRenameFolder: flows.renameFolder,
@@ -1863,7 +1866,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
       onMoveFlow: flows.moveFlow,
       onOpenFlow: openFlow,
     }),
-    [workspace.rootPath, activeEnvironmentVariables, flows.flows, flows.folders, flows.saveError, flows.addFolder, flows.renameFolder, flows.removeFolder, flows.moveFolder, flows.moveFlowToFolder, flows.addFlow, flows.addFlowFromTemplate, flows.addLoadFlow, flows.renameFlow, flows.moveFlow, handleRemoveFlow, openFlow, importFlowFile, importingFlow],
+    [workspace.rootPath, activeEnvironmentVariables, flows.flows, flows.folders, activeFlowId, flows.saveError, flows.addFolder, flows.renameFolder, flows.removeFolder, flows.moveFolder, flows.moveFlowToFolder, flows.addFlow, flows.addFlowFromTemplate, flows.addLoadFlow, flows.renameFlow, flows.moveFlow, handleRemoveFlow, openFlow, importFlowFile, importingFlow],
   )
 
   const activeFlow =

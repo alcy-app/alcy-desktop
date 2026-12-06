@@ -25,6 +25,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Com parte do texto selecionada, Ctrl+/ e Ctrl+; comentam só o trecho selecionado (`/* */`), não mais a linha inteira.
 - Scripts k6 importados como teste de carga podem ter até 512 KB. O limite pode ser alterado em Configurações › Requisições.
 - Barra de abas abertas redesenhada com abas em altura total, separadores mais discretos e borda inferior alinhada à base da aba ativa e dos grupos.
+- Barras laterais de collections e flows redesenhadas com guias verticais de hierarquia, nomes alinhados ao lado do método e destaque para a requisição ou flow aberto.
 
 ### Fixed
 

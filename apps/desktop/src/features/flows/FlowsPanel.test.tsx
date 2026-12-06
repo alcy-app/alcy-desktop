@@ -8,7 +8,7 @@ import { FLOW_TEMPLATES } from './flow-templates'
 
 const flow: FlowState = { id: 'flow-1', name: 'Login', executionKind: 'standard', nodes: [], edges: [], createdAtMs: 0, updatedAtMs: 0 }
 
-function renderPanel({ loadTesting = false }: { loadTesting?: boolean } = {}) {
+function renderPanel({ loadTesting = false, activeFlowId = null }: { loadTesting?: boolean; activeFlowId?: string | null } = {}) {
   const onRenameFlow = vi.fn()
   const onOpenFlow = vi.fn()
   const onRemoveFlow = vi.fn()
@@ -22,6 +22,7 @@ function renderPanel({ loadTesting = false }: { loadTesting?: boolean } = {}) {
       onMoveFolder={vi.fn()}
       onMoveFlowToFolder={vi.fn()}
       flows={[flow]}
+      activeFlowId={activeFlowId}
       changeMarkers={new Map()}
       onAddFlow={() => 'flow-2'}
       onAddFlowFromTemplate={onAddFlowFromTemplate}
@@ -84,6 +85,12 @@ describe('FlowsPanel', () => {
     expect(screen.getByRole('button', { name: 'Teste de carga básico' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Criar flow' }))
     expect(onAddFlowFromTemplate).toHaveBeenCalledExactlyOnceWith('blank', undefined)
+  })
+
+  it('highlights the active open flow row', () => {
+    renderPanel({ activeFlowId: 'flow-1' })
+    expect(flowItem()).toHaveAttribute('aria-current', 'true')
+    expect(flowItem().closest('.flows-list-row')).toHaveClass('flows-list-row--open')
   })
 
   it('renames the focused flow with F2', () => {

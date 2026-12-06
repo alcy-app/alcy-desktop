@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { DragPreview } from '../../../shared/DragPreview'
 import { FEATURE_FLAGS } from '../../../shared/feature-flags'
@@ -332,7 +332,7 @@ function ExampleRow({
     <li className="collections-node">
       <div
         className={isOpen ? 'collections-row collections-row--open' : 'collections-row'}
-        style={{ paddingLeft: `${depth * 12 + 12}px` }}
+        style={{ paddingLeft: `${depth * 14 + 22}px` }}
         tabIndex={-1}
         onContextMenu={(event) => {
           event.preventDefault()
@@ -519,7 +519,7 @@ function RequestRow({
     <li className="collections-node">
       <div
         className={classNames.join(' ')}
-        style={{ paddingLeft: `${depth * 12 + 12}px` }}
+        style={{ paddingLeft: `${depth * 14 + 22}px` }}
         data-drop-id={request.id}
         data-drop-kind="request"
         onPointerDown={(event) => {
@@ -655,7 +655,7 @@ function RequestRow({
         </div>
       </div>
       {isExpanded && examples.length > 0 && (
-        <ul className="collections-children">
+        <ul className="collections-children" style={{ '--tree-depth': depth } as CSSProperties}>
           {examples.map((example) => (
             <ExampleRow
               key={example.id}
@@ -856,7 +856,7 @@ function FolderRow({
       <div
         ref={rowRef}
         className={classNames.join(' ')}
-        style={{ paddingLeft: `${depth * 12}px` }}
+        style={{ paddingLeft: `${depth * 14 + 6}px` }}
         data-drop-id={node.id}
         data-drop-kind={kind}
         onPointerDown={(event) => {
@@ -1090,7 +1090,7 @@ function FolderRow({
       </div>
 
       {hasChildren && isExpanded && (
-        <ul className="collections-children">
+        <ul className="collections-children" style={{ '--tree-depth': depth } as CSSProperties}>
           {node.folders.map((child) => (
             <FolderRow
               key={child.id}

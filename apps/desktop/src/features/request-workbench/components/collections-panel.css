@@ -2,13 +2,13 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 2px;
 }
 
 .collections-toolbar-navigation {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   margin-left: auto;
 }
 
@@ -33,13 +33,17 @@
 
 .collections-search-input {
   width: 100%;
+  height: var(--control-height-sm);
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 3px 26px;
+  padding: 0 26px;
   color: var(--text);
   font: inherit;
   font-size: var(--font-size-sm);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
 }
 
 .collections-search-input::placeholder {
@@ -49,11 +53,12 @@
 .collections-search-input:focus {
   outline: none;
   border-color: var(--accent-strong);
+  box-shadow: 0 0 0 2px var(--accent-softer);
 }
 
 .collections-search-close {
   position: absolute;
-  right: 2px;
+  right: 1px;
 }
 
 /* Multiple selection toolbar: count on the left, icon actions with tooltips on the right, and a selection highlight. */
@@ -97,15 +102,37 @@
   padding: 0;
 }
 
+.collections-tree > .collections-node + .collections-node {
+  margin-top: 2px;
+}
+
 /* Focused only to receive Ctrl+C/Ctrl+V after a click; the rows show what is selected. */
 .collections-tree:focus {
   outline: none;
 }
 
 .collections-children {
+  position: relative;
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+/* Subtle vertical indent guide anchored directly beneath the parent chevron. */
+.collections-children::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: calc(var(--tree-depth, 0) * 14px + 12px);
+  width: 1px;
+  background: var(--border-subtle);
+  pointer-events: none;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.collections-node:hover > .collections-children::before {
+  background: var(--border);
 }
 
 .collections-row {
@@ -113,42 +140,74 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 2px;
-  border-radius: var(--radius-sm);
-  min-height: max(24px, var(--icon-button-size-sm));
-  padding: 0 4px;
+  gap: 4px;
+  border-radius: var(--radius-md);
+  min-height: max(26px, var(--icon-button-size-sm));
+  padding: 0 6px;
   cursor: pointer;
   background: var(--collections-row-background);
   /* Use pointer events because native HTML5 drag and drop is unreliable over text in some Linux WebViews. Prevent text selection while dragging. */
   user-select: none;
   -webkit-user-select: none;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
 }
 
 .collections-row--collection .collections-node-name {
   color: var(--text-heading);
-  font-weight: var(--font-weight-medium);
+  font-weight: var(--font-weight-semibold);
 }
 
-/* The row's 2px gap is tight for the folder → name pair; together with the
-   margin it matches the 8px between icon and name in the flows list. */
+/* Together with the 4px row gap, gives clean 6px breathing room before the folder name. */
 .collections-folder-icon {
   flex-shrink: 0;
-  margin-right: 6px;
+  margin-right: 2px;
   color: var(--text-muted);
+  opacity: 0.8;
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
 }
 
-/* Clicking focuses the row for renaming. The hover background indicates focus, except for the open request, which keeps its highlight. */
+.collections-row:hover .collections-folder-icon,
+.collections-row--collection .collections-folder-icon {
+  opacity: 1;
+}
+
+/* Clicking focuses the row for renaming. Hover uses an opaque tint so the action overlay masks text cleanly. */
 .collections-row:focus {
   outline: none;
 }
 
-.collections-row:focus:not(.collections-row--open),
-.collections-row:hover {
-  --collections-row-background: var(--surface-raised);
+.collections-row:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--accent-strong);
+}
+
+.collections-row:focus:where(:not(.collections-row--open)),
+.collections-row:hover:where(:not(.collections-row--open)) {
+  --collections-row-background: color-mix(in srgb, var(--text) 6%, var(--surface));
 }
 
 .collections-row--open {
-  --collections-row-background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  --collections-row-background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+}
+
+.collections-row--open:hover {
+  --collections-row-background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+
+.collections-row--open::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 2px;
+  height: 14px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 /* Multiple selection (spec 0104) wins over hover/focus so rows remain highlighted. */
@@ -171,11 +230,11 @@
 
 .collections-row-checkbox {
   flex-shrink: 0;
-  margin-right: 4px;
+  margin-right: 2px;
 }
 
 .collections-row--drop-into {
-  --collections-row-background: color-mix(in srgb, var(--accent) 32%, var(--surface));
+  --collections-row-background: color-mix(in srgb, var(--accent) 28%, var(--surface));
   box-shadow: inset 0 0 0 2px var(--accent-strong);
   border-radius: var(--radius-md);
 }
@@ -203,13 +262,23 @@
   background: transparent;
   border: none;
   color: var(--text-muted);
+  opacity: 0.75;
   cursor: pointer;
   padding: 0;
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
+}
+
+.collections-row:hover .collections-toggle,
+.collections-toggle:hover {
+  color: var(--text);
+  opacity: 1;
 }
 
 /* Sits in the row's indentation so requests with and without examples stay aligned. */
 .collections-request-toggle {
-  margin-left: -14px;
+  margin-left: -18px;
 }
 
 .collections-toggle-spacer {
@@ -217,12 +286,26 @@
   flex-shrink: 0;
 }
 
-.collections-method-badge {
-  min-width: 34px;
-  justify-content: center;
-  margin: 0 4px;
-  padding: 1px 6px;
+/* Borderless fixed-column method tag keeps request names vertically aligned without pill clutter. */
+.ui-badge.collections-method-badge {
+  min-width: 40px;
+  justify-content: flex-start;
+  margin: 0 4px 0 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
   font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.02em;
+  opacity: 0.9;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.collections-row:hover .ui-badge.collections-method-badge,
+.collections-row--open .ui-badge.collections-method-badge,
+.collections-row--selected .ui-badge.collections-method-badge {
+  opacity: 1;
 }
 
 .collections-import-progress {
@@ -334,6 +417,12 @@
   white-space: nowrap;
   font-size: var(--font-size-sm);
   color: var(--text);
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.collections-row:hover .collections-node-name:where(:not([data-change-kind])),
+.collections-row--selected .collections-node-name:where(:not([data-change-kind])) {
+  color: var(--text-heading);
 }
 
 .collections-row--open .collections-node-name {
@@ -370,12 +459,13 @@
 .collections-row-actions {
   position: absolute;
   inset-block: 0;
-  right: 4px;
+  right: 2px;
   z-index: var(--z-raised);
   display: flex;
   align-items: center;
   gap: 2px;
   padding-left: 4px;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
   background: var(--collections-row-background);
   opacity: 0;
   pointer-events: none;
@@ -442,15 +532,6 @@
 
 .collections-chevron--expanded {
   transform: rotate(90deg);
-}
-
-/* ---- Motion ---- */
-
-.collections-row {
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
 }
 
 /* Favorites and filters (ADR 0060). */

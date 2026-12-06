@@ -2,7 +2,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 2px;
 }
 
 .flows-search {
@@ -22,13 +22,17 @@
 
 .flows-search-input {
   width: 100%;
+  height: var(--control-height-sm);
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 5px 26px;
+  padding: 0 26px;
   color: var(--text);
   font: inherit;
   font-size: var(--font-size-sm);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
 }
 
 .flows-search-input::placeholder {
@@ -38,11 +42,12 @@
 .flows-search-input:focus {
   outline: none;
   border-color: var(--accent-strong);
+  box-shadow: 0 0 0 2px var(--accent-softer);
 }
 
 .flows-search-close {
   position: absolute;
-  right: 2px;
+  right: 1px;
 }
 
 /* The virtual list owns the panel scrolling viewport. */
@@ -54,31 +59,55 @@
 
 /* The whole row shares its hover and focus surface with the options menu. */
 .flows-list-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2px;
-  min-height: var(--control-height-sm);
-  padding: 0 3px 0 5px;
+  min-height: max(26px, var(--icon-button-size-sm));
+  padding: 0 4px 0 6px;
   border-radius: var(--radius-md);
 }
 
 /* Keep hover changes immediate: animating virtualized rows causes WebKitGTK repaint flicker. */
-.flows-list-row:hover,
-.flows-list-row:focus-within {
-  background: var(--surface-raised);
+.flows-list-row:hover:where(:not(.flows-list-row--open)),
+.flows-list-row:focus-within:where(:not(.flows-list-row--open)) {
+  background: color-mix(in srgb, var(--text) 6%, var(--surface));
+}
+
+.flows-list-row--open {
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+}
+
+.flows-list-row--open:hover {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+
+.flows-list-row--open::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 2px;
+  height: 14px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .flows-list-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex: 1;
   min-width: 0;
   background: transparent;
   border: none;
-  min-height: var(--control-height-sm);
-  padding: 3px 0;
+  border-radius: var(--radius-sm);
+  min-height: max(26px, var(--icon-button-size-sm));
+  padding: 0;
   color: var(--text);
+  font-family: inherit;
   font-size: var(--font-size-sm);
   cursor: pointer;
   text-align: left;
@@ -88,14 +117,61 @@
   outline: none;
 }
 
+.flows-list-item:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.flows-list-row:hover .flows-list-item-name:where(:not([data-change-kind])) {
+  color: var(--text-heading);
+}
+
+.flows-list-row--folder .flows-list-item-name:where(:not([data-change-kind])) {
+  color: var(--text-heading);
+  font-weight: var(--font-weight-medium);
+}
+
+.flows-list-row--open .flows-list-item-name:where(:not([data-change-kind])) {
+  color: var(--text-heading);
+  font-weight: var(--font-weight-medium);
+}
+
 /* Renaming swaps the row button for a plain container so Space types a space. */
 .flows-list-item--renaming {
   cursor: default;
 }
 
+.flows-folder-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  margin-right: -2px;
+  color: var(--text-muted);
+  opacity: 0.75;
+}
+
+.flows-list-row:hover .flows-folder-chevron {
+  color: var(--text);
+  opacity: 1;
+}
+
 .flows-list-item-icon {
   flex-shrink: 0;
   color: var(--text-muted);
+  opacity: 0.8;
+}
+
+.flows-list-row:hover .flows-list-item-icon,
+.flows-list-row--folder .flows-list-item-icon {
+  opacity: 1;
+}
+
+.flows-list-row--open .flows-list-item-icon {
+  color: var(--accent-strong);
+  opacity: 1;
 }
 
 .flows-list-item-name {
@@ -127,11 +203,11 @@
 }
 
 .flows-list-row--drop-before {
-  box-shadow: inset 0 2px 0 var(--accent);
+  box-shadow: inset 0 2px 0 var(--accent-strong);
 }
 
 .flows-list-row--drop-after {
-  box-shadow: inset 0 -2px 0 var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent-strong);
 }
 
 /* Show the options menu on row hover and keyboard focus. */
@@ -190,18 +266,33 @@
   padding-left: var(--space-6);
 }
 
+/* Vertical indent guide aligned directly beneath the parent folder chevron. */
+.flows-list-row--nested::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 12px;
+  width: 1px;
+  background: var(--border-subtle);
+  pointer-events: none;
+}
+
 .flows-list-row--drop-inside {
-  background: var(--surface-raised);
-  outline: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  outline: 1px solid var(--accent-strong);
   outline-offset: -1px;
 }
 
 .flows-root-drop {
-  margin: 0 var(--space-2);
-  padding: var(--space-2);
+  margin: var(--space-1) var(--space-2) 0;
+  padding: 5px var(--space-2);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg);
   color: var(--text-muted);
   font-size: var(--font-size-xs);
-  border-radius: var(--radius-md);
+  text-align: center;
 }
 
 .flows-save-error {

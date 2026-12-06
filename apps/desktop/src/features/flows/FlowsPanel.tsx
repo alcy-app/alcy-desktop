@@ -32,6 +32,7 @@ interface FlowsPanelProps {
   exportContext?: Omit<FlowExportSource, 'flow'>
   flows: FlowState[]
   folders: FlowFolderDto[]
+  activeFlowId?: string | null
   saveError?: string | null
   changeMarkers: Map<string, ItemChangeKind>
   onAddFlow: (folderId?: string) => string
@@ -76,7 +77,7 @@ function MoveFlowModal({ flow, folders, onMove, onCancel }: {
   )
 }
 
-export function FlowsPanel({ exportContext, flows, folders, saveError, changeMarkers, onAddFlow, onAddFlowFromTemplate, onAddLoadFlow, onImportLoadTest, onImportFlow, importingFlow = false, onRenameFlow, onRemoveFlow, onMoveFlow, onOpenFlow, onAddFolder, onRenameFolder, onRemoveFolder, onMoveFolder, onMoveFlowToFolder }: FlowsPanelProps) {
+export function FlowsPanel({ exportContext, flows, folders, activeFlowId = null, saveError, changeMarkers, onAddFlow, onAddFlowFromTemplate, onAddLoadFlow, onImportLoadTest, onImportFlow, importingFlow = false, onRenameFlow, onRemoveFlow, onMoveFlow, onOpenFlow, onAddFolder, onRenameFolder, onRemoveFolder, onMoveFolder, onMoveFlowToFolder }: FlowsPanelProps) {
   const { t } = useLanguage()
   const { bindings: shortcutBindings } = useShortcuts()
   const [renamingKey, setRenamingKey] = useState<string | null>(null)
@@ -213,16 +214,17 @@ export function FlowsPanel({ exportContext, flows, folders, saveError, changeMar
       ) : rows.length === 0 ? (
         <div className="sidebar-panel-scroll"><EmptyState icon={<SearchIcon size={22} />} title={t('flows.searchEmptyState')} /></div>
       ) : (
-        <VirtualizedList ref={listRef} items={rows} getKey={rowKey} estimatedRowHeight={28} className="sidebar-panel-scroll flows-list" ariaLabel={t('flows.listLabel')} renderItem={(row) => {
+        <VirtualizedList ref={listRef} items={rows} getKey={rowKey} estimatedRowHeight={26} className="sidebar-panel-scroll flows-list" ariaLabel={t('flows.listLabel')} renderItem={(row) => {
           const { item, kind } = row
           const key = rowKey(row)
           const isRenaming = key === renamingKey
+          const isOpen = kind === 'flow' && item.id === activeFlowId
           const label = item.name || t('common.unnamed')
           const changeKind = kind === 'flow' ? changeMarkers.get(item.id) : undefined
           const open = isSearching || expanded.has(item.id)
           const RowIcon = row.kind === 'folder' ? FolderIcon : row.item.executionKind === 'load' ? LoadTestIcon : FlowIcon
           return (
-            <div className={['flows-list-row', row.kind === 'flow' && row.folderId ? 'flows-list-row--nested' : '', draggedId === item.id ? 'flows-list-row--dragging' : '', dragOverId === item.id && dragOverEdge ? `flows-list-row--drop-${dragOverEdge}` : ''].filter(Boolean).join(' ')} data-flow-drop-id={item.id} data-flow-drop-kind={kind}
+            <div className={['flows-list-row', kind === 'folder' ? 'flows-list-row--folder' : '', isOpen ? 'flows-list-row--open' : '', row.kind === 'flow' && row.folderId ? 'flows-list-row--nested' : '', draggedId === item.id ? 'flows-list-row--dragging' : '', dragOverId === item.id && dragOverEdge ? `flows-list-row--drop-${dragOverEdge}` : ''].filter(Boolean).join(' ')} data-flow-drop-id={item.id} data-flow-drop-kind={kind}
               onContextMenu={(event) => { event.preventDefault(); setMenuOpenKey(key) }}
               onPointerDown={(event) => {
                 if (event.button !== 0 || isSearching || isRenaming || (event.target as HTMLElement).closest('.flows-menu-wrapper, .ui-menu')) return
@@ -232,7 +234,7 @@ export function FlowsPanel({ exportContext, flows, folders, saveError, changeMar
                 // Outside a <button>: the row button treats Space and clicks as activation,
                 // which moved focus away from the input and ended the edit.
                 <div className="flows-list-item flows-list-item--renaming">
-                  {kind === 'folder' && (open ? <ChevronDownIcon size={10} /> : <ChevronRightIcon size={10} />)}
+                  {kind === 'folder' && <span className="flows-folder-chevron" aria-hidden="true">{open ? <ChevronDownIcon size={10} /> : <ChevronRightIcon size={10} />}</span>}
                   <RowIcon size={13} className="flows-list-item-icon" />
                   <InlineEditInput value={nameDraft} autoFocus aria-label={t(kind === 'folder' ? 'flows.folderNameAria' : 'flows.nameInputAria')}
                     onChange={(event) => { setNameDraft(event.target.value); if (event.target.value.trim()) (kind === 'folder' ? onRenameFolder : onRenameFlow)(item.id, event.target.value) }}
@@ -246,7 +248,7 @@ export function FlowsPanel({ exportContext, flows, folders, saveError, changeMar
                     }} />
                 </div>
               ) : (
-                <button ref={(element) => { if (element) rowButtonsRef.current.set(key, element); else rowButtonsRef.current.delete(key) }} type="button" className="flows-list-item" aria-expanded={kind === 'folder' ? open : undefined}
+                <button ref={(element) => { if (element) rowButtonsRef.current.set(key, element); else rowButtonsRef.current.delete(key) }} type="button" className="flows-list-item" aria-expanded={kind === 'folder' ? open : undefined} aria-current={isOpen || undefined}
                   onClick={(event) => {
                     event.currentTarget.focus()
                     if (kind === 'flow') onOpenFlow(item.id)
@@ -270,7 +272,7 @@ export function FlowsPanel({ exportContext, flows, folders, saveError, changeMar
                       requestAnimationFrame(() => rowButtonsRef.current.get(nextKey)?.focus())
                     }
                   }}>
-                  {kind === 'folder' && (open ? <ChevronDownIcon size={10} /> : <ChevronRightIcon size={10} />)}
+                  {kind === 'folder' && <span className="flows-folder-chevron" aria-hidden="true">{open ? <ChevronDownIcon size={10} /> : <ChevronRightIcon size={10} />}</span>}
                   <RowIcon size={13} className="flows-list-item-icon" />
                   <span className="flows-list-item-name" data-change-kind={changeKind}>{label}</span>
                 </button>

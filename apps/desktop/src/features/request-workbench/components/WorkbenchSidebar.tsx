@@ -145,6 +145,8 @@ interface FlowsPanelSlice {
   exportContext?: Omit<import('../../../bindings/export-flow').FlowExportSource, 'flow'>
   flows: FlowState[]
   folders: FlowFolderDto[]
+  /** Flow of the active tab, highlighted in the list like open requests. */
+  activeFlowId?: string | null
   saveError: string | null
   onAddFolder: () => string
   onRenameFolder: (id: string, name: string) => void
