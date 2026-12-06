@@ -16,6 +16,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Menu de botão direito no editor do body, com Copiar, Colar e comentar a linha, o texto selecionado ou tudo.
 - Copiar e colar na árvore de collections: Ctrl+C copia as pastas e requisições selecionadas e Ctrl+V cola uma cópia na collection ou pasta clicada.
 - Abas abertas também fecham com um clique da rodinha do mouse, com o mesmo aviso antes de descartar alterações não salvas.
+- "Duplicar aba" no menu de botão direito das abas de requisição: abre ao lado uma cópia com os dados atuais da requisição, como rascunho que não fica salvo em nenhuma collection.
 
 ### Changed
 

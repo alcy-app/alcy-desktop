@@ -43,6 +43,8 @@ interface OpenTabsBarProps {
   onReorder: (draggedId: string, targetId: string, edge: DropEdge) => void
   onReorderGroup: (ids: string[], targetId: string, edge: DropEdge) => void
   onSaveTab: (id: string) => void
+  /** Open a copy of a request tab as an unsaved draft. */
+  onDuplicateTab: (id: string) => void
   environments: WorkbenchEnvironment[]
   activeEnvironmentId: string | null
   onEnvironmentChange: (id: string | null) => void
@@ -81,6 +83,7 @@ function TabContextMenu({
   menu,
   onClose,
   onSaveTab,
+  onDuplicateTab,
   onCloseTab,
   onCloseAllTabs,
   onCloseOtherTabs,
@@ -99,6 +102,7 @@ function TabContextMenu({
   onUngroup: () => void
   onClose: () => void
   onSaveTab: () => void
+  onDuplicateTab: () => void
   onCloseTab: () => void
   onCloseAllTabs: () => void
   onCloseOtherTabs: () => void
@@ -133,6 +137,14 @@ function TabContextMenu({
           autoFocus={menu.dirty}
           onSelect={() => {
             onSaveTab()
+            onClose()
+          }}
+        />
+        <MenuItem
+          label={t('workbench.openTabs.duplicateTabMenuItem')}
+          disabled={menu.kind !== 'request'}
+          onSelect={() => {
+            onDuplicateTab()
             onClose()
           }}
         />
@@ -198,6 +210,7 @@ export const OpenTabsBar = memo(function OpenTabsBar({
   onReorder,
   onReorderGroup,
   onSaveTab,
+  onDuplicateTab,
   environments,
   activeEnvironmentId,
   onEnvironmentChange,
@@ -587,6 +600,7 @@ export const OpenTabsBar = memo(function OpenTabsBar({
           onUngroup={() => tabGroups.moveTabs(contextMenu.selectionCount > 1 ? selection.map((tab) => tab.id) : [contextMenu.tabId], null)}
           onClose={() => setContextMenu(null)}
           onSaveTab={() => onSaveTab(contextMenu.tabId)}
+          onDuplicateTab={() => onDuplicateTab(contextMenu.tabId)}
           onCloseTab={() => requestCloseTab(contextMenu.tabId, contextMenu.label)}
           onCloseAllTabs={requestCloseAll}
           onCloseOtherTabs={() => requestCloseOthers(contextMenu.tabId)}

@@ -14,6 +14,7 @@ const tabs: OpenTabDescriptor[] = ['Orders', 'Payments', 'Users'].map((label) =>
 function setup(initialTabs = tabs) {
   const onClose = vi.fn()
   const onCloseMany = vi.fn()
+  const onDuplicateTab = vi.fn()
   function Harness() {
     const groups = useTabGroups(initialTabs, () => {})
     const [active, setActive] = useState<string>('Orders')
@@ -33,13 +34,14 @@ function setup(initialTabs = tabs) {
       onReorder={() => {}}
       onReorderGroup={() => {}}
       onSaveTab={() => {}}
+      onDuplicateTab={onDuplicateTab}
       environments={[]}
       activeEnvironmentId={null}
       onEnvironmentChange={() => {}}
     /></>
   }
   render(<StrictMode><LanguageProvider><ShortcutsProvider><Harness /></ShortcutsProvider></LanguageProvider></StrictMode>)
-  return { onClose, onCloseMany }
+  return { onClose, onCloseMany, onDuplicateTab }
 }
 
 function createGroup() {
@@ -254,5 +256,26 @@ describe('OpenTabsBar overflow', () => {
       scrollWidth.mockRestore()
       clientWidth.mockRestore()
     }
+  })
+})
+
+describe('duplicar aba', () => {
+  it('duplica a aba de requisição pelo menu de contexto', () => {
+    const { onDuplicateTab } = setup()
+    fireEvent.contextMenu(screen.getByRole('tab', { name: 'Users' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicar aba' }))
+
+    expect(onDuplicateTab).toHaveBeenCalledWith('Users')
+    expect(screen.queryByRole('menu', { name: 'Opções da aba Users' })).not.toBeInTheDocument()
+  })
+
+  it('não duplica abas que não são de requisição', () => {
+    const { onDuplicateTab } = setup([...tabs, { id: 'flow-1', label: 'Checkout', kind: 'flow', fixed: false, preview: false, dirty: false }])
+    fireEvent.contextMenu(screen.getByRole('tab', { name: 'Checkout' }))
+    const item = screen.getByRole('menuitem', { name: 'Duplicar aba' })
+
+    expect(item).toBeDisabled()
+    fireEvent.click(item)
+    expect(onDuplicateTab).not.toHaveBeenCalled()
   })
 })

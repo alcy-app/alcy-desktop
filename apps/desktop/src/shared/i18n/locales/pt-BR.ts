@@ -783,6 +783,7 @@ const ptBR = {
   'workbench.openTabs.newFlowMenuItem': 'Novo flow',
   'workbench.openTabs.contextMenuAria': 'Opções da aba {name}',
   'workbench.openTabs.saveTabMenuItem': 'Salvar',
+  'workbench.openTabs.duplicateTabMenuItem': 'Duplicar aba',
   'workbench.openTabs.closeTabMenuItem': 'Excluir aba',
   'workbench.openTabs.fixTabMenuItem': 'Fixar aba',
   'workbench.openTabs.unfixTabMenuItem': 'Desafixar aba',

@@ -2239,6 +2239,12 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
               onReorder={openTabs.reorderOpenTabs}
               onReorderGroup={openTabs.reorderOpenTabsGroup}
               onSaveTab={handleSaveTab}
+              onDuplicateTab={(id) => {
+                const source = workbench.tabs.find((tab) => tab.id === id)
+                if (!source) return
+                const name = source.name ? `${source.name} ${t('collections.copySuffix')}` : ''
+                openTabs.selectOpenTab(workbench.duplicateTab(id, name))
+              }}
               environments={environments.environments}
               activeEnvironmentId={environments.activeEnvironmentId}
               onEnvironmentChange={environments.setActiveEnvironmentId}

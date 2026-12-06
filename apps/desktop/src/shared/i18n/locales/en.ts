@@ -789,6 +789,7 @@ const en: Record<TranslationKey, string> = {
   'workbench.openTabs.newFlowMenuItem': 'New flow',
   'workbench.openTabs.contextMenuAria': 'Options for tab {name}',
   'workbench.openTabs.saveTabMenuItem': 'Save',
+  'workbench.openTabs.duplicateTabMenuItem': 'Duplicate tab',
   'workbench.openTabs.closeTabMenuItem': 'Close tab',
   'workbench.openTabs.fixTabMenuItem': 'Pin tab',
   'workbench.openTabs.unfixTabMenuItem': 'Unpin tab',

@@ -264,3 +264,28 @@ describe('fechar a aba ativa de mock server', () => {
     expect(result.current.openTabs.activeOpenTab).toBeNull()
   })
 })
+
+describe('duplicar aba de requisição', () => {
+  it('abre ao lado um rascunho com o conteúdo atual, fora de qualquer collection', () => {
+    const { result } = renderTabs()
+    act(() => result.current.openTabs.openFlow('flow-1'))
+    act(() => result.current.workbench.openRequest('request-1', { ...emptyRequestContent('rest'), endpointUrl: 'https://api.test/orders' }, 'Orders', true, false))
+    const sourceId = result.current.workbench.activeTabId!
+    act(() => result.current.openTabs.selectOpenTab(sourceId))
+    act(() => result.current.workbench.setEndpointUrl('https://api.test/orders?page=2'))
+    act(() => result.current.workbench.newDraftTab('graphql', 'Other'))
+    act(() => result.current.openTabs.selectOpenTab('flow-1'))
+
+    // Same path as RequestWorkbench's onDuplicateTab.
+    let copyId = ''
+    act(() => { copyId = result.current.workbench.duplicateTab(sourceId, 'Orders cópia') })
+    act(() => result.current.openTabs.selectOpenTab(copyId))
+
+    expect(result.current.openTabs.activeOpenTab).toEqual({ kind: 'request', id: copyId })
+    expect(result.current.workbench.tabs.map((tab) => tab.name)).toEqual(['Orders', 'Orders cópia', 'Other'])
+    const source = result.current.workbench.tabs[0]
+    const copy = result.current.workbench.tabs[1]
+    expect(copy).toMatchObject({ requestId: null, dirty: true, endpointUrl: 'https://api.test/orders?page=2', protocol: 'rest' })
+    expect(source).toMatchObject({ requestId: 'request-1', dirty: true })
+  })
+})

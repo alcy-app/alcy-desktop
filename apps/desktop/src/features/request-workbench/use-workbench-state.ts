@@ -879,6 +879,20 @@ export function useWorkbenchState(environmentVariables: EnvironmentVariableDto[]
     })
   }, [])
 
+  /** Open a copy of a tab's current content, unsaved edits included, as a standalone draft right
+   * after it. The copy belongs to no collection, so saving it asks where to save. Returns its ID. */
+  const duplicateTab = useCallback((tabId: string, name: string): string => {
+    const id = crypto.randomUUID()
+    setState((current) => {
+      const index = current.tabs.findIndex((tab) => tab.id === tabId)
+      if (index === -1) return current
+      const source = current.tabs[index]
+      const tab = { ...tabFromContent(null, name, contentOf(source)), id, activeSection: source.activeSection }
+      return { tabs: [...current.tabs.slice(0, index + 1), tab, ...current.tabs.slice(index + 1)], activeTabId: id }
+    })
+    return id
+  }, [])
+
   /** Flow inspectors edit the same draft as request tabs without activating a tab. */
   const editFlowRequestDraft = useCallback((request: { id: string; name: string; content: RequestContent }, content: RequestContent, flowNodeRef?: FlowNodeRef) => {
     setState((current) => {
@@ -1232,6 +1246,7 @@ export function useWorkbenchState(environmentVariables: EnvironmentVariableDto[]
     restoreTabs,
     newDraftTab,
     openDraft,
+    duplicateTab,
     openFlowNodeRequest,
     editFlowRequestDraft,
     renameFlowNode,
