@@ -12,6 +12,7 @@ import { OpenTabsBar } from './OpenTabsBar'
 const tabs: OpenTabDescriptor[] = ['Orders', 'Payments', 'Users'].map((label) => ({ id: label, label, kind: 'request', fixed: false, preview: false, dirty: label === 'Payments' }))
 
 function setup(initialTabs = tabs) {
+  const onClose = vi.fn()
   const onCloseMany = vi.fn()
   function Harness() {
     const groups = useTabGroups(initialTabs, () => {})
@@ -22,7 +23,7 @@ function setup(initialTabs = tabs) {
       activeTabId={active}
       onSelect={setActive}
       onPin={() => {}}
-      onClose={() => {}}
+      onClose={onClose}
       onCloseAll={() => {}}
       onCloseOthers={() => {}}
       onCloseUnfixed={() => {}}
@@ -38,7 +39,7 @@ function setup(initialTabs = tabs) {
     /></>
   }
   render(<StrictMode><LanguageProvider><ShortcutsProvider><Harness /></ShortcutsProvider></LanguageProvider></StrictMode>)
-  return { onCloseMany }
+  return { onClose, onCloseMany }
 }
 
 function createGroup() {
@@ -197,6 +198,24 @@ describe('OpenTabsBar groups', () => {
     expect(screen.getByRole('button', { name: 'Recolher Identity, 1 aba' })).toBeInTheDocument()
     expect(screen.getAllByRole('tab')).toHaveLength(3)
     expect(onCloseMany).not.toHaveBeenCalled()
+  })
+})
+
+describe('OpenTabsBar middle click', () => {
+  it('closes a clean tab from the mouse wheel click', () => {
+    const { onClose } = setup()
+    fireEvent(screen.getByRole('tab', { name: 'Orders' }), new MouseEvent('auxclick', { bubbles: true, button: 1 }))
+    expect(onClose).toHaveBeenCalledWith('Orders')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('confirms before closing a tab with unsaved changes', async () => {
+    const { onClose } = setup()
+    fireEvent(screen.getByRole('tab', { name: 'Payments' }), new MouseEvent('auxclick', { bubbles: true, button: 1 }))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'Descartar alterações não salvas?' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith('Payments'))
   })
 })
 

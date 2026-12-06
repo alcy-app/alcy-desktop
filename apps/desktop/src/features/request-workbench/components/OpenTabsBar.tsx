@@ -493,6 +493,10 @@ export const OpenTabsBar = memo(function OpenTabsBar({
               style={groupStyle}
               data-tab-drop-id={tab.id}
               data-tab-drop-kind="tab"
+              onMouseDown={(event) => {
+                // Keep the wheel click from starting autoscroll or pasting the selection.
+                if (event.button === 1) event.preventDefault()
+              }}
               onPointerDown={(event) => {
                 if (event.button !== 0) return
                 const dragLabel = isGroupDrag(tab.id)
@@ -501,6 +505,12 @@ export const OpenTabsBar = memo(function OpenTabsBar({
                 startDrag(tab.id, 'tab', dragLabel, event)
               }}
               onContextMenu={(event) => openContextMenu(tab, event)}
+              // Middle click closes the tab, asking before discarding unsaved changes.
+              onAuxClick={(event) => {
+                if (event.button !== 1) return
+                event.preventDefault()
+                requestCloseTab(tab.id, label)
+              }}
             >
               <button
                 type="button"
