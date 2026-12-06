@@ -1,6 +1,9 @@
+import { closeCompletion, currentCompletions, startCompletion } from '@codemirror/autocomplete'
+import { EditorView } from '@codemirror/view'
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '../../../test-utils'
+import { fireEvent, render, screen, waitFor } from '../../../test-utils'
 import type { ExecuteRestRequestOutput } from '../../../bindings/execute-rest-request'
+import { useLanguage } from '../../../shared/i18n/use-language'
 import type { ExecutionState } from '../request-workbench.types'
 import { ScriptsPanel } from './ScriptsPanel'
 
@@ -39,8 +42,13 @@ function renderPanel(execution: ExecutionState = { status: 'idle' }) {
   )
 }
 
+function SwitchToEnglish() {
+  const { setLanguage } = useLanguage()
+  return <button type="button" onClick={() => setLanguage('en')}>English</button>
+}
+
 describe('ScriptsPanel', () => {
-  it('mostra o script de pré-requisição e alterna para o de pós-resposta', () => {
+  it('displays the pre-request script and switches to the post-response script', () => {
     renderPanel()
 
     expect(screen.getByRole('textbox', { name: 'Script de pré-requisição' })).toHaveTextContent("al.request.url = 'x'")
@@ -50,7 +58,42 @@ describe('ScriptsPanel', () => {
     expect(screen.getByRole('textbox', { name: 'Script de pós-resposta' })).toHaveTextContent('al.console.log(1)')
   })
 
-  it('trocar de aba mantém a escolha de pós-resposta e mostra o script da nova aba', () => {
+  it('localizes suggestions in both script editors when the interface switches to English', async () => {
+    render(
+      <>
+        <SwitchToEnglish />
+        <ScriptsPanel
+          preRequestScript="al.requ"
+          postResponseScript="al.resp"
+          onPreRequestScriptChange={vi.fn()}
+          onPostResponseScriptChange={vi.fn()}
+          execution={{ status: 'idle' }}
+        />
+      </>,
+    )
+
+    async function expectCompletion(view: EditorView, label: string, detail: string, info: string) {
+      view.dispatch({ selection: { anchor: view.state.doc.length } })
+      startCompletion(view)
+      await waitFor(() => {
+        expect(currentCompletions(view.state)).toContainEqual(expect.objectContaining({ label, detail, info }))
+      })
+      closeCompletion(view)
+    }
+
+    const pre = EditorView.findFromDOM(screen.getByRole('textbox', { name: 'Script de pré-requisição' }))!
+    await expectCompletion(pre, 'request', 'requisição', 'URL, método, corpo e headers da requisição.')
+
+    fireEvent.click(screen.getByRole('button', { name: 'English' }))
+    expect(EditorView.findFromDOM(screen.getByRole('textbox', { name: 'Pre-request script' }))).toBe(pre)
+    await expectCompletion(pre, 'request', 'request', 'Request URL, method, body, and headers.')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Post-response' }))
+    const post = EditorView.findFromDOM(screen.getByRole('textbox', { name: 'Post-response script' }))!
+    await expectCompletion(post, 'response', 'response', 'Received response (read-only).')
+  })
+
+  it('keeps post-response selected and displays the new document when switching tabs', () => {
     const panel = (editorKey: string, postResponseScript: string) => (
       <ScriptsPanel
         editorKey={editorKey}
@@ -70,19 +113,19 @@ describe('ScriptsPanel', () => {
     expect(screen.getByRole('textbox', { name: 'Script de pós-resposta' })).toHaveTextContent('aba B')
   })
 
-  it('mostra a falha do script de pós-resposta sem perder a resposta', () => {
+  it('shows the post-response script error alongside a successful response', () => {
     renderPanel(successOutput({ scriptError: { phase: 'postResponse', message: 'boom' } }))
 
     expect(screen.getByText('Erro no script: boom')).toBeInTheDocument()
   })
 
-  it('mostra a falha do script de pré-requisição', () => {
+  it('shows the pre-request script error', () => {
     renderPanel({ status: 'error', error: { kind: 'script', phase: 'preRequest', message: 'sintaxe' } })
 
     expect(screen.getByText('Erro no script: sintaxe')).toBeInTheDocument()
   })
 
-  it('não mostra saída quando não há erro', () => {
+  it('shows no output when there is no error', () => {
     renderPanel(successOutput({ scriptLogs: ['ignorado aqui'] }))
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()

@@ -1,9 +1,10 @@
-import { completionStatus, startCompletion } from '@codemirror/autocomplete'
+import { completionStatus, currentCompletions, startCompletion } from '@codemirror/autocomplete'
 import { defaultKeymap } from '@codemirror/commands'
 import { javascript } from '@codemirror/lang-javascript'
 import { EditorState } from '@codemirror/state'
 import { EditorView, keymap, runScopeHandlers } from '@codemirror/view'
 import { describe, expect, it, vi } from 'vitest'
+import { translate } from '../../shared/i18n/translations'
 import { DEFAULT_SHORTCUTS, isShortcutEventConsumed, type ShortcutBindings } from '../../shared/shortcuts/shortcuts'
 import {
   automaticSuggestionsEnabled,
@@ -22,7 +23,7 @@ function scriptEditor(doc: string, bindings: ShortcutBindings = DEFAULT_SHORTCUT
         completionShortcutsExtension(() => bindings),
         keymap.of(defaultKeymap),
         javascript(),
-        scriptCompletionExtension('pre'),
+        scriptCompletionExtension('pre', () => (key) => translate('en', key)),
       ],
     }),
   })
@@ -31,15 +32,15 @@ function scriptEditor(doc: string, bindings: ShortcutBindings = DEFAULT_SHORTCUT
 async function openSuggestions(view: EditorView) {
   startCompletion(view)
   await vi.waitFor(() => expect(completionStatus(view.state)).toBe('active'))
-  // O CodeMirror ignora a aceitação logo após abrir a lista (interactionDelay).
+  // CodeMirror ignores acceptance immediately after the list opens (interactionDelay).
   await new Promise((resolve) => setTimeout(resolve, 100))
 }
 
 const press = (view: EditorView, key: string, init: KeyboardEventInit = {}) =>
   runScopeHandlers(view, new KeyboardEvent('keydown', { key, ...init }), 'editor')
 
-describe('teclas do autocompletar', () => {
-  it('Tab aceita a sugestão selecionada', async () => {
+describe('autocomplete shortcuts', () => {
+  it('Tab accepts the selected suggestion', async () => {
     const view = scriptEditor('al.envi')
     await openSuggestions(view)
 
@@ -57,6 +58,20 @@ describe('teclas do autocompletar', () => {
     view.destroy()
   })
 
+  it('opens module suggestions after accepting require', async () => {
+    const view = scriptEditor('al.requi')
+    try {
+      await openSuggestions(view)
+      expect(press(view, 'Tab')).toBe(true)
+      expect(view.state.doc.toString()).toBe("al.require('')")
+      await vi.waitFor(() => {
+        expect(currentCompletions(view.state)).toContainEqual(expect.objectContaining({ label: 'uuid', detail: 'bundled' }))
+      })
+    } finally {
+      view.destroy()
+    }
+  })
+
   it('Enter breaks the line with no open suggestion list', () => {
     const view = scriptEditor('al.envi')
 
@@ -65,7 +80,7 @@ describe('teclas do autocompletar', () => {
     view.destroy()
   })
 
-  it('segue o atalho configurado para aceitar', async () => {
+  it('uses the configured shortcut to accept a suggestion', async () => {
     const view = scriptEditor('al.envi', { ...DEFAULT_SHORTCUTS, acceptSuggestion: [{ ctrl: false, alt: false, shift: false, key: 'F4' }] })
     await openSuggestions(view)
 

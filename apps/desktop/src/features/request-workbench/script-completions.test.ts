@@ -2,23 +2,31 @@ import { CompletionContext } from '@codemirror/autocomplete'
 import type { CompletionResult } from '@codemirror/autocomplete'
 import { EditorState } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
-import { completionSource } from './script-completions'
+import { translate, type Language, type TranslationKey } from '../../shared/i18n/translations'
+import { completionSource, type ScriptPhase } from './script-completions'
 
 /** `|` marks the cursor; without it the cursor is at the end. */
-function complete(text: string, phase: 'pre' | 'post', explicit = false): CompletionResult | null {
+function contextAt(text: string, explicit = false): CompletionContext {
   const cursor = text.includes('|') ? text.indexOf('|') : text.length
   const state = EditorState.create({ doc: text.replace('|', '') })
-  return completionSource(phase)(new CompletionContext(state, cursor, explicit)) as CompletionResult | null
+  return new CompletionContext(state, cursor, explicit)
+}
+
+const translator = (language: Language) => (key: TranslationKey) => translate(language, key)
+const english = translator('en')
+
+function complete(text: string, phase: ScriptPhase, explicit = false): CompletionResult | null {
+  return completionSource(phase, () => english)(contextAt(text, explicit))
 }
 
 const labels = (result: CompletionResult | null) => result?.options.map((option) => option.label) ?? []
 
 describe('completionSource', () => {
-  it('sugere o objeto al e o require a partir da primeira letra', () => {
+  it('suggests al and require after the first letter', () => {
     expect(labels(complete('a', 'pre'))).toEqual(['al', 'require'])
   })
 
-  it('não sugere nada sem texto digitado', () => {
+  it('suggests nothing when no text has been entered', () => {
     expect(complete('', 'pre')).toBeNull()
   })
 
@@ -26,20 +34,20 @@ describe('completionSource', () => {
     expect(labels(complete('', 'pre', true))).toEqual(['al', 'require'])
   })
 
-  it('lista os membros de al, com response só no pós-resposta', () => {
+  it('lists al members, including response in post-response scripts', () => {
     const runnerMembers = ['test', 'expect', 'iteration', 'iterationData', 'require']
     const scopes = ['environment', 'collection', 'folder', 'variables', 'runtime', 'info']
     expect(labels(complete('al.', 'pre'))).toEqual(['request', ...scopes.slice(0, 3), ...scopes.slice(3), 'console', ...runnerMembers])
     expect(labels(complete('al.', 'post'))).toEqual(['request', 'response', ...scopes.slice(0, 3), ...scopes.slice(3), 'console', ...runnerMembers])
   })
 
-  it('completa get/set nos escopos de variáveis', () => {
+  it('completes get and set in variable scopes', () => {
     for (const scope of ['environment', 'collection', 'folder', 'variables', 'runtime']) {
       expect(labels(complete(`al.${scope}.`, 'pre'))).toEqual(['get', 'set', 'has', 'unset', 'clear', 'toObject', 'replaceIn'])
     }
   })
 
-  it('completa membros aninhados e substitui só o trecho após o último ponto', () => {
+  it('completes nested members and replaces only the text after the last dot', () => {
     const result = complete('al.request.hea', 'pre')
 
     expect(result?.from).toBe('al.request.'.length)
@@ -47,7 +55,7 @@ describe('completionSource', () => {
     expect(labels(complete('al.request.headers.', 'pre'))).toEqual(['get', 'set', 'remove', 'has', 'toObject', 'setAll', 'removeAll'])
   })
 
-  it('oferece os métodos de al.response apenas no pós-resposta', () => {
+  it('offers al.response methods only in post-response scripts', () => {
     expect(labels(complete('al.response.', 'post'))).toEqual(['grpc', 'websocket', 'status', 'time', 'statusText', 'size', 'url', 'body', 'headers', 'text', 'json'])
     expect(complete('al.response.', 'pre')).toBeNull()
   })
@@ -65,7 +73,7 @@ describe('completionSource', () => {
     expect(complete('al.response.grpc.', 'pre')).toBeNull()
   })
 
-  it('não sugere nada para um caminho desconhecido', () => {
+  it('suggests nothing for an unknown path', () => {
     expect(complete('foo.', 'pre')).toBeNull()
   })
 
@@ -118,5 +126,19 @@ describe('completionSource', () => {
 
   it('keeps suggesting al members', () => {
     expect(labels(complete("const _ = require('lodash')\nal.environment.", 'pre'))).toContain('get')
+  })
+
+  it('uses the current language for module names and members', () => {
+    let t = english
+    const source = completionSource('pre', () => t)
+    const option = (text: string, label: string) => source(contextAt(text))?.options.find((item) => item.label === label)
+
+    expect(option("require('", 'uuid')).toMatchObject({ detail: 'bundled', info: 'uuid 8.3.2 generates and validates UUIDs.' })
+    expect(option("require('uuid').", 'v4')?.info).toBe('Random UUID.')
+
+    t = translator('pt-BR')
+
+    expect(option("require('", 'uuid')).toMatchObject({ detail: 'embutido', info: 'uuid 8.3.2: geração e validação de UUIDs.' })
+    expect(option("require('uuid').", 'v4')?.info).toBe('UUID aleatório.')
   })
 })

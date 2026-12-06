@@ -1,14 +1,22 @@
 import type { Completion } from '@codemirror/autocomplete'
+import type { LanguageContextValue } from '../../shared/i18n/language-context'
+import type { TranslationKey } from '../../shared/i18n/translations'
+
+type Translate = LanguageContextValue['t']
+type ModuleDetail = string | { key: TranslationKey }
 
 /** Libraries bundled with the scripting sandbox (spec 0128); `npm:` packages
  * are downloaded on demand, so their members are unknown to the editor. */
 export const BUNDLED_MODULES = ['lodash', 'crypto-js', 'moment', 'uuid'] as const
 export type BundledModule = (typeof BUNDLED_MODULES)[number]
 
-/** A member of a module value. For a function, `type` is what calling it
+/** A member of a module value. For a function, `of` is what calling it
  * returns; for a property, the type of its value. */
-interface ModuleMember extends Completion {
+interface ModuleMember {
+  label: string
   type: 'function' | 'property'
+  detail: ModuleDetail
+  info?: TranslationKey
   of?: TypeId
 }
 
@@ -36,11 +44,11 @@ type TypeId =
 const fns = (names: string, detail: string, of?: TypeId): ModuleMember[] =>
   names.split(' ').map((label) => ({ label, detail, type: 'function', of }))
 
-const props = (names: string, detail: string, of?: TypeId): ModuleMember[] =>
+const props = (names: string, detail: ModuleDetail, of?: TypeId): ModuleMember[] =>
   names.split(' ').map((label) => ({ label, detail, type: 'property', of }))
 
-const fn = (label: string, detail: string, info: string, of?: TypeId): ModuleMember => ({ label, detail, info, type: 'function', of })
-const prop = (label: string, detail: string, info: string, of?: TypeId): ModuleMember => ({ label, detail, info, type: 'property', of })
+const fn = (label: string, detail: string, info: TranslationKey, of?: TypeId): ModuleMember => ({ label, detail, info, type: 'function', of })
+const prop = (label: string, detail: ModuleDetail, info: TranslationKey, of?: TypeId): ModuleMember => ({ label, detail, info, type: 'property', of })
 
 // Public lodash 4.17.21 API, without the helpers that only make sense in a
 // page (`noConflict`, `runInContext`, `mixin`).
@@ -87,62 +95,62 @@ const TYPES: Record<TypeId, ModuleType> = {
         'crypto-js.wordArray',
       ),
       ...fns('PBKDF2 EvpKDF', '(password, salt, cfg) → WordArray', 'crypto-js.wordArray'),
-      ...props('AES DES TripleDES Rabbit RabbitLegacy RC4 RC4Drop Blowfish', 'cifra', 'crypto-js.cipher'),
-      prop('enc', 'encoders', 'Codificações: Hex, Base64, Base64url, Utf8, Utf16, Latin1.', 'crypto-js.enc'),
-      prop('lib', 'lib', 'Tipos base, como WordArray.', 'crypto-js.lib'),
-      prop('mode', 'modos', 'Modos de operação das cifras de bloco.', 'crypto-js.mode'),
-      prop('pad', 'padding', 'Esquemas de padding das cifras de bloco.', 'crypto-js.pad'),
-      prop('format', 'formatos', 'Formatos de serialização do resultado de encrypt.', 'crypto-js.format'),
+      ...props('AES DES TripleDES Rabbit RabbitLegacy RC4 RC4Drop Blowfish', { key: 'scripts.completion.module.detail.cipher' }, 'crypto-js.cipher'),
+      prop('enc', 'encoders', 'scripts.completion.module.crypto.enc', 'crypto-js.enc'),
+      prop('lib', 'lib', 'scripts.completion.module.crypto.lib', 'crypto-js.lib'),
+      prop('mode', { key: 'scripts.completion.module.detail.modes' }, 'scripts.completion.module.crypto.mode', 'crypto-js.mode'),
+      prop('pad', 'padding', 'scripts.completion.module.crypto.pad', 'crypto-js.pad'),
+      prop('format', { key: 'scripts.completion.module.detail.formats' }, 'scripts.completion.module.crypto.format', 'crypto-js.format'),
       ...props('algo kdf x64', 'crypto-js'),
     ],
   },
   'crypto-js.enc': { members: props('Hex Base64 Base64url Utf8 Utf16 Utf16BE Utf16LE Latin1', 'encoder', 'crypto-js.encoder') },
   'crypto-js.encoder': {
     members: [
-      fn('stringify', '(wordArray) → string', 'Converte um WordArray em texto nesta codificação.'),
-      fn('parse', '(text) → WordArray', 'Lê um texto nesta codificação como WordArray.', 'crypto-js.wordArray'),
+      fn('stringify', '(wordArray) → string', 'scripts.completion.module.crypto.encoder.stringify'),
+      fn('parse', '(text) → WordArray', 'scripts.completion.module.crypto.encoder.parse', 'crypto-js.wordArray'),
     ],
   },
   'crypto-js.cipher': {
     members: [
-      fn('encrypt', '(message, key, cfg) → CipherParams', 'Cifra a mensagem; toString() dá o resultado em Base64.', 'crypto-js.cipherParams'),
-      fn('decrypt', '(ciphertext, key, cfg) → WordArray', 'Decifra; use toString(CryptoJS.enc.Utf8) para ler o texto.', 'crypto-js.wordArray'),
+      fn('encrypt', '(message, key, cfg) → CipherParams', 'scripts.completion.module.crypto.encrypt', 'crypto-js.cipherParams'),
+      fn('decrypt', '(ciphertext, key, cfg) → WordArray', 'scripts.completion.module.crypto.decrypt', 'crypto-js.wordArray'),
     ],
   },
   'crypto-js.cipherParams': {
     members: [
-      fn('toString', '(format?) → string', 'Resultado serializado (OpenSSL/Base64 por padrão).'),
+      fn('toString', '(format?) → string', 'scripts.completion.module.crypto.cipherParams.toString'),
       ...props('ciphertext key iv salt', 'WordArray', 'crypto-js.wordArray'),
       ...props('algorithm mode padding blockSize formatter', 'CipherParams'),
     ],
   },
   'crypto-js.wordArray': {
     members: [
-      fn('toString', '(encoder?) → string', 'Texto no encoder informado; Hex por padrão.'),
-      fn('concat', '(wordArray) → WordArray', 'Anexa outro WordArray a este.', 'crypto-js.wordArray'),
-      fn('clone', '() → WordArray', 'Cópia deste WordArray.', 'crypto-js.wordArray'),
+      fn('toString', '(encoder?) → string', 'scripts.completion.module.crypto.wordArray.toString'),
+      fn('concat', '(wordArray) → WordArray', 'scripts.completion.module.crypto.wordArray.concat', 'crypto-js.wordArray'),
+      fn('clone', '() → WordArray', 'scripts.completion.module.crypto.wordArray.clone', 'crypto-js.wordArray'),
       ...props('words sigBytes', 'WordArray'),
     ],
   },
-  'crypto-js.lib': { members: [prop('WordArray', 'WordArray', 'Cria WordArrays: create, random.', 'crypto-js.wordArrayStatic')] },
+  'crypto-js.lib': { members: [prop('WordArray', 'WordArray', 'scripts.completion.module.crypto.wordArray', 'crypto-js.wordArrayStatic')] },
   'crypto-js.wordArrayStatic': {
     members: [
-      fn('create', '(words?, sigBytes?) → WordArray', 'Cria um WordArray.', 'crypto-js.wordArray'),
-      fn('random', '(nBytes) → WordArray', 'Bytes aleatórios (ex.: IV ou salt).', 'crypto-js.wordArray'),
+      fn('create', '(words?, sigBytes?) → WordArray', 'scripts.completion.module.crypto.wordArray.create', 'crypto-js.wordArray'),
+      fn('random', '(nBytes) → WordArray', 'scripts.completion.module.crypto.wordArray.random', 'crypto-js.wordArray'),
     ],
   },
-  'crypto-js.mode': { members: props('CBC CFB CTR CTRGladman OFB ECB', 'modo') },
+  'crypto-js.mode': { members: props('CBC CFB CTR CTRGladman OFB ECB', { key: 'scripts.completion.module.detail.mode' }) },
   'crypto-js.pad': { members: props('Pkcs7 AnsiX923 Iso10126 Iso97971 ZeroPadding NoPadding', 'padding') },
-  'crypto-js.format': { members: props('OpenSSL Hex', 'formato') },
+  'crypto-js.format': { members: props('OpenSSL Hex', { key: 'scripts.completion.module.detail.format' }) },
   moment: {
     call: 'moment.instance',
     members: [
-      fn('utc', '(input?, format?) → Moment', 'Data em UTC.', 'moment.instance'),
-      fn('unix', '(seconds) → Moment', 'Data a partir de um timestamp Unix em segundos.', 'moment.instance'),
-      fn('duration', '(value, unit?) → Duration', 'Duração (ex.: moment.duration(2, "hours")).', 'moment.duration'),
-      fn('parseZone', '(input) → Moment', 'Data mantendo o fuso do texto.', 'moment.instance'),
+      fn('utc', '(input?, format?) → Moment', 'scripts.completion.module.moment.utc', 'moment.instance'),
+      fn('unix', '(seconds) → Moment', 'scripts.completion.module.moment.unix', 'moment.instance'),
+      fn('duration', '(value, unit?) → Duration', 'scripts.completion.module.moment.duration', 'moment.duration'),
+      fn('parseZone', '(input) → Moment', 'scripts.completion.module.moment.parseZone', 'moment.instance'),
       ...fns('max min', '(...moments) → Moment', 'moment.instance'),
-      fn('invalid', '() → Moment', 'Data inválida.', 'moment.instance'),
+      fn('invalid', '() → Moment', 'scripts.completion.module.moment.invalid', 'moment.instance'),
       ...fns('isMoment isDuration isDate', '(value) → boolean'),
       ...fns('now', '() → number'),
       ...fns('locale locales localeData months monthsShort weekdays weekdaysShort weekdaysMin normalizeUnits', 'moment'),
@@ -155,7 +163,7 @@ const TYPES: Record<TypeId, ModuleType> = {
       ...fns(MOMENT_STRING, '→ string'),
       ...fns(MOMENT_NUMBER, '→ number'),
       ...fns(MOMENT_BOOLEAN, '→ boolean'),
-      fn('toDate', '() → Date', 'Converte para Date.'),
+      fn('toDate', '() → Date', 'scripts.completion.module.moment.toDate'),
       ...fns('toArray toObject get', 'Moment'),
     ],
   },
@@ -173,43 +181,55 @@ const TYPES: Record<TypeId, ModuleType> = {
   },
   uuid: {
     members: [
-      fn('v4', '() → string', 'UUID aleatório.'),
-      fn('v1', '() → string', 'UUID baseado em tempo.'),
-      fn('v3', '(name, namespace) → string', 'UUID determinístico (MD5).'),
-      fn('v5', '(name, namespace) → string', 'UUID determinístico (SHA-1).'),
-      fn('validate', '(text) → boolean', 'Informa se o texto é um UUID válido.'),
-      fn('version', '(uuid) → number', 'Versão do UUID.'),
-      fn('parse', '(uuid) → Uint8Array', 'Bytes do UUID.'),
-      fn('stringify', '(bytes) → string', 'UUID a partir dos bytes.'),
-      prop('NIL', 'string', 'UUID nulo (só zeros).'),
+      fn('v4', '() → string', 'scripts.completion.module.uuid.v4'),
+      fn('v1', '() → string', 'scripts.completion.module.uuid.v1'),
+      fn('v3', '(name, namespace) → string', 'scripts.completion.module.uuid.v3'),
+      fn('v5', '(name, namespace) → string', 'scripts.completion.module.uuid.v5'),
+      fn('validate', '(text) → boolean', 'scripts.completion.module.uuid.validate'),
+      fn('version', '(uuid) → number', 'scripts.completion.module.uuid.version'),
+      fn('parse', '(uuid) → Uint8Array', 'scripts.completion.module.uuid.parse'),
+      fn('stringify', '(bytes) → string', 'scripts.completion.module.uuid.stringify'),
+      prop('NIL', 'string', 'scripts.completion.module.uuid.nil'),
     ],
   },
 }
 
-const MODULE_INFO: Record<BundledModule, string> = {
-  lodash: 'lodash 4.17.21: utilitários de arrays, objetos e textos.',
-  'crypto-js': 'crypto-js 4.2.0: hashes, HMAC e cifras.',
-  moment: 'moment 2.30.1: datas e durações.',
-  uuid: 'uuid 8.3.2: geração e validação de UUIDs.',
+const MODULE_INFO: Record<BundledModule, TranslationKey> = {
+  lodash: 'scripts.completion.module.lodash',
+  'crypto-js': 'scripts.completion.module.crypto',
+  moment: 'scripts.completion.module.moment',
+  uuid: 'scripts.completion.module.uuid',
 }
 
 /** Names offered inside `require('…')`. */
-export const MODULE_NAME_COMPLETIONS: readonly Completion[] = [
-  ...BUNDLED_MODULES.map((name): Completion => ({ label: name, type: 'namespace', detail: 'embutido', info: MODULE_INFO[name] })),
-  {
-    label: 'npm:',
-    type: 'namespace',
-    detail: 'npm:<pacote>@<versão>',
-    info: 'Baixa um pacote do npm na primeira execução e o guarda para uso offline.',
-  },
-]
+export function moduleNameCompletions(t: Translate): Completion[] {
+  const bundled = t('scripts.completion.module.detail.bundled')
+  return [
+    ...BUNDLED_MODULES.map((name) => ({ label: name, type: 'namespace', detail: bundled, info: t(MODULE_INFO[name]) })),
+    {
+      label: 'npm:',
+      type: 'namespace',
+      detail: t('scripts.completion.module.detail.npm'),
+      info: t('scripts.completion.module.npm'),
+    },
+  ]
+}
 
 function isBundledModule(name: string): name is BundledModule {
   return (BUNDLED_MODULES as readonly string[]).includes(name)
 }
 
-export function moduleMembers(module: string): readonly Completion[] {
-  return isBundledModule(module) ? TYPES[module].members : []
+function memberCompletions(type: TypeId, t: Translate): Completion[] {
+  return TYPES[type].members.map(({ label, type, detail, info }) => ({
+    label,
+    type,
+    detail: typeof detail === 'string' ? detail : t(detail.key),
+    info: info === undefined ? undefined : t(info),
+  }))
+}
+
+export function moduleMembers(module: string, t: Translate): Completion[] {
+  return isBundledModule(module) ? memberCompletions(module, t) : []
 }
 
 /** One step of a member chain: `name` or `name(args)`. */
@@ -291,7 +311,7 @@ export function requiredModules(source: string): Map<string, string> {
 
 /** Members available after `segments`, given the variables bound to modules;
  * `null` when the chain does not start at a module. */
-export function moduleChainMembers(segments: readonly ChainSegment[], bindings: Map<string, string>): readonly Completion[] | null {
+export function moduleChainMembers(segments: readonly ChainSegment[], bindings: Map<string, string>, t: Translate): Completion[] | null {
   const [head, ...rest] = segments
   let module: string | null = null
   let called = false
@@ -313,7 +333,7 @@ export function moduleChainMembers(segments: readonly ChainSegment[], bindings: 
     const member: ModuleMember | undefined = TYPES[type].members.find((candidate) => candidate.label === segment.name)
     type = member && (member.type === 'function') === segment.call ? member.of : undefined
   }
-  return type ? TYPES[type].members : []
+  return type ? memberCompletions(type, t) : []
 }
 
 /** Module named by the destructuring the cursor is in, as in

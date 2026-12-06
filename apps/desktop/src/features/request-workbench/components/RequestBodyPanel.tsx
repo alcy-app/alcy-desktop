@@ -5,6 +5,7 @@ import { EditorView, drawSelection, highlightActiveLine, highlightActiveLineGutt
 import { defaultKeymap, history, historyKeymap, toggleBlockComment, toggleComment } from '@codemirror/commands'
 import { foldGutter, foldKeymap, syntaxHighlighting } from '@codemirror/language'
 import type { EnvironmentVariableDto } from '../../../bindings/list-environments'
+import type { LanguageContextValue } from '../../../shared/i18n/language-context'
 import { useLanguage } from '../../../shared/i18n/use-language'
 import { useShortcuts } from '../../../shared/shortcuts/use-shortcuts'
 import { IconButton } from '../../../shared/ui/IconButton'
@@ -62,8 +63,8 @@ interface RequestBodyPanelProps {
   language?: CodeLanguage
   /** Accessible label for the editor; defaults to the request body label. */
   label?: string
-  /** Extra editor extensions (e.g., autocomplete); read only at mount. */
-  extraExtensions?: Extension
+  /** Builds extra extensions at mount. The translator getter follows language changes. */
+  extraExtensions?: (getTranslate: () => LanguageContextValue['t']) => Extension
   /** Active environment variables: when provided, the editor highlights
    * `{{variable}}`, shows its value on hover and suggests names when typing
    * `{{`. Without them (e.g., scripts, which are not interpolated), none of
@@ -177,7 +178,7 @@ export function RequestBodyPanel({
         foldGutter(),
         languageCompartment.of(editingLanguageExtension(language, jsonComments)),
         syntaxHighlighting(codeHighlightStyle),
-        extraExtensions ?? [],
+        extraExtensions?.(() => translateRef.current) ?? [],
         environmentVariables ? environmentVariablesExtension(() => translateRef.current, () => setVariableRef.current) : [],
         bodySchema !== undefined ? bodySchemaExtension() : [],
         codeEditorTheme,

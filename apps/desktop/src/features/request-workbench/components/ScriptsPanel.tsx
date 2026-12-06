@@ -29,8 +29,8 @@ interface ScriptsPanelProps {
   onPreRequestScriptChange: (value: string) => void
   onPostResponseScriptChange: (value: string) => void
   execution: ExecutionState
-  /** Identifica o documento (a aba): outro valor recria os editores, cada um com seu próprio
-   * histórico de desfazer, mas mantém a escolha entre pré-requisição e pós-resposta. */
+  /** Identifies the document tab. Changing it recreates the editors with their
+   * own undo histories and preserves the selected script phase. */
   editorKey?: string
   /** Exposes both editors to the agent (ADR 0064); only the workbench sets it. */
   agentEditors?: boolean
@@ -38,7 +38,7 @@ interface ScriptsPanelProps {
   lock?: ScriptsLock | null
 }
 
-/** Falha de script da última execução; os logs (`al.console.log`) vão para o console do app. */
+/** Script error from the last run. Script logs go to the app console. */
 function lastRunError(execution: ExecutionState): string | null {
   if (execution.status === 'success') return 'scriptError' in execution.result ? (execution.result.scriptError?.message ?? null) : null
   if (execution.status === 'error' && execution.error.kind === 'script') return execution.error.message
@@ -46,9 +46,8 @@ function lastRunError(execution: ExecutionState): string | null {
 }
 
 /**
- * Aba Scripts: um editor JavaScript para o script de pré-requisição e outro
- * para o de pós-resposta (spec 0054). O editor é remontado ao alternar
- * (`key`), já que cada um tem seu próprio histórico de desfazer.
+ * The Scripts tab has one JavaScript editor for each script phase (spec 0054).
+ * Switching phases remounts the editor to restore that phase's undo history.
  */
 export function ScriptsPanel({
   preRequestScript,
@@ -102,7 +101,7 @@ export function ScriptsPanel({
           <RequestBodyPanel
             key={`${editorKey}\npre${lockKey}`}
             historyKey={editorKey ? `${editorKey}\npre` : undefined}
-            extraExtensions={[scriptCompletionExtension('pre'), scriptReservedHighlight(), ...lockExtensions]}
+            extraExtensions={(getTranslate) => [scriptCompletionExtension('pre', getTranslate), scriptReservedHighlight(), ...lockExtensions]}
             language="javascript"
             label={t('scripts.preRequestEditorLabel')}
             value={preRequestScript}
@@ -113,7 +112,7 @@ export function ScriptsPanel({
           <RequestBodyPanel
             key={`${editorKey}\npost${lockKey}`}
             historyKey={editorKey ? `${editorKey}\npost` : undefined}
-            extraExtensions={[scriptCompletionExtension('post'), scriptReservedHighlight(), ...lockExtensions]}
+            extraExtensions={(getTranslate) => [scriptCompletionExtension('post', getTranslate), scriptReservedHighlight(), ...lockExtensions]}
             language="javascript"
             label={t('scripts.postResponseEditorLabel')}
             value={postResponseScript}
