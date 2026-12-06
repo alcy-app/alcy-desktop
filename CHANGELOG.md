@@ -31,6 +31,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - No painel do Git, a seta para expandir só aparece nos arquivos cujas alterações dá para ver item por item, em vez de aparecer e sumir ao ser clicada.
 - No Git, os nomes dos arquivos alterados (como Coleções e Ambientes) seguem o idioma da interface, em vez de aparecerem sempre em português.
 - Localizar na resposta não perde mais os destaques das ocorrências nem deixa de avançar para o próximo resultado, inclusive dentro de blocos recolhidos.
+- A lista de variáveis que aparece ao digitar `{{` não fecha mais quando a janela perde o foco, como ao abrir o histórico da área de transferência do Windows (Win+V) para colar algo.
 
 ### Security
 

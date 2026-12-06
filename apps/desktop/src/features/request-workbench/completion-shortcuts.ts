@@ -17,6 +17,7 @@ import {
   yieldShortcutToWorkbench,
 } from '../../shared/shortcuts/shortcuts'
 import type { ShortcutBindings } from '../../shared/shortcuts/shortcuts'
+import { isWindowBlur } from './window-focus'
 
 export type GetShortcutBindings = () => ShortcutBindings
 
@@ -33,9 +34,10 @@ const suggestionsCompartment = new Compartment()
 
 // `defaultKeymap: false` turns CodeMirror's default keymap off for the whole
 // editor (the option is combined with "and" across configurations); the keys
-// kept from it are in `navigationKeymap`.
-const SUGGESTIONS_ON = autocompletion({ activateOnTyping: true, defaultKeymap: false, icons: false })
-const SUGGESTIONS_OFF = autocompletion({ activateOnTyping: false, defaultKeymap: false, icons: false })
+// kept from it are in `navigationKeymap`. `closeOnBlur: false` likewise turns
+// off CodeMirror's own closing on blur, replaced by `closeSuggestionsOnBlur`.
+const SUGGESTIONS_ON = autocompletion({ activateOnTyping: true, defaultKeymap: false, closeOnBlur: false, icons: false })
+const SUGGESTIONS_OFF = autocompletion({ activateOnTyping: false, defaultKeymap: false, closeOnBlur: false, icons: false })
 
 const suggestionsFor = (enabled: boolean): Extension => (enabled ? SUGGESTIONS_ON : SUGGESTIONS_OFF)
 
@@ -57,6 +59,20 @@ export function showSuggestions(view: EditorView): boolean {
   setAutomaticSuggestions(view, true)
   return startCompletion(view)
 }
+
+/** Closes the list when focus moves elsewhere in the app, but not when the
+ * window itself loses focus (e.g. Win+V to paste from the clipboard history),
+ * so the pasted text completes the list. The delay, as in CodeMirror, lets a
+ * click on a suggestion land first. */
+const closeSuggestionsOnBlur = EditorView.domEventHandlers({
+  blur(event, view) {
+    if (isWindowBlur(event) || completionStatus(view.state) === null) return false
+    const next = event.relatedTarget
+    if (next instanceof Element && next.closest('.cm-tooltip-autocomplete')) return false
+    setTimeout(() => closeCompletion(view), 10)
+    return false
+  },
+})
 
 /** Arrows, PageUp/PageDown and Enter (accepts the selected suggestion; with
  * no open list it breaks the line) in the suggestion list: CodeMirror's
@@ -102,6 +118,7 @@ function runCompletionShortcut(view: EditorView, event: KeyboardEvent, bindings:
 export function completionShortcutsExtension(getBindings: GetShortcutBindings): Extension {
   return [
     suggestionsCompartment.of(suggestionsFor(automaticSuggestions)),
+    closeSuggestionsOnBlur,
     // An editor already mounted when the choice changed in another adopts it on focus.
     EditorView.focusChangeEffect.of((state, focusing) => {
       const expected = suggestionsFor(automaticSuggestions)

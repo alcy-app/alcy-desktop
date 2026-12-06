@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { EnvironmentVariableDto } from '../../../bindings/list-environments'
-import { fireEvent, hoverTemplateToken, render, screen } from '../../../test-utils'
+import { act, fireEvent, hoverTemplateToken, render, screen } from '../../../test-utils'
 import { installButtonMousedownWorkaround } from '../../../shared/button-mousedown-workaround'
 import type { FieldSuggestion } from '../schema-completions'
 import { TemplateHighlightedField } from './TemplateHighlightedField'
@@ -80,6 +80,21 @@ describe('TemplateHighlightedField', () => {
 
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(input).toHaveValue('Bearer {{token}}')
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
+
+  it('keeps the variable list open when the window loses focus (Win+V clipboard history)', () => {
+    render(<Field />)
+    const input = screen.getByLabelText('Campo')
+    input.focus()
+    fireEvent.change(input, { target: { value: '{{' } })
+
+    // The window losing focus fires `blur` while the input stays the active element.
+    fireEvent.blur(input)
+    expect(screen.getByRole('listbox', { name: 'Sugestões de variáveis' })).toBeInTheDocument()
+
+    // Focus moving to another element of the app closes it.
+    act(() => input.blur())
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
 

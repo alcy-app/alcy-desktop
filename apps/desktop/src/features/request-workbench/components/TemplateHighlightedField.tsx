@@ -9,6 +9,7 @@ import type { FieldSuggestion } from '../schema-completions'
 import { findOpenTemplateQuery, parseTemplate } from '../template-highlight'
 import type { OpenTemplateQuery, VariableSegment } from '../template-highlight'
 import { useVariableEditing } from '../variable-editing-context'
+import { isWindowBlur } from '../window-focus'
 import { VariablePreviewCard } from './VariablePreviewCard'
 import type { VariableDoc } from './VariablePreviewCard'
 import './template-highlight.css'
@@ -710,9 +711,11 @@ export function TemplateHighlightedField({
         onMouseLeave={() => setHoveredToken(null)}
         onSelect={(event) => trackSelection(event.currentTarget)}
         onFocus={(event) => trackSelection(event.currentTarget)}
-        onBlur={() => {
+        onBlur={(event) => {
           setSelection(null)
-          closeLists()
+          // The window losing focus (e.g. Win+V to paste from the clipboard
+          // history) keeps the list open, so the pasted text completes it.
+          if (!isWindowBlur(event)) closeLists()
         }}
         placeholder={placeholder}
         onCopy={blockClipboardWhenMasked}

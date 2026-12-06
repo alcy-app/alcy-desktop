@@ -171,3 +171,23 @@ describe('teclas do autocompletar', () => {
     view.destroy()
   })
 })
+
+describe('closing the suggestion list on blur', () => {
+  it('keeps the list open when the window loses focus (Win+V clipboard history) and closes it when focus moves on', async () => {
+    const view = scriptEditor('al.envi')
+    document.body.appendChild(view.dom)
+    const other = document.body.appendChild(document.createElement('button'))
+    view.focus()
+    await openSuggestions(view)
+
+    // The window losing focus fires `blur` while the editor stays the active element.
+    view.contentDOM.dispatchEvent(new FocusEvent('blur'))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(completionStatus(view.state)).toBe('active')
+
+    other.focus()
+    await vi.waitFor(() => expect(completionStatus(view.state)).toBeNull())
+    view.destroy()
+    other.remove()
+  })
+})
