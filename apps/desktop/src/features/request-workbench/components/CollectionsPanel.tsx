@@ -523,7 +523,9 @@ function RequestRow({
         data-drop-id={request.id}
         data-drop-kind="request"
         onPointerDown={(event) => {
-          if (event.button !== 0) return
+          // While the name is being edited, pointer events belong to the input so
+          // selecting the text does not start dragging the request.
+          if (event.button !== 0 || isRenaming) return
           onDragPointerDown(request.id, 'request', label, event)
         }}
         onContextMenu={(event) => {
@@ -860,7 +862,9 @@ function FolderRow({
         data-drop-id={node.id}
         data-drop-kind={kind}
         onPointerDown={(event) => {
-          if (event.button !== 0) return
+          // While the name is being edited, pointer events belong to the input so
+          // selecting the text does not start dragging the collection or folder.
+          if (event.button !== 0 || isRenaming) return
           onDragPointerDown(node.id, kind, label, event)
         }}
         onContextMenu={(event) => {

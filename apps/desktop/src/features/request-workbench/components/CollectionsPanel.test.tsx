@@ -706,6 +706,23 @@ describe('CollectionsPanel — atalhos do item focado', () => {
 
     expect(onRemove).not.toHaveBeenCalled()
   })
+
+  it('segurar o campo de nome não inicia o arraste da requisição', () => {
+    const onReorderRequest = vi.fn()
+    const collections = [node('c1', 'Customer API', [], [request('r1', 'List users'), request('r2', 'Get user')])]
+    renderPanel(collections, new Map(), new Set(['c1']), noop, noop, { onReorderRequest })
+
+    fireEvent.keyDown(rowOf('List users'), { key: 'F2' })
+    const input = screen.getByRole('textbox', { name: 'Nome' })
+
+    fireEvent.pointerDown(input, { button: 0, clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(window, { clientX: 40, clientY: 40 })
+
+    expect(input.closest('.collections-row')).not.toHaveClass('collections-row--dragging')
+
+    fireEvent.pointerUp(window, { clientX: 40, clientY: 40 })
+    expect(onReorderRequest).not.toHaveBeenCalled()
+  })
 })
 
 describe('CollectionsPanel — comandos de atalho', () => {
