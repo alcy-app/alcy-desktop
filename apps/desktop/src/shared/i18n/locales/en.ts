@@ -2306,6 +2306,7 @@ const en: Record<TranslationKey, string> = {
   'collections.destinationEmptyState': 'Create a collection before saving a request.',
   'collections.saveRequestButton': 'Save',
   'collections.newRequestSearchPlaceholder': 'Search...',
+  'collections.newRequestSearchOrPastePlaceholder': 'Search or paste command',
   'collections.newRequestSearchAria': 'Search request type',
   'collections.newRequestTypesAria': 'Request types',
   'collections.newRequestSearchEmpty': 'No type found.',

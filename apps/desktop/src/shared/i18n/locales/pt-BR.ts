@@ -2300,6 +2300,7 @@ const ptBR = {
   'collections.destinationEmptyState': 'Crie uma Collection antes de salvar uma requisição.',
   'collections.saveRequestButton': 'Salvar',
   'collections.newRequestSearchPlaceholder': 'Buscar...',
+  'collections.newRequestSearchOrPastePlaceholder': 'Busque ou cole um comando',
   'collections.newRequestSearchAria': 'Buscar tipo de requisição',
   'collections.newRequestTypesAria': 'Tipos de requisição',
   'collections.newRequestSearchEmpty': 'Nenhum tipo encontrado.',

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { DragPreview } from '../../../shared/DragPreview'
@@ -1245,7 +1245,8 @@ export function CollectionsPanel({
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null)
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
-  const [addRequestTarget, setAddRequestTarget] = useState<{ parentId: string; anchor: DOMRect } | null>(null)
+  const [addRequestTarget, setAddRequestTarget] = useState<{ id: string; parentId: string; anchor: DOMRect } | null>(null)
+  const closeAddRequestPopover = useCallback(() => setAddRequestTarget(null), [])
   const [moveRequestId, setMoveRequestId] = useState<string | null>(null)
   const [settingsNodeId, setSettingsNodeId] = useState<string | null>(null)
   const [importModalOpen, setImportModalOpen] = useState(false)
@@ -1967,7 +1968,7 @@ export function CollectionsPanel({
                 nestedChangeMarkers={nestedChangeMarkers}
                 onToggleExpanded={toggleExpanded}
                 onAddFolder={addFolder}
-                onOpenAddRequest={(parentId, anchor) => setAddRequestTarget({ parentId, anchor })}
+                onOpenAddRequest={(parentId, anchor) => setAddRequestTarget({ id: crypto.randomUUID(), parentId, anchor })}
                 onOpenRequest={onOpenRequest}
                 onPinRequest={onPinRequest}
                 onStartRename={setRenamingId}
@@ -2063,11 +2064,11 @@ export function CollectionsPanel({
 
       {addRequestTarget !== null && (
         <NewRequestPopover
+          key={addRequestTarget.id}
           anchor={addRequestTarget.anchor}
-          onClose={() => setAddRequestTarget(null)}
+          onClose={closeAddRequestPopover}
           onSelect={(protocol) => {
             const { id, name: finalName } = onAddRequest(addRequestTarget.parentId, t('collections.newRequestName'), protocol)
-            setAddRequestTarget(null)
             onOpenRequest(id, emptyRequestContent(protocol), finalName)
           }}
         />

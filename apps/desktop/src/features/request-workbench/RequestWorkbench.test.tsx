@@ -642,7 +642,7 @@ describe('RequestWorkbench', () => {
     })
   })
 
-  describe('cURL colado na barra de endpoint', () => {
+  describe('pasted request commands', () => {
     const curlRequest = (overrides: Record<string, unknown> = {}) => ({
       id: 'curl-1',
       name: 'POST /users',
@@ -661,6 +661,103 @@ describe('RequestWorkbench', () => {
     const importedCurl = (request: Record<string, unknown>) => ({
       ok: true,
       value: { collections: [{ id: 'c', name: 'api.test', folders: [], requests: [request] }], environments: [] },
+    })
+
+    it('opens a multiline cURL pasted into the new-tab search as a separate unsaved draft', async () => {
+      importCollectionsFromText.mockResolvedValue(importedCurl(curlRequest()))
+      const command = [
+        "curl -X POST 'https://api.test/users?expand=true' \\",
+        "  -H 'X-Token: abc' \\",
+        `  -d '{"name":"Ana"}'`,
+      ].join('\n')
+
+      render()
+      await screen.findByLabelText('Ambiente')
+      createRequestFromTabsBar('REST')
+      fireEvent.change(screen.getByLabelText('Endpoint'), { target: { value: 'https://old.test' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Nova aba' }))
+
+      const search = screen.getByLabelText('Buscar tipo de requisição')
+      expect(search).toHaveAttribute('placeholder', 'Busque ou cole um comando')
+      expect(pasteText(search, command).defaultPrevented).toBe(true)
+      const importingStatus = screen.getByText('Importando comando…')
+      expect(importingStatus).toHaveAttribute('role', 'status')
+      expect(importingStatus.querySelector('.ui-spinner')).toBeInTheDocument()
+      expect(screen.queryByRole('listbox', { name: 'Tipos de requisição' })).not.toBeInTheDocument()
+      expect(importCollectionsFromText).toHaveBeenCalledWith(command, '/workspace')
+      expect(await screen.findByRole('tab', { name: 'POST /users', selected: true })).toBeInTheDocument()
+      const popover = search.closest('.new-request-popover')!
+      expect(popover).toHaveAttribute('data-closing')
+      expect(popover).toHaveAttribute('inert')
+      expect(importingStatus).toBeInTheDocument()
+      fireEvent.animationEnd(importingStatus)
+      expect(popover).toBeInTheDocument()
+      fireEvent.animationEnd(popover)
+      expect(importingStatus).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Buscar tipo de requisição')).not.toBeInTheDocument()
+      expect(screen.getByLabelText('Endpoint')).toHaveValue('https://api.test/users?expand=true')
+      expect(screen.getByRole('combobox', { name: 'Método HTTP' })).toHaveValue('post')
+      expect(executeRestRequest).not.toHaveBeenCalled()
+      expect(saveCollections).not.toHaveBeenCalled()
+
+      fireEvent.keyDown(document, { key: 's', ctrlKey: true })
+      const saveDialog = screen.getByRole('dialog', { name: 'Salvar requisição' })
+      expect(within(saveDialog).getByText('Crie uma Collection antes de salvar uma requisição.')).toBeInTheDocument()
+      fireEvent.keyDown(saveDialog, { key: 'Escape' })
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Nova requisição' }))
+      expect(screen.getByLabelText('Endpoint')).toHaveValue('https://old.test')
+    })
+
+    it.each([
+      {
+        command: 'wget https://api.test/users',
+        request: curlRequest({ name: 'GET /users', endpoint: 'https://api.test/users', method: 'get', body: '', restBody: null, headers: [] }),
+        editorTab: 'Params',
+      },
+      {
+        command: 'grpcurl -plaintext api.test:9000 hello.HelloService/SayHello',
+        request: curlRequest({
+          name: 'Say hello', protocol: 'grpc', endpoint: 'grpc://api.test:9000', body: '{}', restBody: null, headers: [],
+          grpc: { service: 'hello.HelloService', method: 'SayHello', schemaSource: { type: 'reflection' } },
+        }),
+        editorTab: 'Message',
+      },
+    ])('opens $command in a new request tab', async ({ command, request, editorTab }) => {
+      importCollectionsFromText.mockResolvedValue(importedCurl(request))
+
+      render()
+      await screen.findByLabelText('Ambiente')
+      fireEvent.click(screen.getByRole('button', { name: 'Nova aba' }))
+
+      const search = screen.getByRole('textbox', { name: 'Buscar tipo de requisição' })
+      expect(pasteText(search, command).defaultPrevented).toBe(true)
+      expect(importCollectionsFromText).toHaveBeenCalledWith(command, '/workspace')
+      expect(await screen.findByRole('tab', { name: request.name, selected: true })).toBeInTheDocument()
+      expect(screen.getByLabelText('Endpoint')).toHaveValue(request.endpoint)
+      expect(screen.getByRole('tab', { name: editorTab, selected: true })).toBeInTheDocument()
+    })
+
+    it('keeps the new-tab search usable after an invalid cURL paste', async () => {
+      importCollectionsFromText.mockResolvedValue({ ok: false, error: { kind: 'invalid', message: 'aspas não fechadas' } })
+      render()
+      await screen.findByLabelText('Ambiente')
+      fireEvent.click(screen.getByRole('button', { name: 'Nova aba' }))
+      const search = screen.getByLabelText('Buscar tipo de requisição')
+
+      expect(pasteText(search, 'GraphQL').defaultPrevented).toBe(false)
+      expect(importCollectionsFromText).not.toHaveBeenCalled()
+
+      pasteText(search, "curl 'https://api.test")
+      expect(screen.getByText('Importando comando…')).toHaveAttribute('role', 'status')
+      expect(await screen.findByText('Não foi possível importar o comando: aspas não fechadas')).toHaveAttribute('role', 'alert')
+      expect(screen.queryByLabelText('Endpoint')).not.toBeInTheDocument()
+      expect(search).toHaveFocus()
+
+      fireEvent.change(search, { target: { value: 'graph' } })
+      expect(screen.queryByText('Não foi possível importar o comando: aspas não fechadas')).not.toBeInTheDocument()
+      fireEvent.keyDown(search, { key: 'Enter' })
+      expect(screen.getByRole('tab', { name: 'Query', selected: true })).toBeInTheDocument()
     })
 
     it.each(['REST', 'gRPC'] as const)('imports grpcurl into a %s tab and uses the imported method when sending', async (protocol) => {
@@ -3450,17 +3547,18 @@ describe('RequestWorkbench', () => {
 
         const types = screen.getByRole('listbox', { name: 'Tipos de requisição' })
         expect(within(types).getAllByRole('option').map((option) => option.textContent)).toEqual(['HTTPHTTP', 'GQLGraphQL', 'gRPCgRPC', 'WSWebSocket'])
-        expect(screen.getByLabelText('Buscar tipo de requisição')).toHaveFocus()
+        const search = screen.getByRole('textbox', { name: 'Buscar tipo de requisição' })
+        expect(search).toHaveFocus()
 
-        fireEvent.change(screen.getByLabelText('Buscar tipo de requisição'), { target: { value: 'graph' } })
+        fireEvent.change(search, { target: { value: 'graph' } })
         expect(within(types).getAllByRole('option')).toHaveLength(1)
         expect(within(types).getByRole('option', { name: 'GraphQL' })).toBeInTheDocument()
 
-        fireEvent.change(screen.getByLabelText('Buscar tipo de requisição'), { target: { value: 'grpc' } })
+        fireEvent.change(search, { target: { value: 'grpc' } })
         expect(within(types).getAllByRole('option')).toHaveLength(1)
         expect(within(types).getByRole('option', { name: 'gRPC' })).toBeInTheDocument()
 
-        fireEvent.change(screen.getByLabelText('Buscar tipo de requisição'), { target: { value: 'soap' } })
+        fireEvent.change(search, { target: { value: 'soap' } })
         expect(within(types).queryAllByRole('option')).toHaveLength(0)
         expect(screen.getByText('Nenhum tipo encontrado.')).toBeInTheDocument()
       })
@@ -3496,7 +3594,7 @@ describe('RequestWorkbench', () => {
 
         openMenu('Nova Collection')
         fireEvent.click(screen.getByRole('menuitem', { name: 'Adicionar requisição' }))
-        const search = screen.getByLabelText('Buscar tipo de requisição')
+        const search = screen.getByRole('textbox', { name: 'Buscar tipo de requisição' })
         fireEvent.keyDown(search, { key: 'ArrowDown' })
         fireEvent.keyDown(search, { key: 'Enter' })
 
@@ -3515,7 +3613,7 @@ describe('RequestWorkbench', () => {
 
         openMenu('Nova Collection')
         fireEvent.click(screen.getByRole('menuitem', { name: 'Adicionar requisição' }))
-        fireEvent.keyDown(screen.getByLabelText('Buscar tipo de requisição'), { key: 'Escape' })
+        fireEvent.keyDown(screen.getByRole('textbox', { name: 'Buscar tipo de requisição' }), { key: 'Escape' })
         expect(screen.queryByRole('listbox', { name: 'Tipos de requisição' })).not.toBeInTheDocument()
 
         openMenu('Nova Collection')

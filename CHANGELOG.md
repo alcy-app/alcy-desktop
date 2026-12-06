@@ -18,6 +18,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Copiar e colar na árvore de collections: Ctrl+C copia as pastas e requisições selecionadas e Ctrl+V cola uma cópia na collection ou pasta clicada.
 - Abas abertas também fecham com um clique da rodinha do mouse, com o mesmo aviso antes de descartar alterações não salvas.
 - "Duplicar aba" no menu de botão direito das abas de requisição: abre ao lado uma cópia com os dados atuais da requisição, como rascunho que não fica salvo em nenhuma collection.
+- Colar um comando cURL, wget ou grpcurl na busca do botão "+" abre a requisição numa nova aba, ainda não salva.
 
 ### Changed
 

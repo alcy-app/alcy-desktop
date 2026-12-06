@@ -287,8 +287,6 @@ function useCompactResponseLayout(): boolean {
 
 /** Width below which endpoint controls and request tabs would overlap. */
 const REQUEST_PANE_MIN_WIDTH = 360
-/** Minimum cURL import notice duration. */
-const COMMAND_IMPORT_MIN_MS = 350
 const RESPONSE_RIGHT_MIN_WIDTH = 280
 const RESPONSE_RIGHT_MAX_WIDTH = 900
 /**
@@ -495,13 +493,13 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
   const [activeLoadRun, setActiveLoadRun] = useState<LoadRunDetailDto | null>(null)
   const [pullReviewOpen, setPullReviewOpen] = useState(false)
   /** Bounds of the plus button opening the request popover, or null when closed. fromSidebar also offers Create Collection. */
-  const [newRequestPopover, setNewRequestPopover] = useState<{ anchor: DOMRect; fromSidebar: boolean } | null>(null)
+  const [newRequestPopover, setNewRequestPopover] = useState<{ id: string; anchor: DOMRect; fromSidebar: boolean } | null>(null)
   const openNewRequestPopover = useCallback(
-    (anchor: DOMRect) => setNewRequestPopover({ anchor, fromSidebar: false }),
+    (anchor: DOMRect) => setNewRequestPopover({ id: crypto.randomUUID(), anchor, fromSidebar: false }),
     [],
   )
   const openSidebarNewPopover = useCallback(
-    (anchor: DOMRect) => setNewRequestPopover({ anchor, fromSidebar: true }),
+    (anchor: DOMRect) => setNewRequestPopover({ id: crypto.randomUUID(), anchor, fromSidebar: true }),
     [],
   )
   const closeNewRequestPopover = useCallback(() => setNewRequestPopover(null), [])
@@ -911,7 +909,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     [importCollectionsFromPath, closeRunLogPreview, openDraft, t, workspace.rootPath],
   )
 
-  // Pasted shell commands replace the empty or fully selected endpoint tab. Keep the notice visible briefly to avoid flashing before the request changes.
+  // Pasted shell commands replace the empty or fully selected endpoint tab.
   const { replaceTabContent } = workbench
   const [commandImportTabId, setCommandImportTabId] = useState<string | null>(null)
   const [commandImportCount, setCommandImportCount] = useState(0)
@@ -920,10 +918,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
       const tabId = workbench.activeTabId
       if (!tabId || commandImportTabId !== null) return
       setCommandImportTabId(tabId)
-      const [result] = await Promise.all([
-        readShellRequest(command, workspace.rootPath),
-        new Promise((resolve) => setTimeout(resolve, COMMAND_IMPORT_MIN_MS)),
-      ])
+      const result = await readShellRequest(command, workspace.rootPath)
       setCommandImportTabId(null)
       if (!result.ok) {
         showToast(t('endpointBar.commandImportError', { message: result.message ?? t('endpointBar.commandNoRequest') }), 'error')
@@ -2926,20 +2921,24 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
 
         {newRequestPopover && (
           <NewRequestPopover
+            key={newRequestPopover.id}
             anchor={newRequestPopover.anchor}
             onClose={closeNewRequestPopover}
+            draftImport={{
+              rootPath: workspace.rootPath,
+              onOpen: (name, content) => {
+                closeRunLogPreview()
+                openDraft(name, content)
+              },
+            }}
             onSelect={(protocol) => {
               // Bring the new request in front of active runner/notification tabs.
               closeRunLogPreview()
               workbench.newDraftTab(protocol, t('collections.newRequestName'))
-              setNewRequestPopover(null)
             }}
             onCreateCollection={
               newRequestPopover.fromSidebar
-                ? () => {
-                    runCollectionsCommand({ kind: 'rename', id: collections.addCollection() })
-                    setNewRequestPopover(null)
-                  }
+                ? () => runCollectionsCommand({ kind: 'rename', id: collections.addCollection() })
                 : undefined
             }
           />
