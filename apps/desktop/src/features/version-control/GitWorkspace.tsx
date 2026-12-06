@@ -297,17 +297,21 @@ function RemoteDialog({ rootPath, vc, state, onClose }: GitProps & { onClose: ()
 }
 
 /** A merge waiting for decisions: finish once conflicts are resolved, or cancel. */
-export function GitMergeBanner({ rootPath, vc, label }: { rootPath: string; vc: VersionControl; label: string }) {
+export function GitMergeBanner({ rootPath, vc, label, onCompleted }: { rootPath: string; vc: VersionControl; label: string; onCompleted: () => void }) {
   const { t } = useLanguage()
   const [message, setMessage] = useState('')
   const [confirmAbort, setConfirmAbort] = useState(false)
   const unresolved = vc.files.filter((file) => file.state === 'conflict').length
   const working = vc.busy !== null
 
-  const finish = () => vc.runGit(() => finishGitMerge(rootPath, message))
+  const finish = async () => {
+    const result = await vc.runGit(() => finishGitMerge(rootPath, message))
+    if (result.ok) onCompleted()
+  }
   const abort = async () => {
     setConfirmAbort(false)
-    await vc.runGit(() => abortGitMerge(rootPath), (value) => value.files)
+    const result = await vc.runGit(() => abortGitMerge(rootPath), (value) => value.files)
+    if (result.ok) onCompleted()
   }
 
   return <section className="vc-git-merge" aria-label={t('vc.git.mergingWith', { name: label })}>

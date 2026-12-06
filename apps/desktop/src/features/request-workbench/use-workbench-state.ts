@@ -230,7 +230,7 @@ export function contentOf(tab: WorkbenchTab): RequestContent {
   }
 }
 
-function sameHeaders(a: HeaderEntry[], b: { name: string; value: string; enabled: boolean }[]): boolean {
+function sameHeaders(a: RequestContent['headers'], b: RequestContent['headers']): boolean {
   if (a.length !== b.length) return false
   return a.every((header, index) => {
     const other = b[index]
@@ -238,27 +238,42 @@ function sameHeaders(a: HeaderEntry[], b: { name: string; value: string; enabled
   })
 }
 
-function sameRouteParams(a: RouteParamEntry[], b: { name: string; value: string }[]): boolean {
+function sameRouteParams(a: RequestContent['routeParams'], b: RequestContent['routeParams']): boolean {
   if (a.length !== b.length) return false
   return a.every((param, index) => param.name === b[index]?.name && param.value === b[index]?.value)
+}
+
+function sameRequestFields(a: Omit<RequestContent, 'body' | 'authentication'>, b: RequestContent): boolean {
+  return (
+    a.protocol === b.protocol &&
+    a.endpointUrl === b.endpointUrl &&
+    a.query === b.query &&
+    a.variables === b.variables &&
+    a.method === b.method &&
+    a.preRequestScript === b.preRequestScript &&
+    a.postResponseScript === b.postResponseScript &&
+    sameHeaders(a.headers, b.headers) &&
+    sameRouteParams(a.routeParams, b.routeParams) &&
+    sameGrpcCall(a.grpc, b.grpc) &&
+    (a.protocol !== 'websocket' || sameWebSocketCall(websocketOf(a), websocketOf(b)))
+  )
+}
+
+export function sameRequestContent(a: RequestContent, b: RequestContent): boolean {
+  return a === b || (
+    sameRequestFields(a, b) &&
+    sameRestBody(a.body, b.body) &&
+    sameAuthentication(a.authentication, b.authentication)
+  )
 }
 
 /** Compare edits with the saved snapshot to compute dirty state and pin edited preview tabs. */
 function contentDiffersFromSaved(tab: WorkbenchTab): boolean {
   const saved = tab.savedContent
   return (
-    tab.endpointUrl !== saved.endpointUrl ||
-    tab.query !== saved.query ||
-    tab.variables !== saved.variables ||
-    tab.method !== saved.method ||
+    !sameRequestFields(tab, saved) ||
     !sameRestBody(toRestBodyInput(tab.body), saved.body) ||
-    tab.preRequestScript !== saved.preRequestScript ||
-    tab.postResponseScript !== saved.postResponseScript ||
-    !sameHeaders(tab.headers, saved.headers) ||
-    !sameRouteParams(tab.routeParams, saved.routeParams) ||
     !sameAuthentication(toAuthenticationInput(tab.authorization), saved.authentication) ||
-    !sameGrpcCall(tab.grpc, saved.grpc) ||
-    (tab.protocol === 'websocket' && !sameWebSocketCall(tab.websocket, websocketOf(saved))) ||
     (tab.example !== undefined && !sameExampleResponse(tab.example.response, tab.example.savedResponse))
   )
 }

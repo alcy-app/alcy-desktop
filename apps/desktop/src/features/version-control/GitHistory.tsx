@@ -30,6 +30,7 @@ interface GitHistoryProps {
   state: GitStateDto
   /** Opens what an item changed; without it the items are only listed. */
   onReview?: (target: VersionReviewTarget) => void
+  onRestored: () => void
 }
 
 const LANE_WIDTH = 12
@@ -55,7 +56,7 @@ function GraphCell({ row, width }: { row: GraphRow; width: number }) {
  * Pages of up to 50 commits come from the backend on demand; a commit opens
  * to its files, each file to its changed items, with "restore this version".
  */
-export function GitHistory({ rootPath, vc, reloadKey, state, onReview }: GitHistoryProps) {
+export function GitHistory({ rootPath, vc, reloadKey, state, onReview, onRestored }: GitHistoryProps) {
   const { t, language } = useLanguage()
   const [open, setOpen] = useState(true)
   const [page, setPage] = useState<Page | null>(null)
@@ -136,7 +137,7 @@ export function GitHistory({ rootPath, vc, reloadKey, state, onReview }: GitHist
             </button>
             {isOpen && <ul className="vc-history-files">
               {commit.files.length === 0 && <li className="vc-muted">{t('vc.history.noFiles')}</li>}
-              {commit.files.map((file) => <CommitFile key={file} rootPath={rootPath} vc={vc} commit={commit.id} file={file} onReview={onReview} />)}
+              {commit.files.map((file) => <CommitFile key={file} rootPath={rootPath} vc={vc} commit={commit.id} file={file} onReview={onReview} onRestored={onRestored} />)}
             </ul>}
           </li>
         })}
@@ -146,7 +147,7 @@ export function GitHistory({ rootPath, vc, reloadKey, state, onReview }: GitHist
   </section>
 }
 
-function CommitFile({ rootPath, vc, commit, file, onReview }: { rootPath: string; vc: VersionControl; commit: string; file: string; onReview?: GitHistoryProps['onReview'] }) {
+function CommitFile({ rootPath, vc, commit, file, onReview, onRestored }: Pick<GitHistoryProps, 'rootPath' | 'vc' | 'onReview' | 'onRestored'> & { commit: string; file: string }) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(false)
   const [changes, setChanges] = useState<{ value: StructuredFileChangesDto | null; error: string | null } | null>(null)
@@ -167,10 +168,11 @@ function CommitFile({ rootPath, vc, commit, file, onReview }: { rootPath: string
 
   const restore = async () => {
     setConfirmRestore(false)
-    await vc.runGit(
+    const result = await vc.runGit(
       () => restoreGitFile(rootPath, commit, file),
       (value) => value.files,
     )
+    if (result.ok) onRestored()
   }
 
   return <li className="vc-history-file">

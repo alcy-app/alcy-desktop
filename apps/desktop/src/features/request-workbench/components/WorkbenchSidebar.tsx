@@ -195,6 +195,7 @@ interface WorkbenchSidebarProps {
     vc: VersionControl
     onOpenSettings: (category?: 'git') => void
     onReview: (target: VersionReviewTarget) => void
+    onCloseReview: () => void
     onPull: () => void
     onResolveConflict: (fileName: string, changes: StructuredFileChangesDto) => void
   }
@@ -352,7 +353,7 @@ export const WorkbenchSidebar = memo(function WorkbenchSidebar({
   const [contextMenu, setContextMenu] = useState<SidebarContextMenuState | null>(null)
   const activeTab = controlledActiveTab ?? internalActiveTab
   const setActiveTab = (tab: SidebarTab) => {
-    if (tab !== activeTab) logger.info('sidebar', `módulo: ${tab}`)
+    if (tab !== activeTab) logger.info('sidebar', `module: ${tab}`)
     setInternalActiveTab(tab)
     onActiveTabChange?.(tab)
   }
@@ -597,7 +598,7 @@ export const WorkbenchSidebar = memo(function WorkbenchSidebar({
             {visibleActiveTab === 'documents' && FEATURE_FLAGS.documents && documentsPanel}
             {visibleActiveTab === 'environments' && <EnvironmentsPanel {...environments} />}
             {visibleActiveTab === 'monitors' && FEATURE_FLAGS.valueMonitors && <ValueMonitorsPanel {...valueMonitors} />}
-            {visibleActiveTab === 'git' && isVersionControlEnabled() && <VersionControlPanel rootPath={versionControl.rootPath} vc={versionControl.vc} onOpenSettings={versionControl.onOpenSettings} onReview={versionControl.onReview} onPull={versionControl.onPull} onResolveConflict={versionControl.onResolveConflict} embedded />}
+            {visibleActiveTab === 'git' && isVersionControlEnabled() && <VersionControlPanel {...versionControl} embedded />}
             {EXTENSION_SIDEBAR_MODULES.map((module) => visibleActiveTab === module.id && <module.Panel key={module.id} />)}
             {visibleActiveTab === 'agent' && <div ref={agentSlotRef} className="agent-sidebar-slot" />}
           </div>

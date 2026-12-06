@@ -43,6 +43,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Na aba Scripts, rolar um script longo não esconde mais a escolha entre pré-requisição e pós-resposta nem a mensagem de erro: só o editor rola.
 - As descrições das sugestões de autocomplete nos scripts de pré-requisição e pós-resposta seguem o idioma da interface.
 - Nomes de variáveis, URLs e outros valores técnicos não recebem mais sublinhados do corretor ortográfico nos flows e nos editores de requisições, variáveis e mocks.
+- Descartar alterações no Git atualiza na hora as requisições que estão abertas em abas, sem precisar fechá-las e abri-las de novo; edições ainda não salvas são mantidas.
+- A aba de revisão do Git fecha sozinha depois de um commit, de um descarte, de restaurar uma versão do histórico ou de concluir ou cancelar uma mesclagem.
 
 ### Security
 

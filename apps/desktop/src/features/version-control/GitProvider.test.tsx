@@ -64,9 +64,9 @@ const conflict: FileStatusDto = { name: COLLECTIONS, state: 'conflict', localRev
 const onFilesChanged = vi.fn()
 const onOpenSettings = vi.fn()
 
-function Harness({ onReview }: { onReview?: (target: VersionReviewTarget) => void }) {
+function Harness({ onReview, onCloseReview }: { onReview?: (target: VersionReviewTarget) => void; onCloseReview?: () => void }) {
   const vc = useVersionControl(ROOT, onFilesChanged)
-  return <VersionControlPanel rootPath={ROOT} vc={vc} onOpenSettings={onOpenSettings} onReview={onReview} onPull={() => {}} onResolveConflict={() => {}} embedded />
+  return <VersionControlPanel rootPath={ROOT} vc={vc} onOpenSettings={onOpenSettings} onReview={onReview} onCloseReview={onCloseReview} onPull={() => {}} onResolveConflict={() => {}} embedded />
 }
 
 const commit = (id: string, summary: string, refs: string[] = []) => ({
@@ -226,10 +226,11 @@ describe('git in the workspace — branches', () => {
 
 describe('git in the workspace — pending merge', () => {
   it('replaces the commit with finishing the merge once conflicts are resolved', async () => {
+    const onCloseReview = vi.fn()
     git.getGitState.mockResolvedValue(state({ remote: URL, merge: { label: 'Bia', conflicts: [COLLECTIONS] } }))
     getVersionStatus.mockResolvedValue(status([conflict]))
     git.finishGitMerge.mockResolvedValue({ ok: true, value: { commitId: 'abc' } })
-    render(<Harness />)
+    render(<Harness onCloseReview={onCloseReview} />)
 
     expect(await screen.findByText('Mesclando alterações de Bia')).toBeInTheDocument()
     expect(await screen.findByText('1 arquivo(s) com conflito: resolva abaixo.')).toBeInTheDocument()
@@ -244,18 +245,21 @@ describe('git in the workspace — pending merge', () => {
     await waitFor(() => expect(finish).toBeEnabled())
     fireEvent.click(finish)
     await waitFor(() => expect(git.finishGitMerge).toHaveBeenCalledWith(ROOT, ''))
+    await waitFor(() => expect(onCloseReview).toHaveBeenCalledOnce())
   })
 
   it('cancels the merge after confirmation', async () => {
+    const onCloseReview = vi.fn()
     git.getGitState.mockResolvedValue(state({ merge: { label: 'feature', conflicts: [COLLECTIONS] } }))
     git.abortGitMerge.mockResolvedValue({ ok: true, value: { files: [COLLECTIONS] } })
-    render(<Harness />)
+    render(<Harness onCloseReview={onCloseReview} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Cancelar mesclagem' }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar mesclagem' }))
     await waitFor(() => expect(git.abortGitMerge).toHaveBeenCalledWith(ROOT))
     await waitFor(() => expect(onFilesChanged).toHaveBeenCalledWith([COLLECTIONS]))
+    await waitFor(() => expect(onCloseReview).toHaveBeenCalledOnce())
   })
 })
 
@@ -362,6 +366,7 @@ describe('git in the workspace — environments', () => {
 
 describe('git in the workspace — history', () => {
   it('pages, opens a commit per item and restores a file', async () => {
+    const onCloseReview = vi.fn()
     git.getGitHistory
       .mockResolvedValueOnce({ ok: true, value: { commits: [commit('a'.repeat(40), 'Merge changes from Bia', ['main', 'origin/main'])], nextOffset: 1 } })
       .mockResolvedValueOnce({ ok: true, value: { commits: [commit('b'.repeat(40), 'Initial workspace')], nextOffset: null } })
@@ -373,7 +378,7 @@ describe('git in the workspace — history', () => {
       },
     })
     git.restoreGitFile.mockResolvedValue({ ok: true, value: { files: [COLLECTIONS] } })
-    render(<Harness />)
+    render(<Harness onCloseReview={onCloseReview} />)
 
     expect(await screen.findByText('Merge changes from Bia')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Grafo' })).toHaveAttribute('aria-expanded', 'true')
@@ -394,6 +399,7 @@ describe('git in the workspace — history', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Restaurar esta versão' }))
     await waitFor(() => expect(git.restoreGitFile).toHaveBeenCalledWith(ROOT, 'b'.repeat(40), COLLECTIONS))
     await waitFor(() => expect(onFilesChanged).toHaveBeenCalledWith([COLLECTIONS]))
+    await waitFor(() => expect(onCloseReview).toHaveBeenCalledOnce())
   })
 })
 

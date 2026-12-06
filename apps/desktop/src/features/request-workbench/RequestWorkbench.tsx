@@ -2,7 +2,7 @@ import { useDocuments } from '../documents/use-documents'
 import { useFlowImport } from '../flows/use-flow-import'
 import { DocumentsPanel } from '../documents/DocumentsPanel'
 import type { SettingsCategory } from '../settings-menu/SettingsMenu'
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { WorkspaceDto } from '../../bindings/create-workspace'
 import type { ExecuteGraphqlRequestOutput } from '../../bindings/execute-graphql-request'
@@ -150,9 +150,9 @@ import type { ActiveComponentKind } from './history'
 import { useHistoryState } from './use-history-state'
 import { useOpenTabs } from './use-open-tabs'
 import type { OpenTabDescriptor } from './use-open-tabs'
-import { contentOf, isTabDirty, isTriedExampleTab, useWorkbenchState } from './use-workbench-state'
+import { contentOf, isTabDirty, isTriedExampleTab, sameRequestContent, useWorkbenchState } from './use-workbench-state'
 import { useTabSession } from './use-tab-session'
-import { findExample, findInheritedAuthentication, findNode, findRequest, findRequestPath } from './collection-tree'
+import { findExample, findInheritedAuthentication, findNode, findRequest, findRequestPath, sameExampleResponse } from './collection-tree'
 import type { RequestExample } from './collection-tree'
 import { exampleResponseFromExecution } from './example-response'
 import { ExampleResponsePanel } from './components/ExampleResponsePanel'
@@ -473,7 +473,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
   const clearCollectionsCommand = useCallback(() => setCollectionsCommand(null), [])
   const versionReviewTab = usePseudoTab<VersionReviewTarget>()
   const conflictTab = usePseudoTab<ConflictResolutionTarget>()
-  const { open: openVersionReview, deactivate: deactivateVersionReview } = versionReviewTab
+  const { open: openVersionReview, deactivate: deactivateVersionReview, close: closeVersionReview } = versionReviewTab
   const { open: openConflict, deactivate: deactivateConflict } = conflictTab
   const documentManager = useDocuments(workspace.rootPath, FEATURE_FLAGS.documents)
   const documentsPanel = useMemo(() => FEATURE_FLAGS.documents ? <DocumentsPanel manager={documentManager} /> : undefined, [documentManager])
@@ -774,7 +774,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     })
   }, [])
 
-  useEffect(() => {
+  const syncOpenRequestTabs = useEffectEvent(() => {
     for (const tab of workbench.tabs) {
       if (tab.example) {
         const owner = findExample(collections.collections, tab.example.exampleId)
@@ -782,8 +782,12 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
         if (!owner) {
           if (tab.dirty) workbench.detachRequest(tab.id)
           else openTabs.closeOpenTab(tab.id)
-        } else if (owner.example.name !== tab.name) {
-          workbench.renameTab(tab.id, owner.example.name)
+        } else {
+          const { name, content, response } = owner.example
+          if (name !== tab.name) workbench.renameTab(tab.id, name)
+          if (!sameRequestContent(tab.savedContent, content) || !sameExampleResponse(tab.example.savedResponse, response)) {
+            workbench.followSavedContent(tab.id, content, response)
+          }
         }
         continue
       }
@@ -791,11 +795,15 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
       const found = findRequest(collections.collections, tab.requestId)
       if (!found) {
         workbench.detachRequest(tab.id)
-      } else if (found.name !== tab.name) {
-        workbench.renameTab(tab.id, found.name)
+      } else {
+        if (found.name !== tab.name) workbench.renameTab(tab.id, found.name)
+        if (!sameRequestContent(tab.savedContent, found.content)) workbench.followSavedContent(tab.id, found.content)
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  })
+
+  useEffect(() => {
+    syncOpenRequestTabs()
   }, [collections.collections])
 
   // Wait for session restoration before showing the empty screen to avoid flashing on reopen.
@@ -1463,13 +1471,14 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
         deactivateConflict()
         openVersionReview(target)
       },
+      onCloseReview: closeVersionReview,
       onPull: () => setPullReviewOpen(true),
       onResolveConflict: (fileName: string, changes: StructuredFileChangesDto) => {
         deactivateVersionReview()
         openConflict({ fileName, changes })
       },
     }),
-    [workspace.rootPath, versionControl, deactivateConflict, openVersionReview, deactivateVersionReview, openConflict],
+    [workspace.rootPath, versionControl, deactivateConflict, openVersionReview, closeVersionReview, deactivateVersionReview, openConflict],
   )
   const openGeneralSettings = useCallback(() => {
     setSettingsCategory('general')

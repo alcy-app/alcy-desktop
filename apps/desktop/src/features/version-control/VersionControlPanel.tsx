@@ -50,6 +50,7 @@ interface VersionControlPanelProps {
   /** Opens the settings; `git` goes straight to the git author. */
   onOpenSettings: (category?: 'git') => void
   onReview?: (target: VersionReviewTarget) => void
+  onCloseReview?: () => void
   onPull: () => void
   onResolveConflict: (fileName: string, changes: StructuredFileChangesDto) => void
   embedded?: boolean
@@ -82,7 +83,7 @@ function LinkWorkspaceChooser({ vc }: { vc: VersionControl }) {
   />
 }
 
-function LinkedView({ rootPath, vc, onOpenSettings, onReview, onPull, onResolveConflict }: VersionControlPanelProps) {
+function LinkedView({ rootPath, vc, onOpenSettings, onReview, onCloseReview, onPull, onResolveConflict }: VersionControlPanelProps) {
   const { t } = useLanguage()
   const [detailEntries, setDetailEntries] = useState<Record<string, DetailEntry>>({})
   const [detailLoading, setDetailLoading] = useState<Set<string>>(new Set())
@@ -184,7 +185,14 @@ function LinkedView({ rootPath, vc, onOpenSettings, onReview, onPull, onResolveC
   // A pending git merge is finished from its banner, not with a commit.
   const merging = gitState?.merge != null
   const canPush = vc.stagedSelections.length > 0 && conflicts.length === 0 && vc.message.trim() !== '' && !working
-  const push = () => vc.push(vc.message, vc.stagedSelections)
+  const closeReview = () => {
+    setInlineReview(null)
+    onCloseReview?.()
+  }
+  const push = async () => {
+    const result = await vc.push(vc.message, vc.stagedSelections)
+    if (result.ok) closeReview()
+  }
   const toggleSection = (kind: CollapsibleSection) => setCollapsed((current) => {
     const next = new Set(current)
     if (next.has(kind)) next.delete(kind)
@@ -214,10 +222,11 @@ function LinkedView({ rootPath, vc, onOpenSettings, onReview, onPull, onResolveC
     vc.stageItem(detail, itemId, completeDetails)
   }
 
-  const confirmDiscard = () => {
+  const confirmDiscard = async () => {
     if (!pendingDiscard) return
     setPendingDiscard(null)
-    void vc.discard(pendingDiscard.fileName, pendingDiscard.itemIds, pendingDiscard.expectedLocalRevision)
+    const result = await vc.discard(pendingDiscard.fileName, pendingDiscard.itemIds, pendingDiscard.expectedLocalRevision)
+    if (result.ok) closeReview()
   }
   // Discarding during a pending merge would rewrite files the merge is about to commit.
   const onDiscard = merging ? undefined : setPendingDiscard
@@ -237,7 +246,7 @@ function LinkedView({ rootPath, vc, onOpenSettings, onReview, onPull, onResolveC
     <div className="vc-linked-body vc-linked-body--git">
       <div className="vc-linked-changes">
       {gitEntry?.error && <InlineAlert>{versionControlErrorMessage(gitEntry.error, t)}</InlineAlert>}
-      {gitState?.merge && <GitMergeBanner rootPath={rootPath} vc={vc} label={gitState.merge.label} />}
+      {gitState?.merge && <GitMergeBanner rootPath={rootPath} vc={vc} label={gitState.merge.label} onCompleted={closeReview} />}
       {!merging && <Input className="vc-commit-message" id="vc-commit-message" value={vc.message} aria-label={t('vc.commit.messageLabel')} placeholder={commitPlaceholder} disabled={working} onChange={(event) => vc.setMessage(event.target.value)} onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && canPush) void push() }} />}
       {!merging && <Button className="vc-primary-action" isLoading={vc.busy === 'push'} disabled={!canPush} onClick={() => void push()}><CheckIcon size={13} />{t('vc.action.commit')}</Button>}
 
@@ -266,11 +275,11 @@ function LinkedView({ rootPath, vc, onOpenSettings, onReview, onPull, onResolveC
         cancelLabel={t('vc.cancel')}
         closeAriaLabel={t('vc.cancel')}
         onCancel={() => setPendingDiscard(null)}
-        onConfirm={confirmDiscard}
+        onConfirm={() => void confirmDiscard()}
       />}
-      {inlineReview && <DiffView rootPath={rootPath} fileName={inlineReview.name} version={vc.files} remoteRevision={vc.files.find((file) => file.name === inlineReview.name)?.remoteRevision} direction={inlineReview.direction} onClose={() => setInlineReview(null)} />}
+      {inlineReview && <DiffView rootPath={rootPath} fileName={inlineReview.name} version={vc.files} remoteRevision={vc.files.find((file) => file.name === inlineReview.name)?.remoteRevision} direction={inlineReview.direction} onClose={closeReview} />}
       </div>
-      {gitState && <GitHistory rootPath={rootPath} vc={vc} state={gitState} onReview={onReview} reloadKey={`${vc.gitVersion}:${gitState.branch}:${vc.files.map((file) => `${file.name}:${file.remoteRevision ?? ''}`).join('|')}`} />}
+      {gitState && <GitHistory rootPath={rootPath} vc={vc} state={gitState} onReview={onReview} onRestored={closeReview} reloadKey={`${vc.gitVersion}:${gitState.branch}:${vc.files.map((file) => `${file.name}:${file.remoteRevision ?? ''}`).join('|')}`} />}
     </div>
   </div>
 }

@@ -206,6 +206,10 @@ vi.mock('./components/WorkbenchSidebar', async (importOriginal) => {
 })
 
 const getWorkspaceLink = vi.fn()
+const getVersionStatus = vi.fn()
+const getStructuredFileChanges = vi.fn()
+const discardChanges = vi.fn()
+const commitAndPush = vi.fn()
 // The Settings menu mounts the Git author section while the git flag is on.
 vi.mock('../../bindings/local-git', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -213,9 +217,29 @@ vi.mock('../../bindings/local-git', async (importOriginal) => ({
     ok: true,
     value: { system: { name: null, email: null }, overrides: { name: null, email: null }, effective: null },
   }),
+  getGitState: async () => ({
+    ok: true,
+    value: { branch: 'main', branches: ['main'], hasCommits: true, merge: null, remote: null, tracking: null },
+  }),
+  getGitHistory: async () => ({ ok: true, value: { commits: [], nextOffset: null } }),
 }))
 vi.mock('../../bindings/get-workspace-link', () => ({
   getWorkspaceLink: (...args: unknown[]) => getWorkspaceLink(...args),
+}))
+vi.mock('../../bindings/get-local-version-status', () => ({
+  getLocalVersionStatus: async () => ({ ok: true, value: [] }),
+}))
+vi.mock('../../bindings/get-version-status', () => ({
+  getVersionStatus: (...args: unknown[]) => getVersionStatus(...args),
+}))
+vi.mock('../../bindings/get-structured-file-changes', () => ({
+  getStructuredFileChanges: (...args: unknown[]) => getStructuredFileChanges(...args),
+}))
+vi.mock('../../bindings/discard-changes', () => ({
+  discardChanges: (...args: unknown[]) => discardChanges(...args),
+}))
+vi.mock('../../bindings/commit-and-push', () => ({
+  commitAndPush: (...args: unknown[]) => commitAndPush(...args),
 }))
 
 const listValueMonitors = vi.fn()
@@ -371,6 +395,10 @@ beforeEach(() => {
   featureFlags.webclientExport = true
   getWorkspaceLink.mockReset()
   getWorkspaceLink.mockResolvedValue({ ok: true, value: null })
+  getVersionStatus.mockReset()
+  getStructuredFileChanges.mockReset()
+  discardChanges.mockReset()
+  commitAndPush.mockReset()
   listValueMonitors.mockReset()
   listValueMonitors.mockResolvedValue({
     ok: true,
@@ -5169,6 +5197,100 @@ describe('RequestWorkbench', () => {
         ],
       },
     ],
+  })
+
+  function mockPendingGitChange() {
+    const fileName = 'alcy-collections.json'
+    const link = { includeEnvironments: false }
+    getWorkspaceLink.mockResolvedValue({ ok: true, value: link })
+    getVersionStatus.mockResolvedValue({
+      ok: true, value: { link, files: [{ name: fileName, state: 'localModified', localRevision: 'local' }] },
+    })
+    getStructuredFileChanges.mockResolvedValue({
+      ok: true,
+      value: {
+        name: fileName, localRevision: 'local', remoteRevision: 'committed', supportsPartial: true,
+        items: [{ id: 'request:request-1', parentId: null, label: 'Edited Ping', itemKind: 'request', changeKind: 'modified', fields: [], dependencies: [] }],
+      },
+    })
+    return { fileName, link }
+  }
+
+  async function openPendingGitReview() {
+    fireEvent.click(screen.getByRole('tab', { name: 'Controle de versão' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Expandir alterações de alcy-collections.json' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Edited Ping/ }))
+    return screen.findByRole('tab', { name: 'Edited Ping', selected: true })
+  }
+
+  it.each(['active', 'inactive', 'edited'] as const)('closes the Git review and syncs an open %s request tab after discard', async (tabState) => {
+    const { fileName, link } = mockPendingGitChange()
+    const committed = graphqlCollectionWithSavedRequest()
+    const request = committed.value[0].requests[0]
+    const local = graphqlCollectionWithSavedRequest()
+    local.value[0].requests[0] = { ...request, name: 'Edited Ping', body: 'query { localPing }' }
+
+    listCollections.mockResolvedValue(local)
+    discardChanges.mockImplementation(async () => {
+      listCollections.mockResolvedValue(committed)
+      getVersionStatus.mockResolvedValue({ ok: true, value: { link, files: [] } })
+      return { ok: true, value: { localFileChanged: true, localRevision: 'committed' } }
+    })
+
+    render()
+    fireEvent.click(await screen.findByRole('button', { name: 'Expandir Customer API' }))
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Collections' })).getByText('Edited Ping'))
+    const tab = screen.getByRole('tab', { name: 'Edited Ping', selected: true })
+    expect(queryEditorText()).toBe('query { localPing }')
+    if (tabState === 'edited') pasteIntoQueryEditor('query { draftPing }')
+    if (tabState === 'inactive') createRequestFromTabsBar('REST')
+
+    const reviewTab = await openPendingGitReview()
+    if (tabState === 'inactive') fireEvent.click(screen.getByRole('tab', { name: 'Nova requisição' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Descartar alterações de Edited Ping' }))
+    expect(reviewTab).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Descartar' }))
+
+    expect(await screen.findByRole('tab', { name: 'Ping', selected: tabState !== 'inactive' })).toBe(tab)
+    expect(reviewTab).not.toBeInTheDocument()
+    expect(discardChanges).toHaveBeenCalledWith('/workspace', expect.any(String), fileName, ['request:request-1'], 'local')
+    if (tabState === 'inactive') fireEvent.click(tab)
+    expect(queryEditorText()).toBe(tabState === 'edited' ? 'query { draftPing }' : request.body)
+    const dirtyDot = tab.parentElement?.querySelector('.rw-open-tab-dirty-dot')
+    if (tabState === 'edited') {
+      expect(dirtyDot).toHaveClass('rw-open-tab-dirty-dot--visible')
+      pasteIntoQueryEditor(request.body)
+    }
+    expect(dirtyDot).not.toHaveClass('rw-open-tab-dirty-dot--visible')
+    expect(saveCollections).not.toHaveBeenCalled()
+  })
+
+  it.each(['success', 'failure'] as const)('keeps a review tab open until a commit succeeds (%s)', async (outcome) => {
+    const { fileName, link } = mockPendingGitChange()
+    commitAndPush.mockImplementation(async () => {
+      if (outcome === 'failure') return { ok: false, error: { kind: 'network', message: 'offline' } }
+      getVersionStatus.mockResolvedValue({ ok: true, value: { link, files: [] } })
+      return { ok: true, value: { commitId: 'abc', pushed: [fileName] } }
+    })
+    listCollections.mockResolvedValue(graphqlCollectionWithSavedRequest())
+    render()
+    fireEvent.click(await screen.findByRole('button', { name: 'Expandir Customer API' }))
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Collections' })).getByText('Ping'))
+    const requestTab = screen.getByRole('tab', { name: 'Ping', selected: true })
+
+    const reviewTab = await openPendingGitReview()
+    fireEvent.click(screen.getByRole('button', { name: 'Preparar Edited Ping' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Mensagem do commit' }), { target: { value: 'Update Ping' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Commit' }))
+
+    if (outcome === 'success') {
+      await waitFor(() => expect(reviewTab).not.toBeInTheDocument())
+      expect(requestTab).toHaveAttribute('aria-selected', 'true')
+    } else {
+      expect(await screen.findByText('Falha de rede: offline')).toBeInTheDocument()
+      expect(reviewTab).toHaveAttribute('aria-selected', 'true')
+      expect(requestTab).toBeInTheDocument()
+    }
   })
 
   it('abre uma requisição GraphQL salva e carrega o schema sozinho, sem exigir "Carregar schema"', async () => {
