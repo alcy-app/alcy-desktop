@@ -675,8 +675,10 @@
   border-top: 0;
 }
 
-/* Constrain the Query panel to available height so the schema explorer and editor scroll independently. */
-.rw-request-pane > .rw-tabpanel--query {
+/* Constrain the Query panel to available height so the schema explorer and editor scroll independently.
+ * Scripts too: only the editor scrolls, keeping the pre/post selector and the error footer in view. */
+.rw-request-pane > .rw-tabpanel--query,
+.rw-request-pane > .rw-tabpanel--scripts {
   flex: 1 1 0;
 }
 
@@ -1745,6 +1747,7 @@
 }
 
 .rw-script-output {
+  flex-shrink: 0;
   max-height: 30%;
   overflow: auto;
   padding: 8px 10px;

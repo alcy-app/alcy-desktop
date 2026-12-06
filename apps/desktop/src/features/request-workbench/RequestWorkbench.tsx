@@ -2473,7 +2473,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
                       id={`tabpanel-${workbench.activeSection}`}
                       role="tabpanel"
                       aria-labelledby={`tab-${workbench.activeSection}`}
-                      className={`rw-tabpanel${workbench.activeSection === 'query' || workbench.activeSection === 'message' ? ` rw-tabpanel--${workbench.activeSection}` : ''} ui-tabpanel-motion`}
+                      className={`rw-tabpanel${workbench.activeSection === 'query' || workbench.activeSection === 'message' || workbench.activeSection === 'scripts' ? ` rw-tabpanel--${workbench.activeSection}` : ''} ui-tabpanel-motion`}
                     >
                       {workbench.activeSection === 'docs' && <DocsPanel state={requestDocs} />}
                       {workbench.activeSection === 'message' && workbench.protocol === 'websocket' && (
