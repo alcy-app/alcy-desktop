@@ -13,6 +13,7 @@ function renderPanel({ loadTesting = false, activeFlowId = null }: { loadTesting
   const onOpenFlow = vi.fn()
   const onRemoveFlow = vi.fn()
   const onAddFlowFromTemplate = vi.fn(() => 'template-flow')
+  const onDuplicateFlow = vi.fn(() => 'flow-copy')
   render(
     <FlowsPanel
       folders={[]}
@@ -28,12 +29,13 @@ function renderPanel({ loadTesting = false, activeFlowId = null }: { loadTesting
       onAddFlowFromTemplate={onAddFlowFromTemplate}
       onAddLoadFlow={loadTesting ? () => 'load-flow' : undefined}
       onRenameFlow={onRenameFlow}
+      onDuplicateFlow={onDuplicateFlow}
       onRemoveFlow={onRemoveFlow}
       onMoveFlow={vi.fn()}
       onOpenFlow={onOpenFlow}
     />,
   )
-  return { onRenameFlow, onOpenFlow, onRemoveFlow, onAddFlowFromTemplate }
+  return { onRenameFlow, onOpenFlow, onRemoveFlow, onAddFlowFromTemplate, onDuplicateFlow }
 }
 
 const flowItem = () => screen.getByText('Login').closest('button')!
@@ -159,6 +161,17 @@ describe('FlowsPanel', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remover' }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remover' }))
     expect(onRemoveFlow).toHaveBeenCalledWith('flow-1')
+  })
+
+  it('duplicates a flow from the row context menu and opens the copy', () => {
+    const { onDuplicateFlow, onOpenFlow } = renderPanel()
+
+    fireEvent.contextMenu(flowItem())
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicar' }))
+
+    expect(onDuplicateFlow).toHaveBeenCalledWith('flow-1')
+    expect(onOpenFlow).toHaveBeenCalledWith('flow-copy')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
   it('keeps the toolbar pinned outside the scrolling body that holds the list', () => {

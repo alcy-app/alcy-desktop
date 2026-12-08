@@ -1869,11 +1869,12 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
       onImportFlow: importFlowFile,
       importingFlow,
       onRenameFlow: flows.renameFlow,
+      onDuplicateFlow: flows.duplicateFlow,
       onRemoveFlow: handleRemoveFlow,
       onMoveFlow: flows.moveFlow,
       onOpenFlow: openFlow,
     }),
-    [workspace.rootPath, activeEnvironmentVariables, flows.flows, flows.folders, activeFlowId, flows.saveError, flows.addFolder, flows.renameFolder, flows.removeFolder, flows.moveFolder, flows.moveFlowToFolder, flows.addFlow, flows.addFlowFromTemplate, flows.addLoadFlow, flows.renameFlow, flows.moveFlow, handleRemoveFlow, openFlow, importFlowFile, importingFlow],
+    [workspace.rootPath, activeEnvironmentVariables, flows.flows, flows.folders, activeFlowId, flows.saveError, flows.addFolder, flows.renameFolder, flows.removeFolder, flows.moveFolder, flows.moveFlowToFolder, flows.addFlow, flows.addFlowFromTemplate, flows.addLoadFlow, flows.renameFlow, flows.duplicateFlow, flows.moveFlow, handleRemoveFlow, openFlow, importFlowFile, importingFlow],
   )
 
   const activeFlow =

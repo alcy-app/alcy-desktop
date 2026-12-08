@@ -160,6 +160,7 @@ interface FlowsPanelSlice {
   onImportFlow?: () => void
   importingFlow?: boolean
   onRenameFlow: (id: string, name: string) => void
+  onDuplicateFlow: (id: string) => string | undefined
   onRemoveFlow: (id: string) => void
   onMoveFlow: (draggedId: string, targetId: string, edge: SiblingEdge) => void
   onOpenFlow: (id: string) => void

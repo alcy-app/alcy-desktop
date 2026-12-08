@@ -42,6 +42,7 @@ interface FlowsPanelProps {
   onImportFlow?: () => void
   importingFlow?: boolean
   onRenameFlow: (id: string, name: string) => void
+  onDuplicateFlow?: (id: string) => string | undefined
   onRemoveFlow: (id: string) => void
   onMoveFlow: (draggedId: string, targetId: string, edge: SiblingEdge) => void
   onOpenFlow: (id: string) => void
@@ -77,7 +78,7 @@ function MoveFlowModal({ flow, folders, onMove, onCancel }: {
   )
 }
 
-export function FlowsPanel({ exportContext, flows, folders, activeFlowId = null, saveError, changeMarkers, onAddFlow, onAddFlowFromTemplate, onAddLoadFlow, onImportLoadTest, onImportFlow, importingFlow = false, onRenameFlow, onRemoveFlow, onMoveFlow, onOpenFlow, onAddFolder, onRenameFolder, onRemoveFolder, onMoveFolder, onMoveFlowToFolder }: FlowsPanelProps) {
+export function FlowsPanel({ exportContext, flows, folders, activeFlowId = null, saveError, changeMarkers, onAddFlow, onAddFlowFromTemplate, onAddLoadFlow, onImportLoadTest, onImportFlow, importingFlow = false, onRenameFlow, onDuplicateFlow, onRemoveFlow, onMoveFlow, onOpenFlow, onAddFolder, onRenameFolder, onRemoveFolder, onMoveFolder, onMoveFlowToFolder }: FlowsPanelProps) {
   const { t } = useLanguage()
   const { bindings: shortcutBindings } = useShortcuts()
   const [renamingKey, setRenamingKey] = useState<string | null>(null)
@@ -152,6 +153,11 @@ export function FlowsPanel({ exportContext, flows, folders, activeFlowId = null,
     setNameDraft(t(load ? 'flows.newLoadFlowName' : 'flows.newFlowName'))
     setRenamingKey(`flow:${id}`)
     setMenuOpenKey(null)
+  }
+  const duplicateFlow = (id: string) => {
+    setMenuOpenKey(null)
+    const copyId = onDuplicateFlow?.(id)
+    if (copyId) onOpenFlow(copyId)
   }
   const addFolder = () => {
     setMenuOpenKey(null)
@@ -259,6 +265,7 @@ export function FlowsPanel({ exportContext, flows, folders, activeFlowId = null,
                     const combo = comboFromEvent(event)
                     if (isShortcutFor(shortcutBindings, 'renameItem', combo)) { event.preventDefault(); rename(row) }
                     else if (isShortcutFor(shortcutBindings, 'deleteItem', combo)) { event.preventDefault(); setPendingRemove(row) }
+                    else if (kind === 'flow' && onDuplicateFlow && isShortcutFor(shortcutBindings, 'duplicateItem', combo)) { event.preventDefault(); duplicateFlow(item.id) }
                     else if (kind === 'folder' && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
                       event.preventDefault()
                       if (event.key === 'ArrowRight') expand(item.id)
@@ -283,6 +290,7 @@ export function FlowsPanel({ exportContext, flows, folders, activeFlowId = null,
                 {kind === 'folder' && onAddLoadFlow && <MenuItem label={t('flows.addLoadFlowAria')} onSelect={() => addFlow(item.id, true)} />}
                 {kind === 'folder' && <MenuItem label={t('flows.templates.menu')} onSelect={() => openTemplates(item.id)} />}
                 <MenuItem label={t('flows.renameMenuItem')} shortcutAction="renameItem" onSelect={() => rename(row)} />
+                {row.kind === 'flow' && onDuplicateFlow && <MenuItem label={t('flows.duplicateMenuItem')} shortcutAction="duplicateItem" onSelect={() => duplicateFlow(item.id)} />}
                 {row.kind === 'flow' && <MenuItem label={t('flows.moveToFolder')} onSelect={() => { setMovingFlow(row.item); setMenuOpenKey(null) }} />}
                 {row.kind === 'flow' && exportContext && <MenuItem label={t('flows.export.title')} onSelect={() => { setExportSource({ ...exportContext, flow: dtoFromFlow(row.item) }); setMenuOpenKey(null) }} />}
                 {row.kind === 'flow' && <MentionInChatMenuItem item={{ kind: 'flow', id: item.id, label }} onDone={() => setMenuOpenKey(null)} />}

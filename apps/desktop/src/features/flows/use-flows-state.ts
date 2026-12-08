@@ -164,6 +164,16 @@ export function createFlowFromRequests(name: string, requestIds: string[]): Flow
   return { ...flow, nodes: [...flow.nodes, ...chain.nodes], edges: chain.edges }
 }
 
+/** A copy keeps the whole graph: node ids are scoped to their flow, so only the flow gets a new id. */
+export function copyFlow(original: FlowState, name: string): FlowState {
+  const now = Date.now()
+  return { ...original, id: crypto.randomUUID(), name, createdAtMs: now, updatedAtMs: now }
+}
+
+function insertAfter<T>(items: T[], index: number, item: T): T[] {
+  return index < 0 ? [...items, item] : [...items.slice(0, index + 1), item, ...items.slice(index + 1)]
+}
+
 export function useFlowsState(workspaceRootPath: string, onSaved?: () => void) {
   const { t } = useLanguage()
   const [flows, setFlows] = useState<FlowState[]>([])
@@ -293,6 +303,16 @@ export function useFlowsState(workspaceRootPath: string, onSaved?: () => void) {
     setFlows((current) => [...current, flow])
     if (folderId) setFolders((current) => current.map((folder) => folder.id === folderId ? { ...folder, flowIds: [...folder.flowIds, flow.id] } : folder))
     return flow.id
+  }, [t])
+
+  /** Copy a flow right below the original, in the same folder, and return the copy's id. */
+  const duplicateFlow = useCallback((id: string) => {
+    const original = flowsRef.current.find((flow) => flow.id === id)
+    if (!original) return undefined
+    const copy = copyFlow(original, t('flows.copyName', { name: original.name || t('common.unnamed') }))
+    setFlows((current) => insertAfter(current, current.findIndex((flow) => flow.id === id), copy))
+    setFolders((current) => current.map((folder) => folder.flowIds.includes(id) ? { ...folder, flowIds: insertAfter(folder.flowIds, folder.flowIds.indexOf(id), copy.id) } : folder))
+    return copy.id
   }, [t])
 
   /** The backend already persisted the imported graph; add its canonical result without waiting for workspace reload. */
@@ -506,6 +526,7 @@ export function useFlowsState(workspaceRootPath: string, onSaved?: () => void) {
     addFlowFromRequests,
     addFlowFromTemplate,
     addImportedFlow,
+    duplicateFlow,
     importFlow,
     removeFlow,
     moveFlow,

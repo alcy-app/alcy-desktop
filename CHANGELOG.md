@@ -18,6 +18,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Copiar e colar na árvore de collections: Ctrl+C copia as pastas e requisições selecionadas e Ctrl+V cola uma cópia na collection ou pasta clicada.
 - Abas abertas também fecham com um clique da rodinha do mouse, com o mesmo aviso antes de descartar alterações não salvas.
 - "Duplicar aba" no menu de botão direito das abas de requisição: abre ao lado uma cópia com os dados atuais da requisição, como rascunho que não fica salvo em nenhuma collection.
+- "Duplicar" no menu de botão direito de flows e testes de carga na barra lateral: cria uma cópia logo abaixo do original, na mesma pasta, e a abre.
 - Colar um comando cURL, wget ou grpcurl na busca do botão "+" abre a requisição numa nova aba, ainda não salva.
 - **Servidor MCP local**: o Claude Code ou o Codex que você já usa no terminal pode agir no Alcy com a sua própria assinatura, sem chave de API. Ative em Configurações › Agente; as ações continuam pedindo sua aprovação no Alcy.
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyRequestContent } from '../request-workbench/collection-tree'
 import type { FlowNodeState } from './flows.types'
-import { createFlowFromRequests, createLoadFlow, dtoFromFlowNode, flowNodeFromDto, START_NODE_ID } from './use-flows-state'
+import { copyFlow, createFlowFromRequests, createLoadFlow, dtoFromFlowNode, flowNodeFromDto, START_NODE_ID } from './use-flows-state'
 
 describe('conversão de nodes para o DTO', () => {
   it('leva a requisição avulsa inteira no formato de uma requisição de coleção e volta igual', () => {
@@ -65,5 +65,19 @@ describe('createLoadFlow', () => {
       expect.objectContaining({ sourceNodeId: START_NODE_ID, targetNodeId: scenario.id }),
       expect.objectContaining({ sourceNodeId: scenario.id, targetNodeId: request.id, sourceHandle: 'iteration' }),
     ])
+  })
+})
+
+describe('copyFlow', () => {
+  it('keeps the graph and execution kind under a new id and name', () => {
+    const original = { ...createLoadFlow('Carga'), createdAtMs: 1, updatedAtMs: 1 }
+    const copy = copyFlow(original, 'Carga (cópia)')
+
+    expect(copy.id).not.toBe(original.id)
+    expect(copy.name).toBe('Carga (cópia)')
+    expect(copy.executionKind).toBe('load')
+    expect(copy.nodes).toEqual(original.nodes)
+    expect(copy.edges).toEqual(original.edges)
+    expect(copy.createdAtMs).toBeGreaterThan(1)
   })
 })

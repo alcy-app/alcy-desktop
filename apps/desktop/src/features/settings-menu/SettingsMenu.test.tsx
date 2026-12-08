@@ -784,7 +784,7 @@ describe('SettingsMenu — shortcuts', () => {
     expect(screen.getByRole('button', { name: 'Alterar atalho Ctrl+S de Salvar requisição' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Adicionar atalho para Salvar requisição' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Alterar atalho Ctrl+W de Fechar aba' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Alterar atalho Ctrl+D de Duplicar requisição selecionada' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Alterar atalho Ctrl+D de Duplicar item selecionado (collections e flows)' })).toBeVisible()
     expect(
       screen.getByRole('button', { name: 'Alterar atalho Delete de Remover item selecionado (collections, flows e monitores)' }),
     ).toBeVisible()
