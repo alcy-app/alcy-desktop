@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { CollectionRunOptionsDto, RunStepDto } from './execute-collection-run'
+import type { CollectionRunRequestBodyDto } from './get-collection-run-request-body'
 import type { FlowNodeOutputDto } from './get-flow-node-output'
 import type { HistoryError } from './list-history'
 
@@ -11,6 +12,8 @@ export interface CollectionRunPlanItemDto {
 }
 
 export type CollectionRunOutputDto = FlowNodeOutputDto & { iteration: number; position: number }
+
+export type CollectionRunRecordedRequestBodyDto = CollectionRunRequestBodyDto & { iteration: number; position: number }
 
 /** Um run do runner gravado no histórico. */
 export interface CollectionRunDetailDto {
@@ -26,6 +29,8 @@ export interface CollectionRunDetailDto {
   plan: CollectionRunPlanItemDto[]
   steps: RunStepDto[]
   outputs: CollectionRunOutputDto[]
+  /** Empty in runs recorded before sent bodies were kept. */
+  requestBodies: CollectionRunRecordedRequestBodyDto[]
 }
 
 export type GetCollectionRunHistoryResult =

@@ -223,6 +223,11 @@ export function RunnerConfigView({
             t('runner.settings.persistResponses.label'),
             t('runner.settings.persistResponses.hint'),
           )}
+          {booleanOption(
+            'persistRequestBodies',
+            t('runner.settings.persistRequestBodies.label'),
+            t('runner.settings.persistRequestBodies.hint'),
+          )}
           {booleanOption('disableLogs', t('runner.settings.disableLogs.label'))}
           {booleanOption('saveToHistory', t('runner.settings.saveToHistory.label'), t('runner.settings.saveToHistory.hint'))}
         </SettingsCard>

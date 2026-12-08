@@ -54,6 +54,7 @@ function step(position: number, overrides: Partial<RunStepDto> = {}): RunStepDto
     tests: [],
     logs: [],
     hasOutput: false,
+    hasRequestBody: false,
     ...overrides,
   }
 }
@@ -145,6 +146,7 @@ describe('CollectionRunner execution', () => {
 
     fireEvent.change(screen.getByLabelText('Delay'), { target: { value: '250' } })
     fireEvent.click(screen.getByText('Parar no primeiro erro'))
+    fireEvent.click(screen.getByText('Guardar corpo das requisições'))
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Executar \(2\)/ }))
     })
@@ -156,7 +158,14 @@ describe('CollectionRunner execution', () => {
       scopeName: 'Loja',
       requestIds: ['login', 'products'],
       dataFilePath: null,
-      options: { iterations: 1, delayMs: 250, stopOnError: true, httpErrorsFail: true, saveToHistory: true },
+      options: {
+        iterations: 1,
+        delayMs: 250,
+        stopOnError: true,
+        httpErrorsFail: true,
+        persistRequestBodies: true,
+        saveToHistory: true,
+      },
     })
     expect(screen.getByRole('button', { name: /Cancelar/ })).toBeInTheDocument()
 
@@ -228,6 +237,7 @@ describe('CollectionRunner historical reports', () => {
         keepVariableValues: true,
         shareCookies: true,
         persistResponses: true,
+        persistRequestBodies: false,
         disableLogs: false,
         dataFileName: 'usuarios.csv',
       },
@@ -237,6 +247,7 @@ describe('CollectionRunner historical reports', () => {
       ],
       steps: [step(0, { outcome: 'error', statusCode: null, errorMessage: 'falha de rede: recusada' })],
       outputs: [],
+      requestBodies: [],
     }
     renderRunner({ id: 'runner-run:run-1', label: 'Runner · Loja', scopeId: null, report })
 
@@ -251,6 +262,40 @@ describe('CollectionRunner historical reports', () => {
     expect(screen.getByText('usuarios.csv')).toBeInTheDocument()
     expect(screen.getByText('Staging')).toBeInTheDocument()
     expect(executeCollectionRun).not.toHaveBeenCalled()
+  })
+
+  it('shows the request body a saved run kept', async () => {
+    const report: CollectionRunDetailDto = {
+      id: 'run-3',
+      scopeName: 'Loja',
+      environmentName: null,
+      startedAtMs: 0,
+      finishedAtMs: 10,
+      cancelled: false,
+      stoppedOnError: false,
+      iterations: 1,
+      options: {
+        iterations: 1,
+        delayMs: 0,
+        stopOnError: false,
+        httpErrorsFail: true,
+        keepVariableValues: true,
+        shareCookies: true,
+        persistResponses: false,
+        persistRequestBodies: true,
+        disableLogs: false,
+        dataFileName: null,
+      },
+      plan: [],
+      steps: [step(0, { hasRequestBody: true })],
+      outputs: [],
+      requestBodies: [{ iteration: 0, position: 0, body: '{"user":"ana"}', sizeBytes: 14, truncated: false }],
+    }
+    renderRunner({ id: 'runner-run:run-3', label: 'Runner · Loja', scopeId: null, report })
+
+    expect(screen.getByText('Corpo da requisição')).toBeInTheDocument()
+    expect(await screen.findByText(/"user": "ana"/)).toBeInTheDocument()
+    expect(screen.getByText('Resposta não guardada.')).toBeInTheDocument()
   })
 
   it('exports the report in the selected format', async () => {
@@ -271,12 +316,14 @@ describe('CollectionRunner historical reports', () => {
         keepVariableValues: true,
         shareCookies: true,
         persistResponses: true,
+        persistRequestBodies: false,
         disableLogs: false,
         dataFileName: null,
       },
       plan: [],
       steps: [step(0)],
       outputs: [],
+      requestBodies: [],
     }
     renderRunner({ id: 'runner-run:run-2', label: 'Runner · Loja', scopeId: null, report })
 

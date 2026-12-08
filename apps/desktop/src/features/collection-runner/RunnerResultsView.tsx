@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { CollectionRunRequestBodyDto } from '../../bindings/get-collection-run-request-body'
 import type { FlowNodeOutputDto } from '../../bindings/get-flow-node-output'
 import { useLanguage } from '../../shared/i18n/use-language'
 import { SegmentedControl } from '../../shared/ui/SegmentedControl'
@@ -13,9 +14,13 @@ import { MethodBadge } from './MethodBadge'
 /** Busca a resposta guardada de uma requisição (ao vivo ou do histórico). */
 export type LoadStepOutput = (step: RunRow) => Promise<FlowNodeOutputDto | null>
 
+/** Fetches the body a request sent, when it was kept (live or from history). */
+export type LoadStepRequestBody = (step: RunRow) => Promise<CollectionRunRequestBodyDto | null>
+
 interface RunnerResultsViewProps {
   state: CollectionRunState
   loadOutput: LoadStepOutput
+  loadRequestBody: LoadStepRequestBody
   /** Ambiente usado no run, quando conhecido (o histórico não o guarda). */
   environmentName?: string | null
   dataFileName?: string | null
@@ -39,7 +44,13 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-export function RunnerResultsView({ state, loadOutput, environmentName, dataFileName }: RunnerResultsViewProps) {
+export function RunnerResultsView({
+  state,
+  loadOutput,
+  loadRequestBody,
+  environmentName,
+  dataFileName,
+}: RunnerResultsViewProps) {
   const { t } = useLanguage()
   const [filter, setFilter] = useState<StepFilter>('all')
   const [iteration, setIteration] = useState<number | null>(null)
@@ -130,6 +141,7 @@ export function RunnerResultsView({ state, loadOutput, environmentName, dataFile
               key={stepKey(selected)}
               step={selected}
               loadOutput={loadOutput}
+              loadRequestBody={loadRequestBody}
               showIteration={state.iterations > 1}
             />
           ) : (
@@ -320,19 +332,44 @@ type OutputState =
   | { status: 'ready'; output: FlowNodeOutputDto | null }
   | { status: 'error' }
 
+type RequestBodyState =
+  | { status: 'loading' }
+  | { status: 'ready'; body: CollectionRunRequestBodyDto | null }
+  | { status: 'error' }
+
 function StepDetail({
   step,
   loadOutput,
+  loadRequestBody,
   showIteration,
 }: {
   step: RunRow
   loadOutput: LoadStepOutput
+  loadRequestBody: LoadStepRequestBody
   showIteration: boolean
 }) {
   const { t } = useLanguage()
   const [output, setOutput] = useState<OutputState>(() =>
     step.hasOutput ? { status: 'loading' } : { status: 'ready', output: null },
   )
+  const [requestBody, setRequestBody] = useState<RequestBodyState>(() =>
+    step.hasRequestBody ? { status: 'loading' } : { status: 'ready', body: null },
+  )
+
+  useEffect(() => {
+    if (!step.hasRequestBody) return
+    let cancelled = false
+    loadRequestBody(step)
+      .then((body) => {
+        if (!cancelled) setRequestBody({ status: 'ready', body })
+      })
+      .catch(() => {
+        if (!cancelled) setRequestBody({ status: 'error' })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [step, loadRequestBody])
 
   useEffect(() => {
     if (!step.hasOutput) return
@@ -442,6 +479,13 @@ function StepDetail({
         </section>
       )}
 
+      {step.hasRequestBody && (
+        <section className="runner-detail-section">
+          <h4>{t('runner.detail.requestBody')}</h4>
+          <StepRequestBody state={requestBody} />
+        </section>
+      )}
+
       <section className="runner-detail-section">
         <h4>{t('runner.detail.response')}</h4>
         <StepOutput state={output} />
@@ -456,6 +500,29 @@ function prettyBody(body: string): string {
   } catch {
     return body
   }
+}
+
+function StepRequestBody({ state }: { state: RequestBodyState }) {
+  const { t } = useLanguage()
+  if (state.status === 'loading') {
+    return (
+      <p className="runner-muted">
+        <Spinner size={11} /> {t('runner.detail.requestBodyLoading')}
+      </p>
+    )
+  }
+  if (state.status === 'error' || state.body === null) {
+    return <p className="runner-muted">{t('runner.detail.requestBodyUnavailable')}</p>
+  }
+  const { body } = state
+  return (
+    <div className="runner-output">
+      <pre className="runner-detail-pre runner-output-body">{prettyBody(body.body)}</pre>
+      {body.truncated && (
+        <p className="runner-muted">{t('runner.detail.requestBodyTruncated', { size: formatSize(body.sizeBytes) })}</p>
+      )}
+    </div>
+  )
 }
 
 function StepOutput({ state }: { state: OutputState }) {

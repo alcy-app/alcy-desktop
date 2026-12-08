@@ -189,6 +189,24 @@ pub fn resolve_template_for_display(template: &str, variables: &[EnvironmentVari
         .unwrap_or_else(|_| template.to_string())
 }
 
+/// Like [`resolve_template_for_display`], but substituted values are kept
+/// whole: a request body must read as it was sent, secrets aside.
+pub(crate) fn resolve_body_for_display(
+    template: &str,
+    variables: &[EnvironmentVariable],
+) -> String {
+    resolve_for_display_with_policy(
+        template,
+        variables,
+        &NodeRunHistory::new(),
+        &HashSet::new(),
+        usize::MAX,
+        MissingVariables::Preserve,
+    )
+    .map(|resolved| resolved.text)
+    .unwrap_or_else(|_| template.to_string())
+}
+
 /// Request history keeps unresolved environment placeholders without losing
 /// substitutions or sensitive value masking for the variables that do resolve.
 pub(crate) fn resolve_request_for_display(

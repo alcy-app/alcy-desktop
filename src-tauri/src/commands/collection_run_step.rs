@@ -5,7 +5,8 @@ use std::sync::Mutex;
 
 use alcy_app::{
     CollectionRunStep, NodeRunHistory, RequestExecutor, RunIteration, StepResult,
-    resolve_request_variables, resolve_template_for_display, step_variables,
+    request_body_for_display, resolve_request_variables, resolve_template_for_display,
+    step_variables,
 };
 use alcy_domain::{
     EnvironmentVariable, ExecutionError, Request, RunTestResult, ScopedVariableChange,
@@ -95,6 +96,7 @@ impl CollectionRunStep for CollectionRunStepExecutor<'_> {
             return failed(
                 scripted.method,
                 String::new(),
+                None,
                 script_failure(error),
                 effects,
             );
@@ -104,7 +106,7 @@ impl CollectionRunStep for CollectionRunStepExecutor<'_> {
             Ok(effective) => effective,
             Err(error) => {
                 self.commit_runtime(&effects);
-                return failed(scripted.method, String::new(), error, effects);
+                return failed(scripted.method, String::new(), None, error, effects);
             }
         };
         // Iteration data overrides locals except names just written to environment by the current pre-script.
@@ -122,6 +124,7 @@ impl CollectionRunStep for CollectionRunStepExecutor<'_> {
         let current_variables = step_variables(&domain_variables(&environment), &scopes, &data);
         let resolved_url =
             resolve_template_for_display(effective.endpoint.url(), &current_variables);
+        let request_body = request_body_for_display(&effective, &current_variables);
         let mut resolved = match resolve_request_variables(
             &effective,
             &current_variables,
@@ -134,6 +137,7 @@ impl CollectionRunStep for CollectionRunStepExecutor<'_> {
                 return failed(
                     scripted.method,
                     resolved_url,
+                    request_body,
                     ExecutionError::InvalidRequest(error.to_string()),
                     effects,
                 );
@@ -150,7 +154,7 @@ impl CollectionRunStep for CollectionRunStepExecutor<'_> {
             Ok(response) => response,
             Err(error) => {
                 self.commit_runtime(&effects);
-                return failed(scripted.method, resolved_url, error, effects);
+                return failed(scripted.method, resolved_url, request_body, error, effects);
             }
         };
         if request.document.protocol != alcy_domain::ProtocolId::Grpc
@@ -177,6 +181,7 @@ impl CollectionRunStep for CollectionRunStepExecutor<'_> {
         StepResult {
             method: scripted.method,
             resolved_url,
+            request_body,
             response: Ok(response),
             environment_changes,
             scoped_changes,
@@ -190,6 +195,7 @@ impl CollectionRunStep for CollectionRunStepExecutor<'_> {
 fn failed(
     method: String,
     resolved_url: String,
+    request_body: Option<String>,
     error: ExecutionError,
     effects: ScriptEffects,
 ) -> StepResult {
@@ -197,6 +203,7 @@ fn failed(
     StepResult {
         method,
         resolved_url,
+        request_body,
         response: Err(error),
         environment_changes,
         scoped_changes,
@@ -310,5 +317,6 @@ mod tests {
             result.environment_changes,
             vec![("a".to_string(), Some("1".to_string()))]
         );
+        assert_eq!(result.request_body.as_deref(), Some("{\n  \"a\": 1\n}"));
     }
 }

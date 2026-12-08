@@ -29,6 +29,7 @@ function step(position: number, overrides: Partial<RunStepDto> = {}): RunStepDto
     tests: [],
     logs: [],
     hasOutput: true,
+    hasRequestBody: false,
     ...overrides,
   }
 }
@@ -190,12 +191,14 @@ describe('runStateFromDetail', () => {
         keepVariableValues: true,
         shareCookies: true,
         persistResponses: true,
+        persistRequestBodies: false,
         disableLogs: false,
         dataFileName: null,
       },
       plan: [{ requestId: 'r0', name: 'Req', protocol: 'rest', method: 'get' }],
       steps: [step(0)],
       outputs: [],
+      requestBodies: [],
     })
 
     expect(state).toMatchObject({ phase: 'finished', iterations: 2, requestsPerIteration: 1, finishedAtMs: 9 })

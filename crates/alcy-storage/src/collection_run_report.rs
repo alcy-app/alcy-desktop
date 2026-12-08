@@ -7,8 +7,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 
 use crate::collection_run_history_store::{
-    CollectionRunRecord, CollectionRunStatus, RecordedPlanItem, RecordedRunStep,
-    RecordedStepOutcome, RecordedStepOutput, RecordedTest,
+    CollectionRunRecord, CollectionRunStatus, RecordedPlanItem, RecordedRequestBody,
+    RecordedRunStep, RecordedStepOutcome, RecordedStepOutput, RecordedTest,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +79,7 @@ struct Row<'a> {
     step: Option<&'a RecordedRunStep>,
     plan: Option<&'a RecordedPlanItem>,
     output: Option<&'a RecordedStepOutput>,
+    request_body: Option<&'a RecordedRequestBody>,
     outcome: RowOutcome,
 }
 
@@ -121,6 +122,12 @@ fn report_rows(record: &CollectionRunRecord) -> Vec<Row<'_>> {
             .iter()
             .find(|output| output.iteration == iteration && output.position == position)
     };
+    let request_body_for = |iteration: u32, position: usize| {
+        record
+            .request_bodies
+            .iter()
+            .find(|body| body.iteration == iteration && body.position == position)
+    };
     let row_for_step = |step: &'_ RecordedRunStep| -> RowOutcome {
         match step.outcome {
             RecordedStepOutcome::Passed => RowOutcome::Passed,
@@ -139,6 +146,7 @@ fn report_rows(record: &CollectionRunRecord) -> Vec<Row<'_>> {
                 step: Some(step),
                 plan: None,
                 output: output_for(step.iteration, step.position),
+                request_body: request_body_for(step.iteration, step.position),
                 outcome: row_for_step(step),
             })
             .collect();
@@ -157,6 +165,7 @@ fn report_rows(record: &CollectionRunRecord) -> Vec<Row<'_>> {
                 step,
                 plan: Some(plan),
                 output: output_for(iteration, position),
+                request_body: request_body_for(iteration, position),
                 outcome: step.map(row_for_step).unwrap_or(RowOutcome::Skipped),
             });
         }
@@ -296,6 +305,11 @@ fn render_json(record: &CollectionRunRecord, rows: &[Row<'_>], context: &ReportC
                             "message": test.message,
                         })).collect::<Vec<_>>(),
                         "logs": step.map(|s| s.logs.clone()).unwrap_or_default(),
+                        "requestBody": row.request_body.map(|body| json!({
+                            "body": body.body,
+                            "sizeBytes": body.size_bytes,
+                            "truncated": body.truncated,
+                        })),
                         "response": row.output.map(|output| json!({
                             "headers": output.headers.iter()
                                 .map(|(name, value)| json!({ "name": name, "value": value }))
@@ -493,6 +507,7 @@ struct Labels {
     logs: &'static str,
     response_headers: &'static str,
     response_body: &'static str,
+    request_body: &'static str,
     not_kept: &'static str,
     truncated: &'static str,
     binary: &'static str,
@@ -535,6 +550,7 @@ const PT_BR: Labels = Labels {
     logs: "Logs",
     response_headers: "Headers da resposta",
     response_body: "Corpo da resposta",
+    request_body: "Corpo da requisição",
     not_kept: "Resposta não guardada.",
     truncated: "Truncada",
     binary: "Resposta binária.",
@@ -577,6 +593,7 @@ const EN: Labels = Labels {
     logs: "Logs",
     response_headers: "Response headers",
     response_body: "Response body",
+    request_body: "Request body",
     not_kept: "Response not kept.",
     truncated: "Truncated",
     binary: "Binary response.",
@@ -869,6 +886,21 @@ fn render_html_row(row: &Row<'_>, l: &Labels) -> String {
         ));
     }
 
+    if let Some(body) = row.request_body {
+        out.push_str(&format!(
+            "<h3>{}</h3>\n<pre>{}</pre>\n",
+            l.request_body,
+            html_escape(&pretty_body(&body.body))
+        ));
+        if body.truncated {
+            out.push_str(&format!(
+                "<p class=\"muted\">{} ({})</p>\n",
+                l.truncated,
+                format_size(body.size_bytes)
+            ));
+        }
+    }
+
     match row.output {
         None => out.push_str(&format!(
             "<h3>{}</h3>\n<p class=\"muted\">{}</p>\n",
@@ -1056,6 +1088,7 @@ mod tests {
                 keep_variable_values: true,
                 share_cookies: true,
                 persist_responses: true,
+                persist_request_bodies: true,
                 disable_logs: false,
                 data_file_name: None,
             },
@@ -1086,6 +1119,13 @@ mod tests {
                 headers: vec![("content-type".to_string(), "application/json".to_string())],
                 body: "{\"ok\":true}".to_string(),
                 base64: false,
+                truncated: false,
+            }],
+            request_bodies: vec![RecordedRequestBody {
+                iteration: 0,
+                position: 0,
+                body: "{\"name\":\"<ana>\"}".to_string(),
+                size_bytes: 16,
                 truncated: false,
             }],
         }
@@ -1137,6 +1177,14 @@ mod tests {
             json["iterations"][0]["results"][0]["response"]["body"],
             "{\"ok\":true}"
         );
+        assert_eq!(
+            json["iterations"][0]["results"][0]["requestBody"]["body"],
+            "{\"name\":\"<ana>\"}"
+        );
+        assert_eq!(
+            json["iterations"][0]["results"][1]["requestBody"],
+            Value::Null
+        );
         assert_eq!(json["iterations"][1]["results"][1]["outcome"], "skipped");
         assert_eq!(json["options"]["stopOnError"], true);
     }
@@ -1175,6 +1223,8 @@ mod tests {
         assert!(html.contains("Puladas <b>2</b>"));
         assert!(html.contains("Interrompido"));
         assert!(html.contains("&quot;ok&quot;: true"));
+        assert!(html.contains("<h3>Corpo da requisição</h3>"));
+        assert!(html.contains("&quot;name&quot;: &quot;&lt;ana&gt;&quot;"));
         assert!(html.contains("Não executada"));
         assert!(html.contains("<h2>Iteração 2</h2>"));
     }

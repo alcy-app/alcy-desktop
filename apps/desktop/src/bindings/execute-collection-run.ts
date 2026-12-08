@@ -12,6 +12,8 @@ export interface CollectionRunOptionsDto {
   keepVariableValues: boolean
   shareCookies: boolean
   persistResponses: boolean
+  /** Keep the body each request sent, fetched with `getCollectionRunRequestBody`. */
+  persistRequestBodies: boolean
   saveToHistory: boolean
   /** Só apresentação: omite os logs de script dos eventos e do histórico. */
   disableLogs: boolean
@@ -53,6 +55,8 @@ export interface RunStepDto {
   logs: string[]
   /** A resposta foi guardada e pode ser buscada sob demanda. */
   hasOutput: boolean
+  /** O corpo enviado foi guardado e pode ser buscado sob demanda. */
+  hasRequestBody: boolean
   /** Why the request's scripts did not run (spec 0162); live runs only. */
   scriptsSkipped?: ScriptsSkipReason
 }

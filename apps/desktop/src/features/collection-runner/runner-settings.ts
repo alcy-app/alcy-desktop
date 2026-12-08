@@ -12,6 +12,7 @@ export interface RunnerSettings {
   keepVariableValues: boolean
   shareCookies: boolean
   persistResponses: boolean
+  persistRequestBodies: boolean
   saveToHistory: boolean
   disableLogs: boolean
 }
@@ -24,6 +25,7 @@ export const DEFAULT_RUNNER_SETTINGS: RunnerSettings = {
   keepVariableValues: true,
   shareCookies: true,
   persistResponses: true,
+  persistRequestBodies: false,
   saveToHistory: true,
   disableLogs: false,
 }
@@ -47,8 +49,16 @@ export function toRunOptions(settings: RunnerSettings): CollectionRunOptionsDto 
   const iterations = parseIterations(settings.iterations)
   const delayMs = parseDelay(settings.delayMs)
   if (iterations === null || delayMs === null) return null
-  const { stopOnError, httpErrorsFail, keepVariableValues, shareCookies, persistResponses, saveToHistory, disableLogs } =
-    settings
+  const {
+    stopOnError,
+    httpErrorsFail,
+    keepVariableValues,
+    shareCookies,
+    persistResponses,
+    persistRequestBodies,
+    saveToHistory,
+    disableLogs,
+  } = settings
   return {
     iterations,
     delayMs,
@@ -57,6 +67,7 @@ export function toRunOptions(settings: RunnerSettings): CollectionRunOptionsDto 
     keepVariableValues,
     shareCookies,
     persistResponses,
+    persistRequestBodies,
     saveToHistory,
     disableLogs,
   }

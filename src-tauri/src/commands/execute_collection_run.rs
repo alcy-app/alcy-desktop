@@ -18,7 +18,8 @@ use alcy_graphql::ReqwestGraphqlExecutor;
 use alcy_rest::ReqwestRestExecutor;
 use alcy_storage::{
     CollectionRunHistoryStore, CollectionRunRecord, CollectionsStore, RecordedPlanItem,
-    RecordedRunOptions, RecordedRunStep, RecordedStepOutcome, RecordedStepOutput, RecordedTest,
+    RecordedRequestBody, RecordedRunOptions, RecordedRunStep, RecordedStepOutcome,
+    RecordedStepOutput, RecordedTest,
 };
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
@@ -30,13 +31,14 @@ use crate::commands::environments::EnvironmentVariableDto;
 use crate::commands::execute_graphql_request::{ResponseBodyEncodingOutput, ResponseHeaderOutput};
 use crate::commands::execute_rest_request::HttpMethodInput;
 use crate::commands::flow_execution_registry::{FlowExecutionRegistry, WatchCancellation};
-use crate::commands::flow_run_outputs::FlowNodeOutput;
+use crate::commands::flow_run_outputs::{FlowNodeOutput, MAX_STORED_BODY_BYTES};
 use crate::commands::general_settings::{HistoryPreferences, HistoryPreferencesState};
 use crate::commands::picked_paths::{NOT_PICKED_MESSAGE, PickedPaths};
 use crate::commands::protocol_dispatching_executor::ProtocolDispatchingExecutor;
+use crate::commands::response_body_cache::char_boundary_window;
 use crate::commands::scripting::{EnvironmentChangeOutput, ScopedChangeOutput, ScriptTestOutput};
 
-/// Total retained body budget per run. Individual bodies are already capped at 256 KiB; omit later bodies when iterations exhaust the total.
+/// Total retained body budget per run, sent and received bodies together. Individual bodies are already capped at 256 KiB; omit later bodies when iterations exhaust the total.
 pub const MAX_RUN_OUTPUT_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -49,6 +51,9 @@ pub struct CollectionRunOptionsInput {
     pub keep_variable_values: bool,
     pub share_cookies: bool,
     pub persist_responses: bool,
+    /// Keep the body each request sent; absent in older callers.
+    #[serde(default)]
+    pub persist_request_bodies: bool,
     pub save_to_history: bool,
     /// Presentation only: omit script logs from events/history.
     pub disable_logs: bool,
@@ -135,6 +140,8 @@ pub struct RunStepDto {
     pub logs: Vec<String>,
     /// `true` quando a resposta foi guardada e pode ser buscada.
     pub has_output: bool,
+    /// The sent body was kept and can be fetched.
+    pub has_request_body: bool,
     /// Why the request's scripts did not run (`workspace` or `collection`,
     /// spec 0162). Live runs only: run history does not keep it.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -201,6 +208,7 @@ pub struct CollectionRunOutputs {
 struct OutputsState {
     run_id: Option<String>,
     outputs: HashMap<(u32, usize), FlowNodeOutput>,
+    request_bodies: HashMap<(u32, usize), CollectionRunRequestBodyDto>,
     stored_bytes: usize,
     /// Last completed run without bodies, retained separately for reports even with history disabled.
     record: Option<CollectionRunRecord>,
@@ -211,6 +219,7 @@ impl CollectionRunOutputs {
         let mut state = self.lock();
         state.run_id = Some(run_id.to_string());
         state.outputs.clear();
+        state.request_bodies.clear();
         state.stored_bytes = 0;
         state.record = None;
     }
@@ -220,12 +229,13 @@ impl CollectionRunOutputs {
         if state.run_id.as_deref() == Some(record.id.as_str()) {
             state.record = Some(CollectionRunRecord {
                 outputs: Vec::new(),
+                request_bodies: Vec::new(),
                 ..record
             });
         }
     }
 
-    /// Complete latest run including responses when the run ID matches.
+    /// Complete latest run including responses and sent bodies when the run ID matches.
     pub fn record(&self, run_id: &str) -> Option<CollectionRunRecord> {
         let record = {
             let state = self.lock();
@@ -236,7 +246,12 @@ impl CollectionRunOutputs {
             .into_iter()
             .map(|(key, output)| recorded_output(key, output))
             .collect();
-        Some(CollectionRunRecord { outputs, ..record })
+        let request_bodies = self.all_request_bodies(run_id);
+        Some(CollectionRunRecord {
+            outputs,
+            request_bodies,
+            ..record
+        })
     }
 
     /// False when output was omitted, replaced by another run, or over budget.
@@ -258,6 +273,68 @@ impl CollectionRunOutputs {
         state.stored_bytes += output.body.len();
         state.outputs.insert((iteration, position), output);
         true
+    }
+
+    /// Keep the body a step sent, capped like a response body; false when
+    /// replaced by another run or over budget.
+    pub fn store_request_body(
+        &self,
+        run_id: &str,
+        iteration: u32,
+        position: usize,
+        body: &str,
+    ) -> bool {
+        let mut state = self.lock();
+        if state.run_id.as_deref() != Some(run_id) {
+            return false;
+        }
+        let (window, next) = char_boundary_window(body, 0, MAX_STORED_BODY_BYTES);
+        if state.stored_bytes + window.len() > MAX_RUN_OUTPUT_BYTES {
+            return false;
+        }
+        state.stored_bytes += window.len();
+        state.request_bodies.insert(
+            (iteration, position),
+            CollectionRunRequestBodyDto {
+                body: window.to_string(),
+                size_bytes: body.len(),
+                truncated: next.is_some(),
+            },
+        );
+        true
+    }
+
+    pub fn get_request_body(
+        &self,
+        run_id: &str,
+        iteration: u32,
+        position: usize,
+    ) -> Option<CollectionRunRequestBodyDto> {
+        let state = self.lock();
+        if state.run_id.as_deref() != Some(run_id) {
+            return None;
+        }
+        state.request_bodies.get(&(iteration, position)).cloned()
+    }
+
+    fn all_request_bodies(&self, run_id: &str) -> Vec<RecordedRequestBody> {
+        let state = self.lock();
+        if state.run_id.as_deref() != Some(run_id) {
+            return Vec::new();
+        }
+        let mut bodies: Vec<_> = state
+            .request_bodies
+            .iter()
+            .map(|(&(iteration, position), body)| RecordedRequestBody {
+                iteration,
+                position,
+                body: body.body.clone(),
+                size_bytes: body.size_bytes,
+                truncated: body.truncated,
+            })
+            .collect();
+        bodies.sort_by_key(|body| (body.iteration, body.position));
+        bodies
     }
 
     pub fn get(&self, run_id: &str, iteration: u32, position: usize) -> Option<FlowNodeOutput> {
@@ -345,7 +422,12 @@ impl CollectionRunSink for ChannelSink<'_> {
         });
     }
 
-    fn request_finished(&self, report: &RunStepReport, response: Option<&Response>) {
+    fn request_finished(
+        &self,
+        report: &RunStepReport,
+        response: Option<&Response>,
+        request_body: Option<&str>,
+    ) {
         let has_output = match response {
             Some(response) if self.options.persist_responses => {
                 self.outputs
@@ -353,7 +435,15 @@ impl CollectionRunSink for ChannelSink<'_> {
             }
             _ => false,
         };
+        let has_request_body =
+            match request_body {
+                Some(body) if self.options.persist_request_bodies => self
+                    .outputs
+                    .store_request_body(self.run_id, report.iteration, report.position, body),
+                _ => false,
+            };
         let mut step = step_dto(report, self.options.disable_logs, has_output);
+        step.has_request_body = has_request_body;
         step.scripts_skipped = self
             .scripts_skipped
             .get(&report.request_id)
@@ -397,6 +487,7 @@ fn step_dto(report: &RunStepReport, disable_logs: bool, has_output: bool) -> Run
             report.logs.clone()
         },
         has_output,
+        has_request_body: false,
         scripts_skipped: None,
     }
 }
@@ -430,7 +521,11 @@ fn recorded_step(step: &RunStepDto, at_ms: u64) -> RecordedRunStep {
 }
 
 /// Convert stored reports back into live event shape.
-pub(crate) fn step_dto_from_recorded(step: RecordedRunStep, has_output: bool) -> RunStepDto {
+pub(crate) fn step_dto_from_recorded(
+    step: RecordedRunStep,
+    has_output: bool,
+    has_request_body: bool,
+) -> RunStepDto {
     RunStepDto {
         iteration: step.iteration,
         position: step.position,
@@ -455,6 +550,7 @@ pub(crate) fn step_dto_from_recorded(step: RecordedRunStep, has_output: bool) ->
             .collect(),
         logs: step.logs,
         has_output,
+        has_request_body,
         scripts_skipped: None,
     }
 }
@@ -805,6 +901,7 @@ async fn execute_collection_run_inner(
                 keep_variable_values: raw.keep_variable_values,
                 share_cookies: raw.share_cookies,
                 persist_responses: raw.persist_responses,
+                persist_request_bodies: raw.persist_request_bodies,
                 disable_logs: raw.disable_logs,
                 data_file_name: input.data_file_path.as_deref().and_then(|path| {
                     Path::new(path)
@@ -815,11 +912,13 @@ async fn execute_collection_run_inner(
             plan: plan_items(&collections, &input.request_ids),
             steps,
             outputs: Vec::new(),
+            request_bodies: Vec::new(),
         };
         outputs.set_record(record);
         if options.save_to_history && !history.retention.is_disabled() {
             if let Some(mut record) = outputs.record(&input.run_id) {
-                // With Save responses disabled, retain step status/duration/size without bodies.
+                // With Save responses disabled, retain step status/duration/size without
+                // response bodies. Sent bodies follow the runner's own option.
                 if !history.save_responses {
                     record.outputs.clear();
                 }
@@ -886,6 +985,25 @@ pub fn get_collection_run_output(
     outputs: tauri::State<'_, CollectionRunOutputs>,
 ) -> Option<FlowNodeOutput> {
     outputs.get(&input.run_id, input.iteration, input.position)
+}
+
+/// A body a step sent, as shown to people: templates resolved, secrets masked.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CollectionRunRequestBodyDto {
+    /// At most 256 KiB; see `truncated`.
+    pub body: String,
+    pub size_bytes: usize,
+    pub truncated: bool,
+}
+
+/// Fetch a kept sent body on demand, like `get_collection_run_output`.
+#[tauri::command]
+pub fn get_collection_run_request_body(
+    input: GetCollectionRunOutputInput,
+    outputs: tauri::State<'_, CollectionRunOutputs>,
+) -> Option<CollectionRunRequestBodyDto> {
+    outputs.get_request_body(&input.run_id, input.iteration, input.position)
 }
 
 #[derive(Debug, Deserialize)]
@@ -970,6 +1088,61 @@ mod tests {
     }
 
     #[test]
+    fn request_bodies_are_capped_and_join_the_record() {
+        let outputs = CollectionRunOutputs::default();
+        outputs.begin("run");
+        assert!(outputs.store_request_body("run", 0, 1, r#"{"a":1}"#));
+        let large = "é".repeat(MAX_STORED_BODY_BYTES);
+        assert!(outputs.store_request_body("run", 1, 0, &large));
+        assert!(!outputs.store_request_body("other", 0, 0, "x"));
+
+        let small = outputs.get_request_body("run", 0, 1).unwrap();
+        assert_eq!(small.body, r#"{"a":1}"#);
+        assert!(!small.truncated);
+        let capped = outputs.get_request_body("run", 1, 0).unwrap();
+        assert!(capped.truncated);
+        assert!(capped.body.len() <= MAX_STORED_BODY_BYTES);
+        assert_eq!(capped.size_bytes, large.len());
+        assert!(outputs.get_request_body("other", 0, 1).is_none());
+
+        outputs.set_record(CollectionRunRecord {
+            id: "run".to_string(),
+            scope_name: String::new(),
+            environment_name: None,
+            started_at: UNIX_EPOCH,
+            finished_at: UNIX_EPOCH,
+            cancelled: false,
+            stopped_on_error: false,
+            iterations: 2,
+            options: RecordedRunOptions {
+                iterations: 2,
+                delay_ms: 0,
+                stop_on_error: false,
+                http_errors_fail: true,
+                keep_variable_values: true,
+                share_cookies: true,
+                persist_responses: false,
+                persist_request_bodies: true,
+                disable_logs: false,
+                data_file_name: None,
+            },
+            plan: Vec::new(),
+            steps: Vec::new(),
+            outputs: Vec::new(),
+            request_bodies: Vec::new(),
+        });
+        let record = outputs.record("run").unwrap();
+        assert_eq!(
+            record
+                .request_bodies
+                .iter()
+                .map(|body| (body.iteration, body.position))
+                .collect::<Vec<_>>(),
+            vec![(0, 1), (1, 0)]
+        );
+    }
+
+    #[test]
     fn outputs_stop_being_stored_past_the_run_budget() {
         let outputs = CollectionRunOutputs::default();
         outputs.begin("run");
@@ -1037,7 +1210,7 @@ mod tests {
         };
         let live = step_dto(&report, false, true);
 
-        let restored = step_dto_from_recorded(recorded_step(&live, 5), true);
+        let restored = step_dto_from_recorded(recorded_step(&live, 5), true, false);
 
         assert_eq!(restored, live);
     }

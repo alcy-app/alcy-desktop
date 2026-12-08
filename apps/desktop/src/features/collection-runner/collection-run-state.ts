@@ -207,6 +207,7 @@ export function runRows(state: CollectionRunState): RunRow[] {
           tests: [],
           logs: [],
           hasOutput: false,
+          hasRequestBody: false,
         },
       )
     })

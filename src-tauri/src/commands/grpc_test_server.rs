@@ -151,7 +151,12 @@ mod tests {
         fn run_started(&self, _: u32, _: usize) {}
         fn iteration_started(&self, _: u32) {}
         fn request_started(&self, _: u32, _: usize, _: &str) {}
-        fn request_finished(&self, report: &RunStepReport, response: Option<&Response>) {
+        fn request_finished(
+            &self,
+            report: &RunStepReport,
+            response: Option<&Response>,
+            _: Option<&str>,
+        ) {
             assert!(response.is_some());
             self.0.lock().unwrap().push(report.clone());
         }

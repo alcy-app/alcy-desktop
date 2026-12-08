@@ -52,8 +52,8 @@ pub use api_docs_store::{ApiDocsStore, OperationDocs};
 pub use body_file_grant_store::BodyFileGrantStore;
 pub use collection_run_history_store::{
     CollectionRunHistoryStore, CollectionRunRecord, CollectionRunStatus, CollectionRunSummaryEntry,
-    RecordedPlanItem, RecordedRunOptions, RecordedRunStep, RecordedStepOutcome, RecordedStepOutput,
-    RecordedTest,
+    RecordedPlanItem, RecordedRequestBody, RecordedRunOptions, RecordedRunStep,
+    RecordedStepOutcome, RecordedStepOutput, RecordedTest,
 };
 pub use collection_run_report::{ReportContext, ReportFormat, ReportLanguage, render_report};
 pub use collections_store::{

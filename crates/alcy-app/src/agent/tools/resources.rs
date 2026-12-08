@@ -719,6 +719,7 @@ fn runner_options() -> Value {
         "keepVariableValues",
         "shareCookies",
         "persistResponses",
+        "persistRequestBodies",
         "saveToHistory",
         "disableLogs",
     ] {

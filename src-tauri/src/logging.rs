@@ -255,6 +255,7 @@ const QUIET_COMMANDS: &[&str] = &[
     "evaluate_value_monitors",
     "get_flow_node_output",
     "get_collection_run_output",
+    "get_collection_run_request_body",
     "get_local_version_status",
     "get_log_location",
     "check_body_files",

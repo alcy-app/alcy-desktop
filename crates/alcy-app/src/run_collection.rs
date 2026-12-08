@@ -30,6 +30,9 @@ pub struct StepResult {
     pub method: String,
     /// Resolved sent URL; empty if resolution never completed.
     pub resolved_url: String,
+    /// Sent body for display (see `request_body_for_display`); `None` without
+    /// a body or when resolution never completed.
+    pub request_body: Option<String>,
     pub response: Result<Response, ExecutionError>,
     /// Environment writes in script execution order.
     pub environment_changes: Vec<(String, Option<String>)>,
@@ -85,8 +88,14 @@ pub trait CollectionRunSink: Sync {
     fn run_started(&self, iterations: u32, requests_per_iteration: usize);
     fn iteration_started(&self, iteration: u32);
     fn request_started(&self, iteration: u32, position: usize, request_id: &str);
-    /// Include received responses for consumers retaining outputs.
-    fn request_finished(&self, report: &RunStepReport, response: Option<&Response>);
+    /// Include the received response and the sent body for consumers
+    /// retaining outputs.
+    fn request_finished(
+        &self,
+        report: &RunStepReport,
+        response: Option<&Response>,
+        request_body: Option<&str>,
+    );
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -194,7 +203,11 @@ where
             for change in response.scoped_changes {
                 record_scoped_change(&mut scoped_changes, change);
             }
-            sink.request_finished(&report, response.response.as_ref());
+            sink.request_finished(
+                &report,
+                response.response.as_ref(),
+                response.request_body.as_deref(),
+            );
 
             if report.outcome == RunStepOutcome::Cancelled {
                 summary.cancelled = true;
@@ -214,6 +227,7 @@ where
 
 struct StepEffects {
     response: Option<Response>,
+    request_body: Option<String>,
     changes: Option<Vec<(String, Option<String>)>>,
     scoped_changes: Vec<ScopedVariableChange>,
 }
@@ -256,6 +270,7 @@ where
     };
     let no_effects = StepEffects {
         response: None,
+        request_body: None,
         changes: None,
         scoped_changes: Vec::new(),
     };
@@ -289,6 +304,7 @@ where
     report.logs = result.logs;
     let changes = Some(result.environment_changes);
     let scoped_changes = result.scoped_changes;
+    let request_body = result.request_body;
 
     let response = match result.response {
         Ok(response) => response,
@@ -298,6 +314,7 @@ where
                 report,
                 StepEffects {
                     response: None,
+                    request_body,
                     changes,
                     scoped_changes,
                 },
@@ -309,6 +326,7 @@ where
                 report,
                 StepEffects {
                     response: None,
+                    request_body,
                     changes,
                     scoped_changes,
                 },
@@ -337,6 +355,7 @@ where
         report,
         StepEffects {
             response: Some(response),
+            request_body,
             changes,
             scoped_changes,
         },
@@ -477,6 +496,7 @@ mod tests {
             };
             StepResult {
                 method: "get".to_string(),
+                request_body: Some(format!("body {url}")),
                 resolved_url: url,
                 response,
                 environment_changes: if self.sets_token {
@@ -496,6 +516,7 @@ mod tests {
     struct RecordingSink {
         events: Mutex<Vec<String>>,
         reports: Mutex<Vec<RunStepReport>>,
+        bodies: Mutex<Vec<Option<String>>>,
     }
 
     impl CollectionRunSink for RecordingSink {
@@ -514,8 +535,17 @@ mod tests {
                 .unwrap()
                 .push(format!("start {iteration}.{position} {request_id}"));
         }
-        fn request_finished(&self, report: &RunStepReport, _response: Option<&Response>) {
+        fn request_finished(
+            &self,
+            report: &RunStepReport,
+            _response: Option<&Response>,
+            request_body: Option<&str>,
+        ) {
             self.reports.lock().unwrap().push(report.clone());
+            self.bodies
+                .lock()
+                .unwrap()
+                .push(request_body.map(str::to_string));
         }
     }
 
@@ -866,6 +896,15 @@ mod tests {
             Some("falha de rede: recusada")
         );
         assert_eq!(reports[2].outcome, RunStepOutcome::Passed);
+        // The sent body reaches the sink even when no response came back.
+        assert_eq!(
+            *sink.bodies.lock().unwrap(),
+            vec![
+                None,
+                Some("body https://c.test/".to_string()),
+                Some("body https://b.test/u".to_string()),
+            ]
+        );
     }
 
     #[tokio::test]

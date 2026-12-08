@@ -21,6 +21,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - "Duplicar" no menu de botão direito de flows e testes de carga na barra lateral: cria uma cópia logo abaixo do original, na mesma pasta, e a abre.
 - Colar um comando cURL, wget ou grpcurl na busca do botão "+" abre a requisição numa nova aba, ainda não salva.
 - **Servidor MCP local**: o Claude Code ou o Codex que você já usa no terminal pode agir no Alcy com a sua própria assinatura, sem chave de API. Ative em Configurações › Agente; as ações continuam pedindo sua aprovação no Alcy.
+- **Runner**: opção "Guardar corpo das requisições" mostra, em cada requisição do run, o corpo que foi enviado, com as variáveis resolvidas e os segredos mascarados. Também aparece no histórico e nos relatórios exportados.
 
 ### Changed
 

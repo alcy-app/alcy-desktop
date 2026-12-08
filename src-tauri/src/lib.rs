@@ -42,7 +42,7 @@ use commands::documentation::{DocumentationState, cancel_documentation_job, docu
 use commands::environments::{list_environments, save_environments};
 use commands::execute_collection_run::{
     CollectionRunOutputs, cancel_collection_run, execute_collection_run, get_collection_run_output,
-    preview_iteration_data,
+    get_collection_run_request_body, preview_iteration_data,
 };
 use commands::execute_flow::execute_flow;
 use commands::execute_graphql_request::execute_graphql_request;
@@ -499,6 +499,7 @@ pub fn run_with(extensions: Vec<Extension>) {
                 execute_collection_run,
                 cancel_collection_run,
                 get_collection_run_output,
+                get_collection_run_request_body,
                 preview_iteration_data,
                 export_collection_run_report,
                 load_schema,

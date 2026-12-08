@@ -57,6 +57,9 @@ pub struct RecordedRunOptions {
     pub keep_variable_values: bool,
     pub share_cookies: bool,
     pub persist_responses: bool,
+    /// Added after v1: absent from older records.
+    #[serde(default)]
+    pub persist_request_bodies: bool,
     pub disable_logs: bool,
     pub data_file_name: Option<String>,
 }
@@ -115,6 +118,19 @@ pub struct RecordedStepOutput {
     pub truncated: bool,
 }
 
+/// Body a step sent, as shown to people (secrets masked), already bounded by
+/// the caller.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordedRequestBody {
+    pub iteration: u32,
+    pub position: usize,
+    pub body: String,
+    /// Full size of the body, even when `body` holds only a prefix.
+    pub size_bytes: usize,
+    pub truncated: bool,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct CollectionRunRecord {
     pub id: String,
@@ -130,6 +146,7 @@ pub struct CollectionRunRecord {
     pub plan: Vec<RecordedPlanItem>,
     pub steps: Vec<RecordedRunStep>,
     pub outputs: Vec<RecordedStepOutput>,
+    pub request_bodies: Vec<RecordedRequestBody>,
 }
 
 impl CollectionRunRecord {
@@ -190,6 +207,9 @@ struct PersistedDetail {
     plan: Vec<RecordedPlanItem>,
     steps: Vec<RecordedRunStep>,
     outputs: Vec<RecordedStepOutput>,
+    /// Added after v1: absent from older records.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    request_bodies: Vec<RecordedRequestBody>,
 }
 
 pub struct CollectionRunHistoryStore {
@@ -256,6 +276,7 @@ impl CollectionRunHistoryStore {
             plan: detail.plan,
             steps: detail.steps,
             outputs: detail.outputs,
+            request_bodies: detail.request_bodies,
         }))
     }
 
@@ -284,6 +305,7 @@ impl CollectionRunHistoryStore {
             plan: record.plan.clone(),
             steps: record.steps.clone(),
             outputs: record.outputs.clone(),
+            request_bodies: record.request_bodies.clone(),
         };
         let json = serde_json::to_string(&detail)
             .map_err(|error| StorageError::Write(error.to_string()))?;
@@ -457,6 +479,7 @@ mod tests {
                 keep_variable_values: true,
                 share_cookies: true,
                 persist_responses: true,
+                persist_request_bodies: true,
                 disable_logs: false,
                 data_file_name: Some("dados.csv".to_string()),
             },
@@ -476,6 +499,13 @@ mod tests {
                 headers: vec![("content-type".to_string(), "application/json".to_string())],
                 body: "{}".to_string(),
                 base64: false,
+                truncated: false,
+            }],
+            request_bodies: vec![RecordedRequestBody {
+                iteration: 0,
+                position: 0,
+                body: r#"{"name": "ana"}"#.to_string(),
+                size_bytes: 15,
                 truncated: false,
             }],
         }
@@ -505,6 +535,7 @@ mod tests {
         let loaded = store.load_record("run-1").unwrap().unwrap();
         assert_eq!(loaded.steps, run.steps);
         assert_eq!(loaded.outputs, run.outputs);
+        assert_eq!(loaded.request_bodies, run.request_bodies);
         assert_eq!(loaded.options, run.options);
         assert_eq!(loaded.plan, run.plan);
         assert_eq!(loaded.environment_name.as_deref(), Some("Dev"));
@@ -521,12 +552,20 @@ mod tests {
         let path = root.join(DETAIL_DIR_NAME).join("old.json");
         let mut detail: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-        detail.as_object_mut().unwrap().remove("environmentName");
+        let object = detail.as_object_mut().unwrap();
+        object.remove("environmentName");
+        object.remove("requestBodies");
+        object["options"]
+            .as_object_mut()
+            .unwrap()
+            .remove("persistRequestBodies");
         fs::write(&path, detail.to_string()).unwrap();
 
         let loaded = store.load_record("old").unwrap().unwrap();
 
         assert_eq!(loaded.environment_name, None);
+        assert!(loaded.request_bodies.is_empty());
+        assert!(!loaded.options.persist_request_bodies);
         fs::remove_dir_all(root).unwrap();
     }
 

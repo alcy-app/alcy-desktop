@@ -6,7 +6,8 @@ use alcy_graphql::interpret_graphql_errors;
 use alcy_storage::{
     CollectionRunHistoryStore, CollectionRunRecord, CollectionRunStatus, FlowRunHistoryStore,
     FlowRunRecord, FlowRunStatus, HistoryStore, HistorySummary, HistorySummaryOutcome,
-    LoadFlowRunSummary, LocalSecrets, RecordedPlanItem, RecordedRunOptions, StorageError,
+    LoadFlowRunSummary, LocalSecrets, RecordedPlanItem, RecordedRequestBody, RecordedRunOptions,
+    StorageError,
 };
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -560,6 +561,7 @@ pub struct CollectionRunDetailDto {
     pub plan: Vec<RecordedPlanItem>,
     pub steps: Vec<RunStepDto>,
     pub outputs: Vec<CollectionRunOutputDto>,
+    pub request_bodies: Vec<RecordedRequestBody>,
 }
 
 fn collection_run_detail_from_record(record: CollectionRunRecord) -> CollectionRunDetailDto {
@@ -579,7 +581,11 @@ fn collection_run_detail_from_record(record: CollectionRunRecord) -> CollectionR
             let has_output = outputs
                 .iter()
                 .any(|o| o.iteration == step.iteration && o.position == step.position);
-            step_dto_from_recorded(step, has_output)
+            let has_request_body = record
+                .request_bodies
+                .iter()
+                .any(|b| b.iteration == step.iteration && b.position == step.position);
+            step_dto_from_recorded(step, has_output, has_request_body)
         })
         .collect();
     CollectionRunDetailDto {
@@ -595,6 +601,7 @@ fn collection_run_detail_from_record(record: CollectionRunRecord) -> CollectionR
         plan: record.plan,
         steps,
         outputs,
+        request_bodies: record.request_bodies,
     }
 }
 
@@ -974,6 +981,7 @@ mod tests {
                     keep_variable_values: true,
                     share_cookies: true,
                     persist_responses: true,
+                    persist_request_bodies: true,
                     disable_logs: false,
                     data_file_name: None,
                 },
@@ -991,6 +999,13 @@ mod tests {
                     headers: Vec::new(),
                     body: "{}".to_string(),
                     base64: false,
+                    truncated: false,
+                }],
+                request_bodies: vec![RecordedRequestBody {
+                    iteration: 0,
+                    position: 0,
+                    body: "{\"a\":1}".to_string(),
+                    size_bytes: 7,
                     truncated: false,
                 }],
             })
@@ -1017,6 +1032,10 @@ mod tests {
                 .unwrap();
         assert_eq!(detail["steps"][0]["hasOutput"], false);
         assert_eq!(detail["steps"][1]["hasOutput"], true);
+        assert_eq!(detail["steps"][0]["hasRequestBody"], true);
+        assert_eq!(detail["steps"][1]["hasRequestBody"], false);
+        assert_eq!(detail["requestBodies"][0]["body"], "{\"a\":1}");
+        assert_eq!(detail["requestBodies"][0]["sizeBytes"], 7);
         assert_eq!(detail["outputs"][0]["position"], 1);
         assert_eq!(detail["outputs"][0]["body"], "{}");
         assert_eq!(detail["options"]["httpErrorsFail"], true);

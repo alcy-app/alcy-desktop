@@ -37,6 +37,7 @@ mod load_execution;
 mod load_flow;
 mod mock_control;
 mod node_reference;
+mod request_body_display;
 mod request_executor;
 mod resolve_number_setting;
 mod resolve_request_variables;
@@ -94,6 +95,7 @@ pub use mock_control::{
     NoMockServers,
 };
 pub use node_reference::{NodeReferenceError, NodeRunHistory};
+pub use request_body_display::request_body_for_display;
 pub use request_executor::{InstrumentedResponse, RequestExecutionTimings, RequestExecutor};
 pub use resolve_request_variables::{
     ResolveRequestError, apply_route_parameters, resolve_request_variables,

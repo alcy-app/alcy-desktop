@@ -161,6 +161,7 @@ mod tests {
                 keep_variable_values: true,
                 share_cookies: true,
                 persist_responses: true,
+                persist_request_bodies: false,
                 disable_logs: false,
                 data_file_name: None,
             },
@@ -183,6 +184,7 @@ mod tests {
                 logs: Vec::new(),
             }],
             outputs: Vec::new(),
+            request_bodies: Vec::new(),
         }
     }
 

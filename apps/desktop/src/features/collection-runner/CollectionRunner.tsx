@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import type { ExecuteCollectionRunError, RunStepDto } from '../../bindings/execute-collection-run'
 import type { EnvironmentChange, ScopedVariableChange } from '../../bindings/execute-graphql-request'
 import { getCollectionRunOutput } from '../../bindings/get-collection-run-output'
+import { getCollectionRunRequestBody } from '../../bindings/get-collection-run-request-body'
 import type { CollectionRunDetailDto } from '../../bindings/get-collection-run-history'
 import type { EnvironmentVariableDto } from '../../bindings/list-environments'
 import { pickDataFile } from '../../bindings/pick-data-file'
@@ -22,7 +23,7 @@ import { RunnerConfigView } from './RunnerConfigView'
 import type { DataFileState } from './RunnerConfigView'
 import { ReportExportMenu } from './ReportExportMenu'
 import { RunnerResultsView } from './RunnerResultsView'
-import type { LoadStepOutput } from './RunnerResultsView'
+import type { LoadStepOutput, LoadStepRequestBody } from './RunnerResultsView'
 import { flattenScope, reconcileOrder, reorderPlan, scopePath, selectedInOrder } from './runner-plan'
 import { DEFAULT_RUNNER_SETTINGS, toRunOptions } from './runner-settings'
 import type { RunnerSettings } from './runner-settings'
@@ -176,6 +177,13 @@ function LiveRunner({
     (step) => (run.state.runId ? getCollectionRunOutput(run.state.runId, step.iteration, step.position) : Promise.resolve(null)),
     [run.state.runId],
   )
+  const loadRequestBody = useCallback<LoadStepRequestBody>(
+    (step) =>
+      run.state.runId
+        ? getCollectionRunRequestBody(run.state.runId, step.iteration, step.position)
+        : Promise.resolve(null),
+    [run.state.runId],
+  )
 
   const startRun = async () => {
     if (!scope || !options || !canRun || running) throw new Error('The runner cannot start with this configuration.')
@@ -291,7 +299,12 @@ function LiveRunner({
       )}
 
       {showResults ? (
-        <RunnerResultsView state={run.state} loadOutput={loadOutput} environmentName={environmentName} />
+        <RunnerResultsView
+          state={run.state}
+          loadOutput={loadOutput}
+          loadRequestBody={loadRequestBody}
+          environmentName={environmentName}
+        />
       ) : (
         <RunnerConfigView
           items={orderedItems}
@@ -329,6 +342,11 @@ function RunnerReport({ detail, rootPath }: { detail: CollectionRunDetailDto; ro
       detail.outputs.find((output) => output.iteration === step.iteration && output.position === step.position) ?? null,
     [detail],
   )
+  const loadRequestBody = useCallback<LoadStepRequestBody>(
+    async (step) =>
+      detail.requestBodies.find((body) => body.iteration === step.iteration && body.position === step.position) ?? null,
+    [detail],
+  )
 
   return (
     <>
@@ -340,6 +358,7 @@ function RunnerReport({ detail, rootPath }: { detail: CollectionRunDetailDto; ro
       <RunnerResultsView
         state={state}
         loadOutput={loadOutput}
+        loadRequestBody={loadRequestBody}
         environmentName={detail.environmentName}
         dataFileName={detail.options.dataFileName}
       />
