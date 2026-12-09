@@ -5,6 +5,7 @@ import { ImportIcon, Spinner } from '../../../shared/ui/icons'
 import { hasOpenModal, openModals } from '../../../shared/ui/open-modals'
 import { useToast } from '../../../shared/ui/use-toast'
 import type { ImportOutcome } from '../use-collections-state'
+import { fileDropTargetAt } from '../file-drop-target'
 import { isImportDropPath } from '../import-drop'
 import './import-drop-overlay.css'
 
@@ -19,7 +20,8 @@ interface ImportDropOverlayProps {
  * over the window, a notice covers the screen; on drop, each path is imported
  * in turn and the notice blocks the app (pointer, keyboard and shortcuts) so
  * nothing changes behind it. With a modal open (including the import one,
- * which handles its own drag) nothing happens.
+ * which handles its own drag) nothing happens, and over an element that
+ * takes its own drops (`file-drop-target.ts`) this one stands down.
  */
 export function ImportDropOverlay({ onImportFromPath }: ImportDropOverlayProps) {
   const { t } = useLanguage()
@@ -55,24 +57,34 @@ export function ImportDropOverlay({ onImportFromPath }: ImportDropOverlayProps) 
   useEffect(() => {
     let disposed = false
     let unlisten: (() => void) | undefined
+    // Whether the files being dragged include one this overlay imports.
+    let draggingImportable = false
     const stopDragging = () => setState((current) => (current === 'dragging' ? 'idle' : current))
+    const followPointer = (position: Parameters<typeof fileDropTargetAt>[0]) => {
+      if (!draggingImportable || hasOpenModal() || fileDropTargetAt(position) !== null) stopDragging()
+      else setState((current) => (current === 'idle' ? 'dragging' : current))
+    }
 
     void onFileDrop((event) => {
       if (event.type === 'enter') {
-        if (!hasOpenModal() && event.paths.some(isImportDropPath)) {
-          setState((current) => (current === 'idle' ? 'dragging' : current))
-        }
+        draggingImportable = event.paths.some(isImportDropPath)
+        followPointer(event.position)
+        return
+      }
+      if (event.type === 'over') {
+        followPointer(event.position)
         return
       }
       if (event.type === 'leave') {
+        draggingImportable = false
         stopDragging()
         return
       }
-      if (event.type !== 'drop') return
 
+      draggingImportable = false
       const paths = event.paths.filter(isImportDropPath)
       if (busyRef.current) return
-      if (hasOpenModal() || paths.length === 0) {
+      if (hasOpenModal() || paths.length === 0 || fileDropTargetAt(event.position) !== null) {
         stopDragging()
         return
       }

@@ -24,7 +24,7 @@
   border-bottom: 0;
 }
 
-/* Abas enxutas, só texto: a aba ativa se destaca pela cor, sem sublinhado. */
+/* Lean, text-only tabs: the active one stands out by color, without an underline. */
 .console-panel-tabs .ui-tab {
   min-height: 0;
   height: 28px;
@@ -217,9 +217,9 @@
 }
 
 /*
- * Colunas em `ch` da fonte mono no tamanho xs: acompanham a escala de texto.
- * A largura do horário vem do formatador (`--console-time-width`), para o
- * sufixo AM/PM não invadir a bolinha de nível.
+ * Columns in `ch` of the xs mono font, so they follow the text scale. The
+ * time width comes from the formatter (`--console-time-width`), so the AM/PM
+ * suffix does not run into the level dot.
  */
 .console-entry-row {
   display: grid;
@@ -421,11 +421,11 @@
   background: var(--surface);
 }
 
-/* Cabeçalho e linhas medem as colunas na mesma fonte (mono xs) para alinhar. */
+/* Header and rows measure their columns in the same font (mono xs) so they line up. */
 .har-table-header,
 .har-table-row {
   display: grid;
-  grid-template-columns: var(--console-time-width, 11ch) 7ch minmax(0, 1fr) 11ch 9ch;
+  grid-template-columns: var(--console-time-width, 11ch) 7ch minmax(0, 1fr) 11ch 9ch minmax(64px, 0.45fr);
   align-items: center;
   column-gap: var(--space-2);
   font-family: var(--font-mono);
@@ -541,7 +541,21 @@
   white-space: nowrap;
 }
 
-.har-inspector-tabs { padding: 0 var(--space-3); }
+/* Larger than the shared compact tabs: this bar is the inspector's main
+   navigation. The negative margin keeps the selected underline on the
+   bar's bottom border (padding-bottom + 1px border). */
+.har-inspector-tabs.ui-tabs--compact {
+  flex-shrink: 0;
+  gap: var(--space-4);
+  padding: var(--space-1) var(--space-3) 9px;
+}
+
+.har-inspector-tabs.ui-tabs--compact .ui-tab {
+  min-height: var(--control-height-lg);
+  padding: 0 var(--space-1) 9px;
+  margin-bottom: -10px;
+  font-size: var(--font-size-md);
+}
 .har-inspector-content { flex: 1; min-height: 0; padding: var(--space-3); overflow: auto; }
 
 .har-inspector-stack h4 {
@@ -593,6 +607,11 @@
 }
 
 @container (max-width: 900px) {
+  .har-table-header,
+  .har-table-row { grid-template-columns: var(--console-time-width, 11ch) 7ch minmax(0, 1fr) 11ch 9ch; }
+  .har-table-header > :nth-child(6),
+  .har-table-row > :nth-child(6) { display: none; }
+
   .har-workspace {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
@@ -620,8 +639,177 @@
   .har-table-row > :nth-child(5) { display: none; }
 }
 
-.har-redaction-badge {
+.har-redaction-badge,
+.har-imported-badge {
   gap: var(--space-1);
+}
+
+/* Its own row under the URL, tall enough for the text; long file names end in an ellipsis. */
+.har-imported-badge {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 24px;
+  margin-top: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-sm);
+  line-height: var(--leading-normal);
+}
+
+.har-imported-badge svg { flex-shrink: 0; }
+
+.har-imported-badge-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Files dragged over the panel: it opens them itself (no collection). */
+.har-tool { position: relative; }
+
+.har-drop-zone {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: var(--backdrop);
+  pointer-events: none;
+  z-index: var(--z-raised);
+  animation: har-drop-fade-in var(--duration-base) var(--ease-out);
+}
+
+.har-drop-zone-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 380px;
+  padding: var(--space-4) var(--space-5);
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--accent-strong);
+  text-align: center;
+}
+
+.har-drop-zone-card strong { color: var(--text-heading); font-size: var(--font-size-md); }
+.har-drop-zone-card span { color: var(--text-muted); font-size: var(--font-size-sm); }
+
+@keyframes har-drop-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .har-drop-zone { animation: none; }
+}
+
+/* Waterfall column: the bar sits where the call happened in the visible
+   session; its parts are connection, waiting for the server and download. */
+.har-waterfall {
+  position: relative;
+  display: block;
+  height: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--border-subtle);
+}
+
+.har-waterfall-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  min-width: 2px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+
+.har-waterfall-part { flex-basis: 0; min-width: 1px; }
+.har-waterfall-part--connection { background: var(--label-orange); }
+.har-waterfall-part--wait { background: var(--label-green); }
+.har-waterfall-part--receive { background: var(--label-blue); }
+
+/* Timing tab: one row per phase, bars on a shared scale. */
+.har-timing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.har-timing-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.9fr) minmax(80px, 1.4fr) 9ch;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.har-timing-row--total { border-bottom: 0; }
+
+.har-timing-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.har-timing-label strong {
+  color: var(--text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.har-timing-label small {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--font-size-2xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.har-timing-track {
+  position: relative;
+  height: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--border-subtle);
+}
+
+.har-timing-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.har-timing-bar--blocked { background: var(--label-gray); }
+.har-timing-bar--dns { background: var(--label-teal); }
+.har-timing-bar--connect { background: var(--label-orange); }
+.har-timing-bar--ssl { background: var(--label-purple); }
+.har-timing-bar--send { background: var(--label-yellow); }
+.har-timing-bar--wait,
+.har-timing-bar--ttfb { background: var(--label-green); }
+.har-timing-bar--receive { background: var(--label-blue); }
+
+.har-timing-value {
+  color: var(--text-heading);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.har-timing-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
 }
 
 @container (max-width: 480px) {

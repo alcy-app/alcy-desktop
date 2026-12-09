@@ -1,11 +1,15 @@
 import { useCallback, useState } from 'react'
 import type { RecordedEntry, RecordedEntryInput } from './har-redaction'
 
-const MAX_ENTRIES = 500
+export const MAX_RECORDER_ENTRIES = 1000
 
-/** Gravação em memória de chamadas para exportar como HAR. Só acumula
- * enquanto `recording` está ativo; ordem cronológica (mais antiga primeiro),
- * ao contrário do console. */
+function capped(entries: RecordedEntry[]): RecordedEntry[] {
+  return entries.length > MAX_RECORDER_ENTRIES ? entries.slice(entries.length - MAX_RECORDER_ENTRIES) : entries
+}
+
+/** In-memory recording of calls to export as HAR. It only grows while
+ * `recording` is on, or when a `.har` is opened in the panel; chronological
+ * order (oldest first), unlike the console. */
 export function useRecorderState() {
   const [recording, setRecording] = useState(false)
   const [entries, setEntries] = useState<RecordedEntry[]>([])
@@ -21,13 +25,23 @@ export function useRecorderState() {
   const append = useCallback(
     (entry: RecordedEntryInput) => {
       if (!recording) return
-      setEntries((current) => {
-        const next = [...current, { ...entry, id: crypto.randomUUID() }]
-        return next.length > MAX_ENTRIES ? next.slice(next.length - MAX_ENTRIES) : next
-      })
+      setEntries((current) => capped([...current, { ...entry, id: crypto.randomUUID() }]))
     },
     [recording],
   )
 
-  return { recording, entries, start, stop, clear, remove, append }
+  /** Adds calls opened from a `.har`, whether recording or not, merged by
+   * start time with what is already in the panel. */
+  const importEntries = useCallback((batch: readonly RecordedEntryInput[]) => {
+    if (batch.length === 0) return
+    setEntries((current) =>
+      capped(
+        [...current, ...batch.map((entry) => ({ ...entry, id: crypto.randomUUID() }))].sort(
+          (a, b) => a.executedAtMs - b.executedAtMs,
+        ),
+      ),
+    )
+  }, [])
+
+  return { recording, entries, start, stop, clear, remove, append, importEntries }
 }

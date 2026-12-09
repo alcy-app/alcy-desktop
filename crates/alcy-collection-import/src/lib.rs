@@ -12,6 +12,7 @@ use thiserror::Error;
 
 mod docs;
 mod har;
+mod har_archive;
 mod insomnia_warnings;
 mod load_test;
 mod png_text;
@@ -21,6 +22,10 @@ mod variable_review;
 
 use docs::{DocsCollector, ParameterFields};
 
+pub use har_archive::{
+    HarArchive, HarArchiveBody, HarArchiveCookie, HarArchiveEntry, HarArchiveLimits,
+    HarBodyEncoding, HarNameValue, HarTimings, read_har_archive,
+};
 pub use load_test::{
     LoadImportAnalysis, LoadImportDiagnostic, LoadImportFormat, LoadImportLimits,
     LoadImportRequest, LoadTestImportError, analyze_load_test, analyze_load_test_with_limits,

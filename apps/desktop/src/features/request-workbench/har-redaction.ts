@@ -9,27 +9,29 @@ export interface SensitiveValue {
   value: string
 }
 
-/** O que a ocultação precisa saber sobre o envio, capturado no momento em
- * que a chamada foi gravada. */
+/** What redaction needs to know about the send, captured when the call was
+ * recorded. */
 export interface HarRedactionContext {
-  /** Variáveis sensíveis em vigor no envio (incluindo as alteradas pelo pré-script). */
+  /** Sensitive variables in effect for the send (including those the pre-request script changed). */
   sensitiveValues: SensitiveValue[]
-  /** Headers que carregam credencial além dos conhecidos (ex.: o da auth customizada). */
+  /** Headers that carry a credential beyond the known ones (e.g. the custom auth header). */
   secretHeaderNames: string[]
 }
 
-/** Entrada do gravador HAR: os dados reais ficam só em memória; a
- * visualização e o `.har` passam por `redactRecordedEntry` enquanto a
- * preferência de segurança estiver ligada. */
+/** HAR recorder entry: the real data stays in memory only; the view and the
+ * `.har` go through `redactRecordedEntry` while the security preference is
+ * on. */
 export interface RecordedEntry extends ConsoleEntry {
   redaction: HarRedactionContext
+  /** Name of the `.har` the call was opened from; absent for calls recorded here. */
+  importedFrom?: string
 }
 
 export type RecordedEntryInput = Omit<RecordedEntry, 'id'>
 
-/** Monta o contexto de ocultação de um envio: as variáveis sensíveis do
- * ambiente ativo, mais os valores que o script gravou nelas, e o header da
- * autenticação customizada efetiva (própria ou herdada). */
+/** Builds the redaction context of a send: the active environment's
+ * sensitive variables, plus the values the script wrote to them, and the
+ * effective custom authentication header (own or inherited). */
 export function harRedactionContext(
   variables: EnvironmentVariableDto[],
   environmentChanges: SensitiveValue[],
@@ -50,9 +52,9 @@ export function harRedactionContext(
 const AUTHORIZATION_HEADERS = new Set(['authorization', 'proxy-authorization'])
 const SECRET_HEADER_PATTERN = /token|api[-_ ]?key|secret|password|session|credential/i
 
-/** Troca cada valor sensível por `{{nome}}`, a mesma convenção da exibição
- * de variáveis. Os valores já chegam do maior para o menor, para que um
- * segredo que contém outro seja trocado inteiro. */
+/** Replaces each sensitive value with `{{name}}`, the same convention as the
+ * variable display. Values arrive longest first, so a secret that contains
+ * another is replaced whole. */
 function replaceSensitiveValues(text: string, values: SensitiveValue[]): string {
   let result = text
   for (const { name, value } of values) {
@@ -61,7 +63,7 @@ function replaceSensitiveValues(text: string, values: SensitiveValue[]): string 
   return result
 }
 
-/** `Bearer abc` → `Bearer ••••••••`: o esquema ajuda a entender a chamada e não é segredo. */
+/** `Bearer abc` → `Bearer ••••••••`: the scheme helps to understand the call and is not secret. */
 function maskAuthorization(value: string): string {
   const scheme = value.match(/^(\S+)\s+\S/)
   return scheme ? `${scheme[1]} ${SENSITIVE_MASK}` : SENSITIVE_MASK
@@ -78,7 +80,7 @@ function maskCookiePairs(value: string): string {
     .join(';')
 }
 
-/** `sid=abc; Path=/; HttpOnly` → `sid=••••••••; Path=/; HttpOnly`: só o valor é segredo. */
+/** `sid=abc; Path=/; HttpOnly` → `sid=••••••••; Path=/; HttpOnly`: only the value is secret. */
 function maskSetCookie(value: string): string {
   const attributes = value.indexOf(';')
   const pair = attributes < 0 ? value : value.slice(0, attributes)
@@ -90,8 +92,8 @@ function isSecretHeader(name: string, secretHeaderNames: Set<string>): boolean {
   return secretHeaderNames.has(name.toLowerCase()) || SECRET_HEADER_PATTERN.test(name)
 }
 
-/** Header de requisição que carrega credencial (autorização, cookie ou nome
- * de segredo) — a mesma regra da ocultação, para quem precisa só decidir. */
+/** Request header that carries a credential (authorization, cookie or a
+ * secret-like name): the redaction rule, for callers that only decide. */
 export function isCredentialHeader(name: string, secretHeaderNames: string[] = []): boolean {
   const lower = name.toLowerCase()
   return (
@@ -141,8 +143,8 @@ function prepareRedaction(context: HarRedactionContext): { values: SensitiveValu
   }
 }
 
-/** Headers sem credenciais, com as mesmas regras do HAR — para exibições
- * fora do gravador, como a imagem de compartilhamento (`screenshot/`). */
+/** Headers without credentials, under the HAR rules, for displays outside
+ * the recorder such as the share image (`screenshot/`). */
 export function redactHeaders(
   headers: ResponseHeader[],
   direction: 'request' | 'response',
@@ -156,10 +158,9 @@ export function redactHeaders(
   )
 }
 
-/** Versão da entrada gravada sem credenciais: headers de autorização e
- * cookies mascarados, valores de variáveis sensíveis trocados por `{{nome}}`
- * na URL, nos headers e no corpo da requisição. O corpo da resposta não é
- * alterado. */
+/** The recorded entry without credentials: authorization headers and
+ * cookies masked, sensitive variable values replaced with `{{name}}` in the
+ * URL, headers and request body. The response body is left unchanged. */
 export function redactRecordedEntry(entry: RecordedEntry): RecordedEntry {
   const { values, secretHeaderNames } = prepareRedaction(entry.redaction)
   return {

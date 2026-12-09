@@ -139,6 +139,7 @@ import type { VariableDoc } from './components/VariablePreviewCard'
 import { API_DOCS_FILE, DOCUMENTS_FOLDER, MOCK_SERVERS_FILE, VALUE_MONITORS_FILE } from '../version-control/version-summary'
 import { COLLECTIONS_FILE, ENVIRONMENTS_FILE, FLOWS_FILE, useExternalFileChanges } from './use-external-file-changes'
 import { buildHar } from './har'
+import { useHarArchiveImport } from './use-har-archive-import'
 import { harRedactionContext, redactRecordedEntry } from './har-redaction'
 import { applyRouteParamValues } from './query-params'
 import { resolveTemplateRevealingSecrets } from './resolve-url'
@@ -462,6 +463,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
   }, [workspace.rootPath])
   const consoleLog = useConsoleState()
   const recorder = useRecorderState()
+  const harImport = useHarArchiveImport(recorder.importEntries)
   const { redactHarSensitiveData } = useSecurityPreferences()
   // Recorder display and export share a list so saved HAR files match visible entries.
   const recorderEntries = useMemo(
@@ -2809,6 +2811,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
                 recorder={{
                   recording: recorder.recording,
                   exporting: harExporting,
+                  importing: harImport.importing,
                   redactingSensitive: redactHarSensitiveData,
                   entries: recorderEntries,
                   onStart: recorder.start,
@@ -2816,6 +2819,8 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
                   onClear: recorder.clear,
                   onRemove: recorder.remove,
                   onSave: () => void handleSaveHar(),
+                  onImport: () => void harImport.pickAndImport(),
+                  onImportPaths: (paths) => void harImport.importPaths(paths),
                 }}
                 findReplace={
                   <FindReplacePanel

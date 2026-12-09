@@ -5,10 +5,15 @@ import { Button } from '../../../shared/ui/Button'
 import { EmptyState } from '../../../shared/ui/EmptyState'
 import { IconButton } from '../../../shared/ui/IconButton'
 import { Input } from '../../../shared/ui/Input'
-import { EyeIcon, LockIcon, RecordIcon, SaveIcon, SearchIcon, TrashIcon } from '../../../shared/ui/icons'
+import { EyeIcon, ImportIcon, LockIcon, RecordIcon, SaveIcon, SearchIcon, Spinner, TrashIcon } from '../../../shared/ui/icons'
 import { Tabs } from '../../../shared/ui/Tabs'
 import { matchesFilter, parseFilter } from '../entry-filter'
+import { FILE_DROP_TARGET_ATTRIBUTE } from '../file-drop-target'
 import type { ConsoleEntry } from '../use-console-state'
+import { responseSizeBytes, timingSegments, waterfallParts, waterfallRange, type TimingPhase, type WaterfallRange } from '../har-timing'
+import { formatSize } from '../response-summary'
+import { HAR_RECORDER_DROP_TARGET, useHarFileDrop } from '../use-har-file-drop'
+import { MAX_RECORDER_ENTRIES } from '../use-recorder-state'
 import { CookiesList } from './CookiesList'
 import { ERROR_LABEL_KEY, entryLevel, timeColumnStyle } from './console-entry-presentation'
 import { RawExchangeView } from './RawExchangeView'
@@ -17,27 +22,40 @@ import { ResponseHeadersList } from './ResponseHeadersList'
 import { ResponseNetworkInfo } from './ResponseNetworkInfo'
 import { VirtualizedList } from './VirtualizedList'
 
+/** A recorder entry; `importedFrom` names the `.har` it was opened from. */
+type RecordedEntry = ConsoleEntry & { importedFrom?: string }
+
 export interface HarRecorderControls {
   recording: boolean
   exporting: boolean
+  /** A `.har` is being opened in the panel. */
+  importing: boolean
   /** Whether the view and the `.har` hide sensitive data (preference in Settings → Security). */
   redactingSensitive: boolean
-  entries: ConsoleEntry[]
+  entries: RecordedEntry[]
   onStart: () => void
   onStop: () => void
   onClear: () => void
   onRemove: (id: string) => void
   onSave: () => void
+  /** Opens a `.har` chosen in the system dialog, only in this panel. */
+  onImport: () => void
+  /** Opens `.har` files dropped on the panel. */
+  onImportPaths: (paths: string[]) => void
 }
 
 interface HarRecorderViewProps {
   recorder: HarRecorderControls
 }
 
-type InspectorTab = 'summary' | 'request' | 'response' | 'raw'
+type InspectorTab = 'summary' | 'timing' | 'request' | 'response' | 'raw'
 
-const INSPECTOR_TABS: InspectorTab[] = ['summary', 'request', 'response', 'raw']
-const entryKey = (entry: ConsoleEntry) => entry.id
+const INSPECTOR_TABS: InspectorTab[] = ['summary', 'timing', 'request', 'response', 'raw']
+const entryKey = (entry: RecordedEntry) => entry.id
+
+function formatMs(ms: number) {
+  return `${ms < 10 && !Number.isInteger(ms) ? ms.toFixed(1) : Math.round(ms)} ms`
+}
 
 export function HarRecorderView({ recorder }: HarRecorderViewProps) {
   const { t, language } = useLanguage()
@@ -64,10 +82,37 @@ export function HarRecorderView({ recorder }: HarRecorderViewProps) {
     [language],
   )
   const timeColumn = useMemo(() => timeColumnStyle(timeFormatter), [timeFormatter])
-
+  const range = useMemo(() => waterfallRange(visibleEntries), [visibleEntries])
+  const dragging = useHarFileDrop(recorder.onImportPaths)
+  const importButton = (
+    <Button
+      variant="ghost"
+      size="sm"
+      isLoading={recorder.importing}
+      onClick={recorder.onImport}
+      disabled={recorder.importing}
+      title={t('devConsole.recorderImportHint')}
+    >
+      {!recorder.importing && <ImportIcon size={13} />}
+      {t('devConsole.recorderImport')}
+    </Button>
+  )
 
   return (
-    <section className="har-tool" aria-label={t('devConsole.recorderPanelLabel')}>
+    <section
+      className={dragging ? 'har-tool har-tool--dragging' : 'har-tool'}
+      aria-label={t('devConsole.recorderPanelLabel')}
+      {...{ [FILE_DROP_TARGET_ATTRIBUTE]: HAR_RECORDER_DROP_TARGET }}
+    >
+      {(dragging || recorder.importing) && (
+        <div className="har-drop-zone" role="status" aria-live="polite">
+          <div className="har-drop-zone-card">
+            {recorder.importing ? <Spinner size={22} /> : <ImportIcon size={22} />}
+            <strong>{recorder.importing ? t('devConsole.recorderImporting') : t('devConsole.recorderDropTitle')}</strong>
+            {!recorder.importing && <span>{t('devConsole.recorderDropHint')}</span>}
+          </div>
+        </div>
+      )}
       <div className="har-command-bar">
         <div className={`har-state har-state--${state}`} role="status">
           <span className="har-state-dot" aria-hidden="true" />
@@ -91,6 +136,7 @@ export function HarRecorderView({ recorder }: HarRecorderViewProps) {
           {!recorder.exporting && <SaveIcon size={13} />}
           {recorder.exporting ? t('devConsole.recorderExporting') : t('devConsole.recorderSave')}
         </Button>
+        {importButton}
         <span className="har-command-separator" aria-hidden="true" />
         <Metric label={t('devConsole.recorderMetricCaptures')} value={recorder.entries.length} />
         <Metric label={t('devConsole.recorderMetricFailures')} value={failedCount} tone={failedCount > 0 ? 'error' : undefined} />
@@ -128,13 +174,15 @@ export function HarRecorderView({ recorder }: HarRecorderViewProps) {
           />
         </label>
         <span>{t('devConsole.visibleCount', { visible: visibleEntries.length, total: recorder.entries.length })}</span>
-        <span className="har-retention-note">{t('devConsole.recorderRetention', { count: 500 })}</span>
+        <span className="har-retention-note">{t('devConsole.recorderRetention', { count: MAX_RECORDER_ENTRIES })}</span>
       </div>
 
       {recorder.entries.length === 0 ? (
         <EmptyState
           icon={<RecordIcon size={24} />}
           title={recorder.recording ? t('devConsole.recorderEmptyRecording') : t('devConsole.recorderEmptyIdle')}
+          description={t('devConsole.recorderEmptyImport')}
+          action={importButton}
         />
       ) : (
         <div className="har-workspace">
@@ -145,7 +193,7 @@ export function HarRecorderView({ recorder }: HarRecorderViewProps) {
               <span>{t('devConsole.columnUrl')}</span>
               <span>{t('devConsole.columnStatus')}</span>
               <span>{t('devConsole.columnDuration')}</span>
-              <span />
+              <span>{t('devConsole.columnWaterfall')}</span>
             </div>
             {visibleEntries.length === 0 ? (
               <EmptyState icon={<SearchIcon size={22} />} title={t('devConsole.filterNoMatch')} />
@@ -177,6 +225,7 @@ export function HarRecorderView({ recorder }: HarRecorderViewProps) {
                         <span className="har-url" title={entry.endpointUrl}>{entry.endpointUrl}</span>
                         <span className="har-status" title={String(status)}>{status}</span>
                         <span className="har-duration">{entry.durationMs !== null ? `${entry.durationMs} ms` : '—'}</span>
+                        <WaterfallBar entry={entry} range={range} />
                       </button>
                       <IconButton
                         icon={<TrashIcon size={12} />}
@@ -206,7 +255,32 @@ function Metric({ label, value, tone }: { label: string; value: string | number;
   )
 }
 
-function HarInspector({ entry }: { entry: ConsoleEntry | null }) {
+/** Fiddler-style timeline: where the call sits in the session and how its
+ * time splits between connection, waiting for the server and download. */
+function WaterfallBar({ entry, range }: { entry: RecordedEntry; range: WaterfallRange | null }) {
+  if (!range || entry.durationMs === null) return <span className="har-waterfall" aria-hidden="true" />
+  const parts = waterfallParts(entry)
+  const total = parts.connection + parts.wait + parts.receive
+  const left = ((entry.executedAtMs - range.startMs) / range.spanMs) * 100
+  const width = Math.max((entry.durationMs / range.spanMs) * 100, 0.8)
+  return (
+    <span className="har-waterfall" aria-hidden="true">
+      <span className="har-waterfall-bar" style={{ left: `${Math.min(left, 99.2)}%`, width: `${Math.min(width, 100 - Math.min(left, 99.2))}%` }}>
+        {total === 0 ? (
+          <span className="har-waterfall-part har-waterfall-part--receive" style={{ flexGrow: 1 }} />
+        ) : (
+          (['connection', 'wait', 'receive'] as const).map((part) =>
+            parts[part] > 0 ? (
+              <span key={part} className={`har-waterfall-part har-waterfall-part--${part}`} style={{ flexGrow: parts[part] }} />
+            ) : null,
+          )
+        )}
+      </span>
+    </span>
+  )
+}
+
+function HarInspector({ entry }: { entry: RecordedEntry | null }) {
   const { t } = useLanguage()
   const [tab, setTab] = useState<InspectorTab>('summary')
 
@@ -228,6 +302,12 @@ function HarInspector({ entry }: { entry: ConsoleEntry | null }) {
           <strong>{entry.statusCode ?? (entry.errorKind ? t(ERROR_LABEL_KEY[entry.errorKind]) : '—')}</strong>
         </div>
         <p title={entry.endpointUrl}>{entry.endpointUrl}</p>
+        {entry.importedFrom && (
+          <Badge className="har-imported-badge">
+            <ImportIcon size={12} />
+            <span className="har-imported-badge-text">{t('devConsole.recorderImportedFrom', { file: entry.importedFrom })}</span>
+          </Badge>
+        )}
       </header>
       <Tabs
         tabs={INSPECTOR_TABS.map((id) => ({ id, label: t(`devConsole.inspector.${id}`) }))}
@@ -246,6 +326,7 @@ function HarInspector({ entry }: { entry: ConsoleEntry | null }) {
         className="har-inspector-content ui-tabpanel-motion"
       >
         {tab === 'summary' && <HarSummary entry={entry} />}
+        {tab === 'timing' && <HarTiming entry={entry} />}
         {tab === 'request' &&
           (detail ? (
             <div className="har-inspector-stack">
@@ -294,27 +375,108 @@ function HarInspector({ entry }: { entry: ConsoleEntry | null }) {
   )
 }
 
-function HarSummary({ entry }: { entry: ConsoleEntry }) {
+const PHASE_LABEL_KEY = {
+  blocked: 'devConsole.timing.blocked',
+  dns: 'devConsole.timing.dns',
+  connect: 'devConsole.timing.connect',
+  ssl: 'devConsole.timing.ssl',
+  send: 'devConsole.timing.send',
+  wait: 'devConsole.timing.wait',
+  ttfb: 'devConsole.timing.ttfb',
+  receive: 'devConsole.timing.receive',
+} as const satisfies Record<TimingPhase, string>
+
+const PHASE_HINT_KEY = {
+  blocked: 'devConsole.timing.blockedHint',
+  dns: 'devConsole.timing.dnsHint',
+  connect: 'devConsole.timing.connectHint',
+  ssl: 'devConsole.timing.sslHint',
+  send: 'devConsole.timing.sendHint',
+  wait: 'devConsole.timing.waitHint',
+  ttfb: 'devConsole.timing.ttfbHint',
+  receive: 'devConsole.timing.receiveHint',
+} as const satisfies Record<TimingPhase, string>
+
+function HarTiming({ entry }: { entry: RecordedEntry }) {
+  const { t } = useLanguage()
+  const segments = timingSegments(entry)
+  if (segments.length === 0) return <p className="rw-status-message">{t('devConsole.noDetail')}</p>
+  const total = Math.max(
+    entry.durationMs ?? 0,
+    ...segments.map((segment) => segment.startMs + segment.durationMs),
+    1,
+  )
+  return (
+    <div className="har-inspector-stack">
+      <ol className="har-timing" aria-label={t('devConsole.timing.label')}>
+        {segments.map((segment) => (
+          <li key={segment.phase} className="har-timing-row">
+            <span className="har-timing-label">
+              <strong>{t(PHASE_LABEL_KEY[segment.phase])}</strong>
+              <small>{t(PHASE_HINT_KEY[segment.phase])}</small>
+            </span>
+            <span className="har-timing-track" aria-hidden="true">
+              <span
+                className={`har-timing-bar har-timing-bar--${segment.phase}`}
+                style={{
+                  left: `${(segment.startMs / total) * 100}%`,
+                  width: `${Math.max((segment.durationMs / total) * 100, 0.6)}%`,
+                }}
+              />
+            </span>
+            <span className="har-timing-value">{formatMs(segment.durationMs)}</span>
+          </li>
+        ))}
+        <li className="har-timing-row har-timing-row--total">
+          <span className="har-timing-label">
+            <strong>{t('devConsole.timing.total')}</strong>
+          </span>
+          <span />
+          <span className="har-timing-value">{formatMs(entry.durationMs ?? total)}</span>
+        </li>
+      </ol>
+      {!entry.detail?.timings && <p className="har-timing-note">{t('devConsole.timing.recordedNote')}</p>}
+    </div>
+  )
+}
+
+function HarSummary({ entry }: { entry: RecordedEntry }) {
   const { t } = useLanguage()
   const detail = entry.detail
+  const contentType = detail?.responseHeaders.find((header) => header.name.toLowerCase() === 'content-type')?.value
+  const size = responseSizeBytes(entry)
+  const status = entry.statusCode ?? entry.errorKind ?? '—'
   return (
     <div className="har-inspector-stack">
       <dl className="har-summary-grid">
-        <div><dt>{t('devConsole.columnStatus')}</dt><dd>{entry.statusCode ?? entry.errorKind ?? '—'}</dd></div>
+        <div>
+          <dt>{t('devConsole.columnStatus')}</dt>
+          <dd title={detail?.statusText || undefined}>{detail?.statusText ? `${status} ${detail.statusText}` : status}</dd>
+        </div>
         <div><dt>{t('devConsole.columnDuration')}</dt><dd>{entry.durationMs !== null ? `${entry.durationMs} ms` : '—'}</dd></div>
         <div><dt>{t('devConsole.columnMethod')}</dt><dd>{detail?.method.toUpperCase() ?? '—'}</dd></div>
         <div><dt>{t('devConsole.httpVersionLabel')}</dt><dd>{detail?.connection.httpVersion || '—'}</dd></div>
+        <div>
+          <dt>{t('devConsole.contentTypeLabel')}</dt>
+          <dd title={contentType}>{contentType?.split(';')[0] || '—'}</dd>
+        </div>
+        <div><dt>{t('devConsole.sizeLabel')}</dt><dd>{size === null ? '—' : formatSize(size)}</dd></div>
+        {entry.importedFrom && (
+          <>
+            <div><dt>{t('devConsole.serverAddressLabel')}</dt><dd>{detail?.connection.remoteAddress ?? '—'}</dd></div>
+            <div><dt>{t('devConsole.sourceLabel')}</dt><dd title={entry.importedFrom}>{entry.importedFrom}</dd></div>
+          </>
+        )}
       </dl>
-      {detail ? (
+      {detail && !entry.importedFrom && (
         <ResponseNetworkInfo
           connection={detail.connection}
           waitingMs={detail.waitingMs}
           durationMs={detail.durationMs}
           finalUrl={detail.finalUrl}
         />
-      ) : (
-        <p className="rw-status-message">{t('devConsole.noDetail')}</p>
       )}
+      {!detail && <p className="rw-status-message">{t('devConsole.noDetail')}</p>}
     </div>
   )
 }

@@ -470,6 +470,7 @@ for (const [path, commands] of [
   ['src-tauri/src/commands/load_dataset_assets.rs', ['copy_load_dataset_asset']],
   ['src-tauri/src/commands/documentation.rs', ['documentation']],
   ['src-tauri/src/commands/custom_ca_certificates.rs', ['add_custom_ca_certificate']],
+  ['src-tauri/src/commands/read_har_archive.rs', ['read_har_archive']],
   ['src-tauri/src/commands/execute_collection_run.rs', ['execute_collection_run']],
   ['src-tauri/src/commands/local_git.rs', ['clone_git_workspace', 'trust_git_folder']],
 ]) {
