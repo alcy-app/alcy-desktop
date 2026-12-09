@@ -1,9 +1,11 @@
-import { useRef, useState, type FocusEvent } from 'react'
+import { useEffect, useRef, useState, type FocusEvent } from 'react'
 import { useLanguage } from '../../shared/i18n/use-language'
 import { Button } from '../../shared/ui/Button'
 import { TerminalIcon } from '../../shared/ui/icons'
 import { useTooltip } from '../../shared/ui/use-tooltip'
 import { ToolCallCard } from './AgentMessageList'
+import { ApprovalModePicker } from './ApprovalModePicker'
+import type { AgentApprovalMode } from './use-agent-approval-mode'
 import type { McpToolCall } from './use-mcp-bridge'
 import './agent.css'
 import './mcp-activity.css'
@@ -12,6 +14,9 @@ interface McpActivityButtonProps {
   calls: McpToolCall[]
   pendingApprovals: number
   url: string
+  /** Approval mode of the external agents, apart from the chat's. */
+  approvalMode: AgentApprovalMode
+  onApprovalModeChange: (mode: AgentApprovalMode) => void
   onApprove: (id: string) => void
   onDecline: (id: string) => void
   onRevert: (id: string) => void
@@ -19,14 +24,28 @@ interface McpActivityButtonProps {
 }
 
 /** Status bar button of the local MCP server (ADR 0083): external agents' calls and their approvals. */
-export function McpActivityButton({ calls, pendingApprovals, url, onApprove, onDecline, onRevert, onClearFinished }: McpActivityButtonProps) {
+export function McpActivityButton({ calls, pendingApprovals, url, approvalMode, onApprovalModeChange, onApprove, onDecline, onRevert, onClearFinished }: McpActivityButtonProps) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(false)
+  const hostRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
-  const label = pendingApprovals > 0 ? t('mcp.activity.ariaPending', { count: pendingApprovals }) : t('mcp.activity.aria')
+  const autoApprove = approvalMode === 'autoApprove'
+  const label = pendingApprovals > 0
+    ? t('mcp.activity.ariaPending', { count: pendingApprovals })
+    : autoApprove ? t('mcp.activity.ariaAutoApprove') : t('mcp.activity.aria')
   const tooltip = useTooltip(label, { side: 'top', enabled: !open })
   const newestFirst = [...calls].reverse()
   const hasFinished = calls.some((call) => call.state !== 'awaitingApproval' && call.state !== 'running')
+
+  // A click on something that takes no focus (the editor, an empty area) also closes it.
+  useEffect(() => {
+    if (!open) return
+    const closeOutside = (event: PointerEvent) => {
+      if (!hostRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [open])
 
   const closeOnBlur = (event: FocusEvent<HTMLDivElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false)
@@ -34,6 +53,7 @@ export function McpActivityButton({ calls, pendingApprovals, url, onApprove, onD
 
   return (
     <div
+      ref={hostRef}
       className="mcp-activity-host"
       onBlur={closeOnBlur}
       onKeyDown={(event) => {
@@ -48,6 +68,7 @@ export function McpActivityButton({ calls, pendingApprovals, url, onApprove, onD
         type="button"
         className="mcp-activity-button"
         data-pending={pendingApprovals > 0}
+        data-auto-approve={autoApprove}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={label}
@@ -77,6 +98,9 @@ export function McpActivityButton({ calls, pendingApprovals, url, onApprove, onD
               ))}
             </div>
           )}
+          <footer className="mcp-activity-footer">
+            <ApprovalModePicker mode={approvalMode} onChange={onApprovalModeChange} />
+          </footer>
         </div>
       )}
     </div>

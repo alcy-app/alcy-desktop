@@ -20,7 +20,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - "Duplicar aba" no menu de botão direito das abas de requisição: abre ao lado uma cópia com os dados atuais da requisição, como rascunho que não fica salvo em nenhuma collection.
 - "Duplicar" no menu de botão direito de flows e testes de carga na barra lateral: cria uma cópia logo abaixo do original, na mesma pasta, e a abre.
 - Colar um comando cURL, wget ou grpcurl na busca do botão "+" abre a requisição numa nova aba, ainda não salva.
-- **Servidor MCP local**: o Claude Code ou o Codex que você já usa no terminal pode agir no Alcy com a sua própria assinatura, sem chave de API. Ative em Configurações › Agente; as ações continuam pedindo sua aprovação no Alcy.
+- **Servidor MCP local**: o Claude Code ou o Codex que você já usa no terminal pode agir no Alcy com a sua própria assinatura, sem chave de API. Ative em Configurações › Agente; as ações pedem sua aprovação no Alcy, com um modo de aprovação próprio, separado do chat, no botão da barra inferior.
 - **Runner**: opção "Guardar corpo das requisições" mostra, em cada requisição do run, o corpo que foi enviado, com as variáveis resolvidas e os segredos mascarados. Também aparece no histórico e nos relatórios exportados.
 - **Abrir HAR no gravador**: abra ou arraste um arquivo `.har` para o painel do Gravador HAR e inspecione as chamadas ali mesmo, sem criar collection.
 - O Gravador HAR ganhou uma linha do tempo e a aba "Tempo", que mostram onde cada chamada gastou tempo, da conexão ao download.

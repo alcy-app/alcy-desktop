@@ -466,8 +466,9 @@ another path or an oversized body are refused before any tool runs. Calls go
 through `run_agent_tool` (the turn loop's name check, argument normalization
 and output limit) and a second `AgentToolHost` in `src-tauri`, which sends
 them over a channel the workbench attaches while a workspace is open. The
-workbench runs them with the chat's approval mode, reverts and masking, and
-lists them under a status bar button. Document tools stay out: they take the
+workbench runs them with the chat's approval cards, reverts and masking, and
+lists them under a status bar button, which also holds their approval mode
+(kept apart from the chat's). Document tools stay out: they take the
 chat transcript as a source. Alcy runs no process and holds no credential of
 the agent's vendor.
 

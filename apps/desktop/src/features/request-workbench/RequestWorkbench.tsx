@@ -2925,6 +2925,8 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
                   calls={mcpBridge.calls}
                   pendingApprovals={mcpBridge.pendingApprovals}
                   url={mcpBridge.status?.url ?? ''}
+                  approvalMode={mcpBridge.approvalMode}
+                  onApprovalModeChange={mcpBridge.setApprovalMode}
                   onApprove={mcpBridge.approve}
                   onDecline={mcpBridge.decline}
                   onRevert={mcpBridge.revert}

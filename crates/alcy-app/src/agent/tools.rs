@@ -156,7 +156,7 @@ const TOOLS: &[ToolSpec] = &[
     ToolSpec {
         name: "import_from_text",
         class: ToolClass::SideEffect,
-        description: "Import text using Alcy's native format detection: Alcy, Postman, Insomnia or Bruno collections, OpenAPI JSON/YAML, HAR, or curl/wget/grpcurl commands (including multiple commands). Pass the original content without Markdown fences; call separately for independent documents. Saves collections, folders, requests, environments and documentation without executing requests or scripts. Silent by default; set openFirstRequest to true only when the user needs to see the first imported request. Returns counts, saved ids and warnings. Follows the chat approval mode.",
+        description: "Import text using Alcy's native format detection: Alcy, Postman, Insomnia or Bruno collections, OpenAPI JSON/YAML, HAR, or curl/wget/grpcurl commands (including multiple commands). Pass the original content without Markdown fences; call separately for independent documents. Saves collections, folders, requests, environments and documentation without executing requests or scripts. Silent by default; set openFirstRequest to true only when the user needs to see the first imported request. Returns counts, saved ids and warnings. Follows the approval mode chosen in Alcy.",
         schema: || {
             object(
                 json!({

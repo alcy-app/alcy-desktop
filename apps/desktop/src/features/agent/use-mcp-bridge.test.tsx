@@ -35,6 +35,8 @@ function Harness() {
       calls={bridge.calls}
       pendingApprovals={bridge.pendingApprovals}
       url={bridge.status.url}
+      approvalMode={bridge.approvalMode}
+      onApprovalModeChange={bridge.setApprovalMode}
       onApprove={bridge.approve}
       onDecline={bridge.decline}
       onRevert={bridge.revert}
@@ -86,11 +88,40 @@ describe('useMcpBridge', () => {
     await waitFor(() => expect(submitAgentToolResult).toHaveBeenCalledWith('mcp:3', 'ran send_request', false))
   })
 
-  it('follows the chat auto-approval mode', async () => {
+  it('keeps its own approval mode, apart from the chat', async () => {
     window.localStorage.setItem('alcy:agent:approval-mode', 'autoApprove')
     await mount()
     act(() => emit(request('mcp:4', 'send_request', 'sideEffect')))
-    await waitFor(() => expect(submitAgentToolResult).toHaveBeenCalledWith('mcp:4', 'ran send_request', false))
+    await screen.findByRole('button', { name: /1 aprovações pendentes/ })
+    expect(runAgentTool).not.toHaveBeenCalled()
+  })
+
+  it('runs side effects at once under its saved auto-approval', async () => {
+    window.localStorage.setItem('alcy:mcp:approval-mode', 'autoApprove')
+    await mount()
+    expect(screen.getByRole('button', { name: /auto-aprovação ligada/ })).toBeInTheDocument()
+    act(() => emit(request('mcp:7', 'send_request', 'sideEffect')))
+    await waitFor(() => expect(submitAgentToolResult).toHaveBeenCalledWith('mcp:7', 'ran send_request', false))
+  })
+
+  it('switches to auto-approval from the popup and approves what is waiting', async () => {
+    await mount()
+    act(() => emit(request('mcp:8', 'send_request', 'sideEffect')))
+    fireEvent.click(await screen.findByRole('button', { name: /aprovações pendentes/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Modo de aprovação' }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Auto-aprovação/ }))
+    await waitFor(() => expect(submitAgentToolResult).toHaveBeenCalledWith('mcp:8', 'ran send_request', false))
+    expect(window.localStorage.getItem('alcy:mcp:approval-mode')).toBe('autoApprove')
+    expect(window.localStorage.getItem('alcy:agent:approval-mode')).toBeNull()
+  })
+
+  it('closes the popup on a click outside it', async () => {
+    await mount()
+    fireEvent.click(screen.getByRole('button', { name: /Agentes externos/ }))
+    fireEvent.pointerDown(screen.getByRole('dialog', { name: 'Agentes externos' }))
+    expect(screen.getByRole('dialog', { name: 'Agentes externos' })).toBeInTheDocument()
+    fireEvent.pointerDown(document.body)
+    expect(screen.queryByRole('dialog', { name: 'Agentes externos' })).not.toBeInTheDocument()
   })
 
   it('marks a call cancelled when the agent leaves before the answer', async () => {

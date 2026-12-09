@@ -6,7 +6,7 @@ import { useLanguage } from '../../shared/i18n/use-language'
 import type { WorkbenchAgentHost } from './agent-host'
 import { toolLabel } from './agent-tool-labels'
 import { runAgentTool, summarizeToolCall, toolNeedsApproval } from './agent-tools'
-import { readApprovalMode } from './use-agent-approval-mode'
+import { useAgentApprovalMode } from './use-agent-approval-mode'
 import type { AgentChatItem } from './use-agent-session'
 
 /** A call from an external agent; its id is the call's wait id. */
@@ -36,7 +36,8 @@ function keepRecent(calls: McpToolCall[]): McpToolCall[] {
 
 /**
  * Runs the tool calls of agents connected to the local MCP server (ADR 0083)
- * on this workbench, with the chat's approvals, reverts and secret masking.
+ * on this workbench, with the chat's approval cards, reverts and secret masking.
+ * The approval mode is its own, apart from the chat's.
  */
 export function useMcpBridge({ host, defaultRequestName, enabled }: UseMcpBridgeOptions) {
   const { t } = useLanguage()
@@ -48,10 +49,13 @@ export function useMcpBridge({ host, defaultRequestName, enabled }: UseMcpBridge
   const hostRef = useRef(host)
   const defaultNameRef = useRef(defaultRequestName)
   const tRef = useRef(t)
+  const { mode: approvalMode, setMode: setApprovalMode } = useAgentApprovalMode('mcp')
+  const autoApproveRef = useRef(approvalMode === 'autoApprove')
   useEffect(() => {
     hostRef.current = host
     defaultNameRef.current = defaultRequestName
     tRef.current = t
+    autoApproveRef.current = approvalMode === 'autoApprove'
   })
 
   const updateCall = useCallback((id: string, patch: Partial<McpToolCall>) => {
@@ -62,7 +66,7 @@ export function useMcpBridge({ host, defaultRequestName, enabled }: UseMcpBridge
     async (event: Extract<McpEventDto, { type: 'toolCallRequested' }>) => {
       const id = event.waitId
       const gated = event.class === 'sideEffect' || toolNeedsApproval(event.name, event.input, hostRef.current)
-      const needsApproval = gated && readApprovalMode() !== 'autoApprove'
+      const needsApproval = gated && !autoApproveRef.current
       let fingerprint: string | undefined
       try { if (needsApproval) fingerprint = hostRef.current.resources?.fingerprint(event.name, event.input) } catch { /* Invalid targets are reported by the executor. */ }
       const summary = summarizeToolCall(event.name, event.input, hostRef.current)
@@ -152,6 +156,15 @@ export function useMcpBridge({ host, defaultRequestName, enabled }: UseMcpBridge
     approvalsRef.current.get(id)?.(approved ? 'approved' : 'declined')
   }, [])
 
+  // Switching to auto-approval also approves what is already waiting.
+  useEffect(() => {
+    if (approvalMode !== 'autoApprove') return
+    for (const [id, resolve] of approvalsRef.current) {
+      updateCall(id, { autoApproved: true })
+      resolve('approved')
+    }
+  }, [approvalMode, updateCall])
+
   const revert = useCallback(
     (id: string) => {
       const undo = revertsRef.current.get(id)
@@ -179,6 +192,8 @@ export function useMcpBridge({ host, defaultRequestName, enabled }: UseMcpBridge
     status,
     calls,
     pendingApprovals: calls.filter((call) => call.state === 'awaitingApproval').length,
+    approvalMode,
+    setApprovalMode,
     approve: (id: string) => resolveApproval(id, true),
     decline: (id: string) => resolveApproval(id, false),
     revert,
