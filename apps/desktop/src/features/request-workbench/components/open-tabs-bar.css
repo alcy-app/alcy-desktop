@@ -199,6 +199,12 @@
   outline-offset: -2px;
 }
 
+.rw-open-tabs[data-pointer-interaction] .rw-open-tab-label:focus-visible,
+.rw-open-tabs[data-pointer-interaction] .rw-open-tab-close:focus-visible,
+.rw-open-tabs[data-pointer-interaction] .rw-tab-group-label:focus-visible {
+  outline: none;
+}
+
 .rw-open-tab-name {
   min-width: 0;
   overflow: hidden;

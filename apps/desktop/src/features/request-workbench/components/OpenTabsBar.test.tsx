@@ -204,6 +204,20 @@ describe('OpenTabsBar groups', () => {
 })
 
 describe('OpenTabsBar middle click', () => {
+  it('keeps the focus ring off a tab chosen with Shift+click and back on for the keyboard', () => {
+    setup()
+    const list = screen.getByRole('tablist')
+    const users = screen.getByRole('tab', { name: 'Users' })
+    fireEvent.keyDown(users, { key: 'Shift', shiftKey: true })
+    fireEvent.pointerDown(users, { shiftKey: true })
+    fireEvent.click(users, { shiftKey: true })
+    expect(list).toHaveAttribute('data-pointer-interaction')
+    fireEvent.keyDown(users, { key: 'Shift', shiftKey: true })
+    expect(list).toHaveAttribute('data-pointer-interaction')
+    fireEvent.keyDown(users, { key: 'ArrowLeft' })
+    expect(list).not.toHaveAttribute('data-pointer-interaction')
+  })
+
   it('closes a clean tab from the mouse wheel click', () => {
     const { onClose } = setup()
     fireEvent(screen.getByRole('tab', { name: 'Orders' }), new MouseEvent('auxclick', { bubbles: true, button: 1 }))

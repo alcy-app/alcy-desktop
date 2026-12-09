@@ -76,6 +76,9 @@ function tabMention(menu: TabContextMenuState): AgentMentionRequest | null {
   }
 }
 
+/** Held during a multi-select click; pressing one alone is not keyboard navigation. */
+const MODIFIERS = new Set(['Shift', 'Control', 'Meta', 'Alt'])
+
 /** Tab closing action awaiting confirmation because an affected tab has unsaved changes. */
 type PendingClose = { kind: 'tab'; tabId: string; label: string } | { kind: 'others'; tabId: string } | { kind: 'unfixed' } | { kind: 'selected'; ids: string[] } | { kind: 'all' }
 
@@ -220,6 +223,9 @@ export const OpenTabsBar = memo(function OpenTabsBar({
   const tabs = arrangeGroupedTabs(baseTabs, groups)
   const membership = new Map(groups.flatMap((group) => group.tabIds.map((id) => [id, group] as const)))
   const visibleTabs = tabs.filter((tab) => !membership.get(tab.id)?.collapsed)
+  // WebKitGTK counts the Shift or Ctrl held for a multi-select click as keyboard input and draws
+  // the focus ring on the clicked tab; the bar tracks the last interaction and keeps the ring for the keyboard.
+  const [pointerInteraction, setPointerInteraction] = useState(false)
   const [groupPicker, setGroupPicker] = useState<{ ids: string[]; x: number; y: number } | null>(null)
   const [groupEditor, setGroupEditor] = useState<{ id: string; x: number; y: number } | null>(null)
   const editingGroup = groups.find((group) => group.id === groupEditor?.id)
@@ -437,7 +443,11 @@ export const OpenTabsBar = memo(function OpenTabsBar({
         className="rw-open-tabs"
         role="tablist"
         aria-label={t('workbench.openTabs.ariaLabel')}
+        data-pointer-interaction={pointerInteraction || undefined}
+        onPointerDown={() => setPointerInteraction(true)}
+        onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPointerInteraction(false) }}
         onKeyDown={(event) => {
+          if (!MODIFIERS.has(event.key)) setPointerInteraction(false)
           if (event.key === 'Escape' && selectedIds.size > 0) clearSelection()
           if (!(event.target instanceof HTMLElement) || event.target.getAttribute('role') !== 'tab') return
           if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
