@@ -101,6 +101,7 @@ use commands::proxy_settings::{
     ProxyApplyState, apply_saved_settings, get_proxy_settings, save_proxy_settings,
     test_proxy_settings,
 };
+use commands::read_har_archive::read_har_archive;
 use commands::read_response_body_chunk::read_response_body_chunk;
 use commands::release_response_body::release_response_body;
 use commands::remote_command::RemoteHttpClients;
@@ -563,6 +564,7 @@ pub fn run_with(extensions: Vec<Extension>) {
                 save_collections,
                 export_collections,
                 export_har,
+                read_har_archive,
                 export_png,
                 documentation,
                 cancel_documentation_job,

@@ -1,4 +1,5 @@
 import type { GrpcCommandError } from '../../bindings/load-grpc-schema'
+import type { HarTimings } from '../../bindings/read-har-archive'
 import { useCallback, useState } from 'react'
 import type {
   ConnectionInfo,
@@ -12,17 +13,17 @@ import type {
 const MAX_ENTRIES = 200
 
 /**
- * Teto dos corpos (requisição e resposta em texto) guardados por entrada do
- * console. Com até `MAX_ENTRIES` entradas e corpos inline de até 1 MB, o
- * console sozinho podia reter centenas de MB de respostas antigas. O
- * gravador de HAR não passa por aqui e continua com o corpo completo.
+ * Cap on the bodies (request and text response) kept per console entry.
+ * With up to `MAX_ENTRIES` entries and inline bodies of up to 1 MB, the
+ * console alone could hold hundreds of MB of old responses. The HAR recorder
+ * does not go through here and keeps the full body.
  */
 export const MAX_CONSOLE_BODY_CHARS = 64 * 1024
 
-/** Dados só disponíveis quando a execução teve sucesso — usados pela seção
- * expandida de cada linha do console (Network/Request Headers/Cookies/
- * Response Headers/Response Body/Raw). Guardados à parte de `ConsoleEntry`
- * porque uma execução com erro nunca tem nada disso. */
+/** Data only available when the execution succeeded, used by the expanded
+ * section of each console row (Network/Request Headers/Cookies/Response
+ * Headers/Response Body/Raw). Kept apart from `ConsoleEntry` because a failed
+ * execution never has any of it. */
 export interface ConsoleEntryDetail {
   method: string
   requestBody: string
@@ -35,13 +36,18 @@ export interface ConsoleEntryDetail {
   responseHeaders: ResponseHeader[]
   body: ResponseBodyOutput
   bodyEncoding: ResponseBodyEncoding
-  /** Algum dos corpos passou de `MAX_CONSOLE_BODY_CHARS` e foi guardado só no início. */
+  /** One of the bodies was kept only in part (past `MAX_CONSOLE_BODY_CHARS`, or cut in the `.har` it came from). */
   truncated?: boolean
+  /** Every HAR phase, known only for calls opened from a `.har`; recorded calls know `waitingMs` and `durationMs`. */
+  timings?: HarTimings
+  statusText?: string
+  /** Response body size the `.har` declares, also when only the start of it was kept. */
+  responseSizeBytes?: number
 }
 
 function capConsoleDetail(detail: ConsoleEntryDetail): ConsoleEntryDetail {
   const requestTooLong = detail.requestBody.length > MAX_CONSOLE_BODY_CHARS
-  // Base64 cortado não decodifica: imagens inline ficam inteiras.
+  // Cut base64 does not decode: inline images stay whole.
   const responseTooLong =
     detail.bodyEncoding === 'text' && detail.body.kind === 'inline' && detail.body.body.length > MAX_CONSOLE_BODY_CHARS
   if (!requestTooLong && !responseTooLong) return detail
@@ -58,8 +64,8 @@ function capConsoleDetail(detail: ConsoleEntryDetail): ConsoleEntryDetail {
 
 export interface ConsoleEntry {
   id: string
-  /** `request`: uma execução; `script`: um evento por `al.console.log` (ou por
-   * falha de script) da execução (`endpointUrl` é o da requisição). */
+  /** `request`: one execution; `script`: one event per `al.console.log` (or
+   * per script failure) of the execution (`endpointUrl` is the request's). */
   kind: 'request' | 'script'
   endpointUrl: string
   executedAtMs: number
@@ -68,20 +74,20 @@ export interface ConsoleEntry {
   statusCode: number | null
   hasGraphqlErrors: boolean
   errorKind: ExecuteGraphqlRequestError['kind'] | GrpcCommandError['kind'] | null
-  /** Só em eventos `script`: a mensagem logada, ou a falha do script quando `outcome` é `error`. */
+  /** Only on `script` events: the logged message, or the script failure when `outcome` is `error`. */
   scriptMessage: string | null
   detail: ConsoleEntryDetail | null
 }
 
 export type ConsoleEntryInput = Omit<ConsoleEntry, 'id'>
 
-/** Log em memória das requisições enviadas nesta sessão, para o console de devtools do
- * app. Deliberadamente efêmero (não persiste em disco) — diferente do histórico
- * (`use-history-state.ts`), que é curado e sobrevive a reinícios do app. */
+/** In-memory log of the requests sent in this session, for the app's devtools
+ * console. Deliberately ephemeral (not saved to disk), unlike the history
+ * (`use-history-state.ts`), which is curated and survives restarts. */
 export function useConsoleState() {
   const [entries, setEntries] = useState<ConsoleEntry[]>([])
 
-  /** Acrescenta várias entradas numa única atualização (ex.: os passos de um run, agrupados por quadro). */
+  /** Appends several entries in one update (e.g. the steps of a run, batched per frame). */
   const appendMany = useCallback((batch: readonly ConsoleEntryInput[]) => {
     if (batch.length === 0) return
     setEntries((current) => {

@@ -79,7 +79,7 @@ function harEntry(entry: ConsoleEntry) {
     const mimeType = headerValue(detail.responseHeaders, 'content-type') ?? ''
     if (detail.body.kind === 'inline') {
       content = {
-        size: byteLength(detail.body.body),
+        size: detail.responseSizeBytes ?? byteLength(detail.body.body),
         mimeType,
         text: detail.body.body,
         ...(detail.bodyEncoding === 'base64' ? { encoding: 'base64' } : {}),
@@ -101,7 +101,7 @@ function harEntry(entry: ConsoleEntry) {
 
   const response = {
     status: detail ? (entry.statusCode ?? 0) : 0,
-    statusText: '',
+    statusText: detail?.statusText ?? '',
     httpVersion: httpVersionOf(detail),
     cookies: harCookies(detail?.cookies ?? []),
     headers: harHeaders(detail?.responseHeaders ?? []),
@@ -118,11 +118,21 @@ function harEntry(entry: ConsoleEntry) {
     request,
     response,
     cache: {},
-    timings: {
-      send: 0,
-      wait: waitMs,
-      receive: Math.max(durationMs - waitMs, 0),
-    },
+    timings: detail?.timings
+      ? {
+          blocked: detail.timings.blocked ?? -1,
+          dns: detail.timings.dns ?? -1,
+          connect: detail.timings.connect ?? -1,
+          ssl: detail.timings.ssl ?? -1,
+          send: detail.timings.send ?? 0,
+          wait: detail.timings.wait ?? 0,
+          receive: detail.timings.receive ?? 0,
+        }
+      : {
+          send: 0,
+          wait: waitMs,
+          receive: Math.max(durationMs - waitMs, 0),
+        },
     ...(detail?.connection.remoteAddress ? { serverIPAddress: ipOf(detail.connection.remoteAddress) } : {}),
   }
 }

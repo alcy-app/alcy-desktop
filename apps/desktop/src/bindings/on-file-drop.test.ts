@@ -40,4 +40,16 @@ describe('onFileDrop', () => {
 
     expect(handler).toHaveBeenCalledTimes(3)
   })
+
+  it('converts the position to CSS pixels', async () => {
+    const original = window.devicePixelRatio
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 2 })
+    const handler = vi.fn()
+    await onFileDrop(handler)
+
+    emit({ type: 'over', position: { x: 200, y: 100 } })
+
+    expect(handler).toHaveBeenCalledWith({ type: 'over', position: { x: 100, y: 50 } })
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: original })
+  })
 })

@@ -82,4 +82,17 @@ describe('buildHar', () => {
     expect(entry.response.status).toBe(0)
     expect(entry.response.comment).toBe('network')
   })
+
+  it('keeps the phases, status text and declared size of calls opened from a .har', () => {
+    const [entry] = parse([
+      successEntry({
+        statusText: 'OK',
+        responseSizeBytes: 5000,
+        timings: { blocked: null, dns: 2, connect: 10, ssl: 6, send: 1, wait: 90, receive: 17 },
+      }),
+    ]).entries
+    expect(entry.response.statusText).toBe('OK')
+    expect(entry.response.content.size).toBe(5000)
+    expect(entry.timings).toEqual({ blocked: -1, dns: 2, connect: 10, ssl: 6, send: 1, wait: 90, receive: 17 })
+  })
 })

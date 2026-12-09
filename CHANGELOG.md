@@ -22,9 +22,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Colar um comando cURL, wget ou grpcurl na busca do botão "+" abre a requisição numa nova aba, ainda não salva.
 - **Servidor MCP local**: o Claude Code ou o Codex que você já usa no terminal pode agir no Alcy com a sua própria assinatura, sem chave de API. Ative em Configurações › Agente; as ações continuam pedindo sua aprovação no Alcy.
 - **Runner**: opção "Guardar corpo das requisições" mostra, em cada requisição do run, o corpo que foi enviado, com as variáveis resolvidas e os segredos mascarados. Também aparece no histórico e nos relatórios exportados.
+- **Abrir HAR no gravador**: abra ou arraste um arquivo `.har` para o painel do Gravador HAR e inspecione as chamadas ali mesmo, sem criar collection.
+- O Gravador HAR ganhou uma linha do tempo e a aba "Tempo", que mostram onde cada chamada gastou tempo, da conexão ao download.
 
 ### Changed
 
+- O Gravador HAR guarda até 1000 capturas (antes eram 500).
 - O atalho para buscar nas collections passa a ser Ctrl+K; Ctrl+Shift+F agora abre o localizar e substituir.
 - Com parte do texto selecionada, Ctrl+/ e Ctrl+; comentam só o trecho selecionado (`/* */`), não mais a linha inteira.
 - Scripts k6 importados como teste de carga podem ter até 512 KB. O limite pode ser alterado em Configurações › Requisições.

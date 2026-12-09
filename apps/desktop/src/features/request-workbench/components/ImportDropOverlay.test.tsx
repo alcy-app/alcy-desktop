@@ -140,4 +140,21 @@ describe('ImportDropOverlay', () => {
     unmount()
     expect(unlisten).toHaveBeenCalled()
   })
+
+  it('stands down over an element that takes its own drops', async () => {
+    const target = document.createElement('div')
+    target.setAttribute('data-file-drop-target', 'har-recorder')
+    target.getBoundingClientRect = () => new DOMRect(0, 100, 800, 300)
+    document.body.append(target)
+    const { onImportFromPath } = await renderOverlay()
+
+    emit({ type: 'enter', paths: ['/tmp/session.har'], position: { x: 10, y: 10 } })
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    emit({ type: 'over', position: { x: 10, y: 150 } })
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    emit({ type: 'drop', paths: ['/tmp/session.har'], position: { x: 10, y: 150 } })
+
+    expect(onImportFromPath).not.toHaveBeenCalled()
+    target.remove()
+  })
 })

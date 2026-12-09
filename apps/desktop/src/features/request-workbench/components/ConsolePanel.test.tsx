@@ -24,6 +24,7 @@ function recorder(overrides: Partial<React.ComponentProps<typeof ConsolePanel>['
   return {
     recording: false,
     exporting: false,
+    importing: false,
     redactingSensitive: true,
     entries: [],
     onStart: vi.fn(),
@@ -31,6 +32,8 @@ function recorder(overrides: Partial<React.ComponentProps<typeof ConsolePanel>['
     onClear: vi.fn(),
     onRemove: vi.fn(),
     onSave: vi.fn(),
+    onImport: vi.fn(),
+    onImportPaths: vi.fn(),
     ...overrides,
   }
 }

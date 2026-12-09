@@ -50,6 +50,7 @@ pub mod picked_paths;
 pub mod preview_load_flow;
 pub mod protocol_dispatching_executor;
 pub mod proxy_settings;
+pub mod read_har_archive;
 pub mod read_response_body_chunk;
 pub mod release_response_body;
 pub mod remote_command;
