@@ -104,18 +104,7 @@
 
 .documents-row--active,
 .documents-row--active:hover {
-  background: var(--accent-softer);
-}
-
-.documents-row--active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 2px;
-  border-radius: var(--radius-full);
-  background: var(--accent);
+  background: var(--accent-soft);
 }
 
 .documents-row-main {
@@ -451,10 +440,8 @@
   padding: 6px var(--space-5);
   border-bottom: 1px solid var(--border-subtle);
   color: var(--text-muted);
-  font-size: var(--font-size-2xs);
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .document-code-pane textarea {
@@ -938,10 +925,8 @@
 .document-inspector-heading {
   margin: 0;
   color: var(--text-muted);
-  font-size: var(--font-size-2xs);
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .document-inspector-subheading {

@@ -7,6 +7,7 @@ import { Button } from '../../shared/ui/Button'
 import { MenuItem } from '../../shared/ui/Menu'
 import { DownloadIcon } from '../../shared/ui/icons'
 import { useToast } from '../../shared/ui/use-toast'
+import { useExitMotionRef } from '../../shared/ui/motion/exit-motion'
 
 interface ReportExportMenuProps {
   rootPath: string
@@ -23,6 +24,7 @@ export function ReportExportMenu({ rootPath, runId, fileName }: ReportExportMenu
   const { showToast } = useToast()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const exitRef = useExitMotionRef<HTMLDivElement>()
 
   const exportAs = async (format: RunReportFormat) => {
     setOpen(false)
@@ -59,6 +61,7 @@ export function ReportExportMenu({ rootPath, runId, fileName }: ReportExportMenu
       </Button>
       {open && (
         <div
+          ref={exitRef}
           className="ui-menu runner-export-menu"
           role="menu"
           aria-label={t('runner.report.export')}

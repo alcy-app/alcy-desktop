@@ -13,6 +13,7 @@ import { MenuItem, OptionsMenu } from '../../shared/ui/Menu'
 import { useCappedList } from '../../shared/ui/use-capped-list'
 import { ResizeHandle } from '../../shared/ResizeHandle'
 import { AlertIcon, ChevronDownIcon, PlusIcon, TrashIcon } from '../../shared/ui/icons'
+import { useExitMotionRef } from '../../shared/ui/motion/exit-motion'
 import '../../shared/ui/menu.css'
 import { MentionInChatMenuItem } from '../agent/MentionInChatMenuItem'
 import { RuleEditor } from './RuleEditor'
@@ -329,6 +330,7 @@ export function ValueMonitorsPanel({
 /** "Adicionar regra": um único botão de texto que abre os tipos agrupados. */
 function AddRuleMenu({ onSelect }: { onSelect: (kind: RuleKindName) => void }) {
   const { t } = useLanguage()
+  const exitRef = useExitMotionRef<HTMLDivElement>()
   const [open, setOpen] = useState(false)
 
   const closeOnBlur = (event: FocusEvent<HTMLDivElement>) => {
@@ -343,6 +345,7 @@ function AddRuleMenu({ onSelect }: { onSelect: (kind: RuleKindName) => void }) {
       </Button>
       {open && (
         <div
+          ref={exitRef}
           className="ui-menu vm-rule-menu"
           role="menu"
           aria-label={t('monitors.addRule')}

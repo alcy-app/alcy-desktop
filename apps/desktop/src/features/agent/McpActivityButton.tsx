@@ -3,6 +3,7 @@ import { useLanguage } from '../../shared/i18n/use-language'
 import { Button } from '../../shared/ui/Button'
 import { TerminalIcon } from '../../shared/ui/icons'
 import { useTooltip } from '../../shared/ui/use-tooltip'
+import { useExitMotionRef } from '../../shared/ui/motion/exit-motion'
 import { ToolCallCard } from './AgentMessageList'
 import { ApprovalModePicker } from './ApprovalModePicker'
 import type { AgentApprovalMode } from './use-agent-approval-mode'
@@ -29,6 +30,7 @@ export function McpActivityButton({ calls, pendingApprovals, url, approvalMode, 
   const [open, setOpen] = useState(false)
   const hostRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const exitRef = useExitMotionRef<HTMLDivElement>()
   const autoApprove = approvalMode === 'autoApprove'
   const label = pendingApprovals > 0
     ? t('mcp.activity.ariaPending', { count: pendingApprovals })
@@ -81,7 +83,7 @@ export function McpActivityButton({ calls, pendingApprovals, url, approvalMode, 
       {tooltip.tooltip}
 
       {open && (
-        <div className="mcp-activity-popup" role="dialog" aria-label={t('mcp.activity.title')} tabIndex={-1}>
+        <div ref={exitRef} className="mcp-activity-popup" role="dialog" aria-label={t('mcp.activity.title')} tabIndex={-1}>
           <header className="mcp-activity-header">
             <span>{t('mcp.activity.title')}</span>
             {hasFinished && <Button variant="ghost" onClick={onClearFinished}>{t('mcp.activity.clear')}</Button>}

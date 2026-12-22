@@ -467,8 +467,6 @@
   border-bottom: 1px solid var(--border);
   color: var(--text-muted);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .har-table-header > span {
@@ -611,8 +609,6 @@
   margin: var(--space-1) 0 0;
   color: var(--text-muted);
   font-size: var(--font-size-xs);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 
 .har-request-body {

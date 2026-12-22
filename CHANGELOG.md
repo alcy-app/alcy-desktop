@@ -8,6 +8,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Added
 
+- **Paleta de comandos**: Ctrl+Shift+P, ou o campo na barra de título, encontra requisições, flows, ambientes, mock servers e configurações, e executa ações sem tirar as mãos do teclado.
+- A resposta mostra quanto do tempo foi espera até o primeiro byte e quanto foi download.
 - **Localizar e substituir no workspace**: nova aba no painel inferior (Ctrl+Shift+F) que busca um texto em collections, ambientes e abas abertas e o substitui só nos campos escolhidos. Autenticação e valores sensíveis ficam de fora da busca.
 - Opção para sempre abrir itens da barra lateral em novas abas, mantendo as abas abertas anteriormente.
 - **Git**: os ambientes entram nos commits e chegam completos a quem clonar o workspace. A opção vem marcada ao iniciar o Git e, num repositório que ainda não os versiona, fica em "Versionar ambientes", no menu do repositório.
@@ -29,6 +31,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Changed
 
+- **Visual renovado**: telas mais organizadas, animações discretas e cores próprias para cada método, protocolo e status. O roxo agora marca só a ação principal e o que está selecionado.
+- A tela inicial abre com os workspaces recentes em primeiro plano.
+- As listas de seleção seguem o tema do app e podem ser filtradas digitando.
 - O Gravador HAR guarda até 1000 capturas (antes eram 500).
 - O atalho para buscar nas collections passa a ser Ctrl+K; Ctrl+Shift+F agora abre o localizar e substituir.
 - Com parte do texto selecionada, Ctrl+/ e Ctrl+; comentam só o trecho selecionado (`/* */`), não mais a linha inteira.

@@ -1020,21 +1020,16 @@
   color: var(--on-accent);
   transition:
     background-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
+    color var(--duration-fast) var(--ease-out);
 }
 
 .agent-composer-send.ui-icon-button:hover:not(:disabled) {
-  background: var(--accent-strong);
+  background: var(--accent-hover);
   color: var(--on-accent);
-  box-shadow: 0 0 0 3px var(--accent-softer);
-  transform: translateY(-1px);
 }
 
 .agent-composer-send.ui-icon-button:active:not(:disabled) {
-  box-shadow: none;
-  transform: scale(0.94);
+  background: var(--accent-pressed);
 }
 
 .agent-composer-send.ui-icon-button:disabled {

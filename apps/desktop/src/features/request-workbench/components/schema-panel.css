@@ -50,7 +50,6 @@
 .schema-type-kind {
   font-size: var(--font-size-xs);
   color: var(--text-muted);
-  text-transform: uppercase;
   margin-right: 4px;
 }
 
@@ -121,8 +120,6 @@
 
 .schema-deprecated-badge {
   margin-left: var(--space-1);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
 }
 
 /* ---- Interação e motion (feedback que faltava na lista de tipos) ---- */

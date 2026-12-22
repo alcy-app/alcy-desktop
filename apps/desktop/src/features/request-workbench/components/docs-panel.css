@@ -243,11 +243,6 @@
   color: var(--text-muted);
 }
 
-.docs-schema-group {
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-
 .docs-schema-note {
   font-style: italic;
 }

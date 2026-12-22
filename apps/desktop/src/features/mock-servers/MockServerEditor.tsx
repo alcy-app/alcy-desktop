@@ -8,6 +8,7 @@ import {
 } from '../../bindings/mock-servers'
 import { useLanguage } from '../../shared/i18n/use-language'
 import type { TranslationKey, TranslationParams } from '../../shared/i18n/translations'
+import { Badge } from '../../shared/ui/Badge'
 import { Button } from '../../shared/ui/Button'
 import { Checkbox } from '../../shared/ui/Checkbox'
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
@@ -283,7 +284,7 @@ export function MockServerEditor({ agentBridge, rootPath, serverId, active = tru
               aria-label={t('mockServers.editor.routeItemAria', { method: route.method, name: route.name || t('mockServers.editor.unnamed'), path: route.path, state: route.enabled ? t('mockServers.editor.routeEnabledState') : t('mockServers.editor.routeDisabledState') })}
               onClick={() => setSelectedRouteId(route.id)}
             >
-              <span className={'mock-method mock-method--' + route.method.toLowerCase()}>{route.method}</span>
+              <Badge method={route.method} className="mock-method">{route.method}</Badge>
               <span className="mock-route-item__copy"><strong>{route.name || t('mockServers.editor.unnamed')}</strong><code>{route.path || '/'}</code></span>
               <span className={route.enabled ? 'mock-route-item__dot' : 'mock-route-item__dot mock-route-item__dot--disabled'} title={route.enabled ? t('mockServers.editor.routeEnabled') : t('mockServers.editor.routeDisabled')} />
             </button>}
@@ -315,7 +316,7 @@ export function MockServerEditor({ agentBridge, rootPath, serverId, active = tru
         <div className="mock-page-heading"><ClockIcon size={20} /><div><h3>{t('mockServers.editor.receivedCalls')}</h3></div><div className="mock-calls__actions"><Button variant="ghost" onClick={() => void refreshCalls()}><RefreshIcon size={14} />{t('mockServers.editor.refresh')}</Button><Button variant="ghost" disabled={calls.length === 0} onClick={() => { void clearMockCalls(rootPath, server.id).then((result) => { if (result.ok) setCalls([]); else setMessage(mockErrorMessage(result.error, t)) }) }}>{t('mockServers.editor.clear')}</Button></div></div>
         {calls.length === 0 ? <div className="mock-server-empty"><ClockIcon size={30} /><h3>{t('mockServers.editor.noCalls')}</h3></div> : <>
           <div className="mock-call-row mock-call-row--heading"><span>{t('mockServers.editor.callMethod')}</span><span>{t('mockServers.editor.callRouteResponse')}</span><span>{t('mockServers.editor.callStatus')}</span><span>{t('mockServers.editor.callTime')}</span></div>
-          <VirtualizedList items={calls} getKey={(call) => String(call.id)} estimatedRowHeight={57} ariaLabel={t('mockServers.editor.receivedCalls')} className="mock-calls__list" renderItem={(call) => <div className="mock-call-row"><span className={'mock-method mock-method--' + call.method.toLowerCase()}>{call.method}</span><span><strong>{call.routeName ?? t('mockServers.editor.routeNotFound')}</strong><small>{call.responseName ?? t('mockServers.editor.noResponseConfigured')}</small></span><span className={call.status < 400 ? 'mock-status mock-status--success' : 'mock-status mock-status--error'}>{call.status}</span><code>{call.durationMs} ms</code></div>} />
+          <VirtualizedList items={calls} getKey={(call) => String(call.id)} estimatedRowHeight={57} ariaLabel={t('mockServers.editor.receivedCalls')} className="mock-calls__list" renderItem={(call) => <div className="mock-call-row"><Badge method={call.method} className="mock-method">{call.method}</Badge><span><strong>{call.routeName ?? t('mockServers.editor.routeNotFound')}</strong><small>{call.responseName ?? t('mockServers.editor.noResponseConfigured')}</small></span><span className={call.status < 400 ? 'mock-status mock-status--success' : 'mock-status mock-status--error'}>{call.status}</span><code>{call.durationMs} ms</code></div>} />
         </>}
       </div>}
     </div>

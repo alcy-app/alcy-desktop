@@ -2,6 +2,7 @@ import { Fragment, useLayoutEffect, useMemo, useRef, useState, type FocusEvent }
 import { useLanguage } from '../../shared/i18n/use-language'
 import { BellIcon, ChevronDownIcon, CloseIcon } from '../../shared/ui/icons'
 import { useTooltip } from '../../shared/ui/use-tooltip'
+import { useExitMotionRef } from '../../shared/ui/motion/exit-motion'
 import { parseMessage } from './notification-message'
 import { NOTIFICATIONS } from './notifications.data'
 import { loadDismissedIds, loadReadIds, saveDismissedIds, saveReadIds } from './notifications-storage'
@@ -60,6 +61,8 @@ export function NotificationsButton({ notifications = NOTIFICATIONS, onOpenDetai
     () => new Intl.DateTimeFormat(language, { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }),
     [language],
   )
+
+  const exitRef = useExitMotionRef(popupRef)
 
   const openPopup = () => {
     setHighlightedIds(new Set(unreadIds))
@@ -127,7 +130,7 @@ export function NotificationsButton({ notifications = NOTIFICATIONS, onOpenDetai
       {buttonTooltip.tooltip}
 
       {open && (
-        <div ref={popupRef} className="notifications-popup" role="dialog" aria-label={t('notifications.title')} tabIndex={-1}>
+        <div ref={exitRef} className="notifications-popup" role="dialog" aria-label={t('notifications.title')} tabIndex={-1}>
           <header className="notifications-popup-header">{t('notifications.title')}</header>
           {sorted.length === 0 ? (
             <p className="notifications-empty">{t('notifications.empty')}</p>

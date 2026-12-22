@@ -6,7 +6,6 @@
   justify-content: center;
   padding: var(--space-5);
   background: var(--backdrop);
-  backdrop-filter: blur(2px);
   z-index: var(--z-overlay);
   pointer-events: none;
   animation: import-drop-fade-in var(--duration-base) var(--ease-out);

@@ -1067,12 +1067,12 @@
 }
 
 .rw-header-row--duplicate .ui-input {
-  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--warning) 75%, var(--accent));
+  box-shadow: inset 3px 0 0 var(--warning);
 }
 
 .rw-header-row--duplicate .ui-input:focus {
   box-shadow:
-    inset 3px 0 0 color-mix(in srgb, var(--warning) 75%, var(--focus)),
+    inset 3px 0 0 var(--warning),
     inset 0 0 0 1px var(--focus);
 }
 
@@ -1355,8 +1355,6 @@
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
 }
 
 .rw-table-scroll {

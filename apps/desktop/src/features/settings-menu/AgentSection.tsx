@@ -17,7 +17,7 @@ import { Checkbox } from '../../shared/ui/Checkbox'
 import { InlineAlert } from '../../shared/ui/InlineAlert'
 import { Input } from '../../shared/ui/Input'
 import { SegmentedControl } from '../../shared/ui/SegmentedControl'
-import { AlertIcon, CheckIcon, ChevronDownIcon, LockIcon, PlusIcon, SparkleIcon } from '../../shared/ui/icons'
+import { AlertIcon, CheckIcon, ChevronDownIcon, LockIcon, PlusIcon, RobotIcon } from '../../shared/ui/icons'
 import { agentErrorMessage } from '../agent/use-agent-session'
 import { providerInput } from '../agent/use-agent-settings'
 import { AGENT_DOCKS, useAgentPreferences, type AgentDock } from '../agent/use-agent-preferences'
@@ -359,7 +359,7 @@ function ProviderCard({ provider, active, expanded, onToggle, onSave, onActivate
   return (
     <li className="settings-agent-card" data-active={active} data-expanded={expanded}>
       <button type="button" className="settings-agent-card-header" aria-expanded={expanded} aria-controls={`${id}-body`} onClick={onToggle}>
-        <span className="settings-agent-card-icon" aria-hidden="true"><SparkleIcon size={14} /></span>
+        <span className="settings-agent-card-icon" aria-hidden="true"><RobotIcon size={14} /></span>
         <span className="settings-agent-card-title">
           <span className="settings-agent-card-name">{provider.label}</span>
           <span className="settings-agent-card-meta">

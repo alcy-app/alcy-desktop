@@ -846,7 +846,6 @@ div.flow-note-text {
 
 .flow-canvas-experimental-badge {
   pointer-events: none;
-  text-transform: uppercase;
 }
 
 .flow-add-menu-button {
@@ -902,8 +901,6 @@ div.flow-note-text {
   padding: 0 var(--space-1);
   color: var(--text-muted);
   font-size: var(--font-size-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .flow-block-palette-item {
@@ -1088,8 +1085,6 @@ div.flow-note-text {
 .flow-inspector-field-label {
   color: var(--text-muted);
   font-size: var(--font-size-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .flow-inspector-request-summary {
@@ -1155,8 +1150,6 @@ div.flow-note-text {
   margin: 0;
   color: var(--text-muted);
   font-size: var(--font-size-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .flow-inspector-variable-row {

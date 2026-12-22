@@ -75,7 +75,6 @@
   width: 100%;
   padding: 8px 10px;
   border: 1px solid var(--border-subtle);
-  border-left: 2px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-raised);
   color: inherit;
@@ -98,12 +97,8 @@
 }
 
 .notifications-card[data-unread='true'] {
-  border-left-color: var(--info);
+  border-color: color-mix(in srgb, var(--info) 35%, var(--border));
   background: var(--info-soft);
-}
-
-.notifications-card[data-kind='alert'] {
-  border-left-color: var(--warning);
 }
 
 /* Hover igual em todos os cards; cursor e clique só nos expansíveis ou com detalhes.

@@ -634,8 +634,7 @@
 }
 
 .runner-result-row--selected {
-  background: var(--accent-softer);
-  box-shadow: inset 2px 0 0 var(--accent);
+  background: var(--accent-soft);
 }
 
 .runner-result-row:focus-visible {
@@ -812,10 +811,8 @@
 .runner-detail-section h4 {
   margin: 0;
   color: var(--text-muted);
-  font-size: var(--font-size-2xs);
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .runner-detail-section .script-tests {

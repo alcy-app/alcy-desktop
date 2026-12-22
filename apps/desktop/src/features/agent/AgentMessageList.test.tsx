@@ -45,7 +45,7 @@ describe('AgentMessageList', () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
     const reply: AgentChatItem = { kind: 'assistant', id: 'a', streaming: false, text: 'Pronto.\n\n```alcy-suggestions\n["Explique os campos", "Adicione testes"]\n```' }
     const { rerender } = render(<AgentMessageList items={[reply]} {...actions} onFollowUp={onFollowUp} />)
-    const group = screen.getByRole('group', { name: 'O que você gostaria de fazer agora?' })
+    const group = screen.getByRole('group', { name: 'Próximos passos' })
     fireEvent.click(within(group).getByRole('button', { name: 'Adicione testes' }))
     expect(onFollowUp).toHaveBeenCalledWith('Adicione testes')
     fireEvent.click(screen.getByRole('button', { name: 'Copiar mensagem' }))

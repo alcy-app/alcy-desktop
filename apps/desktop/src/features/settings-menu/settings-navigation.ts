@@ -1,7 +1,7 @@
 import { FEATURE_FLAGS } from '../../shared/feature-flags'
 import { isVersionControlEnabled } from '../../shared/version-control-enabled'
 import type { TranslationKey } from '../../shared/i18n/translations'
-import { BranchIcon, ComponentsIcon, GearIcon, KeyboardIcon, LockIcon, ProxyIcon, RefreshIcon, SparkleIcon } from '../../shared/ui/icons'
+import { BranchIcon, ComponentsIcon, GearIcon, KeyboardIcon, LockIcon, ProxyIcon, RefreshIcon, RobotIcon } from '../../shared/ui/icons'
 
 export const SETTINGS_PAGES = [
   { key: 'interface', group: 'preferences', icon: ComponentsIcon },
@@ -9,7 +9,7 @@ export const SETTINGS_PAGES = [
   { key: 'requests', group: 'requests', icon: GearIcon },
   { key: 'network', group: 'requests', icon: ProxyIcon },
   { key: 'privacy', group: 'requests', icon: LockIcon },
-  { key: 'agent', group: 'tools', icon: SparkleIcon },
+  { key: 'agent', group: 'tools', icon: RobotIcon },
   { key: 'git', group: 'tools', icon: BranchIcon },
   { key: 'about', group: 'application', icon: RefreshIcon },
 ] as const

@@ -165,10 +165,8 @@
   display: block;
   padding: 4px 8px 4px 30px;
   color: var(--text-muted);
-  font-size: var(--font-size-2xs);
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .rw-monitor-option {

@@ -3,7 +3,7 @@ import { useLanguage } from '../../shared/i18n/use-language'
 import { Button } from '../../shared/ui/Button'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { IconButton } from '../../shared/ui/IconButton'
-import { ClockIcon, CloseIcon, DetachPanelIcon, DockPanelIcon, GearIcon, PlusIcon, SparkleIcon, Spinner } from '../../shared/ui/icons'
+import { ClockIcon, CloseIcon, DetachPanelIcon, DockPanelIcon, GearIcon, PlusIcon, RobotIcon, Spinner } from '../../shared/ui/icons'
 import type { WorkbenchAgentHost } from './agent-host'
 import { AgentComposer } from './AgentComposer'
 import { AgentHistoryPopover } from './AgentHistoryPopover'
@@ -74,7 +74,7 @@ export function AgentPanel({ rootPath, host, settingsOpen, onOpenSettings, onClo
     <>
       {providers.length > 0 && (
         <AgentPillPicker
-          options={providers.map((candidate) => ({ id: candidate.id, label: `${candidate.label} · ${candidate.model}`, icon: <SparkleIcon size={12} /> }))}
+          options={providers.map((candidate) => ({ id: candidate.id, label: `${candidate.label} · ${candidate.model}`, icon: <RobotIcon size={12} /> }))}
           selectedId={provider?.id ?? null}
           triggerLabel={provider?.label ?? t('agent.chooseProvider')}
           ariaLabel={t('agent.providerAria')}
@@ -137,7 +137,7 @@ export function AgentPanel({ rootPath, host, settingsOpen, onOpenSettings, onClo
       ) : provider === null ? (
         <div className="agent-panel-placeholder agent-panel-setup">
           <EmptyState
-            icon={<SparkleIcon size={20} />}
+            icon={<RobotIcon size={20} />}
             title={t('agent.setup.title')}
             description={state.status === 'error' ? state.message : providers.length > 0 ? t('agent.setup.choose') : t('agent.setup.description')}
             action={providers.length === 0 && <Button onClick={onOpenSettings}>{t('agent.setup.action')}</Button>}
@@ -145,7 +145,7 @@ export function AgentPanel({ rootPath, host, settingsOpen, onOpenSettings, onClo
         </div>
       ) : session.items.length === 0 ? (
         <div className="agent-panel-placeholder agent-panel-welcome">
-          <EmptyState icon={<SparkleIcon size={20} />} title={t('agent.empty.title')} description={t('agent.empty.description')} />
+          <EmptyState icon={<RobotIcon size={20} />} title={t('agent.empty.title')} description={t('agent.empty.description')} />
           <div className="agent-suggestions" aria-label={t('agent.suggestions.aria')}>
             {(['create', 'explain', 'auth'] as const).map((suggestion) => (
               <Button key={suggestion} variant="ghost" className="agent-suggestion" onClick={() => {

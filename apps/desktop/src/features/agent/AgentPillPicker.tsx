@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Button } from '../../shared/ui/Button'
 import { MenuItem, MenuSeparator } from '../../shared/ui/Menu'
 import { useTooltip } from '../../shared/ui/use-tooltip'
+import { useExitMotionRef } from '../../shared/ui/motion/exit-motion'
 import './agent.css'
 
 interface PillOption {
@@ -64,6 +65,8 @@ export function AgentPillPicker({ options, selectedId, triggerLabel, ariaLabel, 
     return () => document.removeEventListener('pointerdown', closeOutside)
   }, [])
 
+  const exitRef = useExitMotionRef(menuRef)
+
   // Focus returns to the trigger only after a keyboard choice; moved by script
   // after a mouse click, it would leave the focus ring behind.
   const close = (restoreFocus: boolean) => {
@@ -123,7 +126,7 @@ export function AgentPillPicker({ options, selectedId, triggerLabel, ariaLabel, 
       </Button>
       {tooltip}
       {open && (
-        <div ref={menuRef} id={menuId} className="ui-menu agent-provider-menu" role="menu" aria-label={ariaLabel}>
+        <div ref={exitRef} id={menuId} className="ui-menu agent-provider-menu" role="menu" aria-label={ariaLabel}>
           {options.map((option) => (
             <div key={option.id} className="agent-provider-option" title={option.detail}>
               <MenuItem

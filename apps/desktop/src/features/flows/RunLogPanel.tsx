@@ -144,7 +144,7 @@ export function RunLogPanel({ entries, nodeInfo, runStartedAtMs, flowExecutionId
               <li key={`${entry.nodeId}-${index}`} ref={index === start ? firstRow : undefined} aria-posinset={index + 1} aria-setsize={entries.length}>
                 <button
                   type="button"
-                  className={`flow-run-log-row flow-run-log-row--${tone}${index === selectedIndex ? ' flow-run-log-row--selected' : ''}`}
+                  className={`flow-run-log-row${index === selectedIndex ? ' flow-run-log-row--selected' : ''}`}
                   aria-pressed={index === selectedIndex}
                   onClick={() => { setSelectedIndex(index); onSelectNode?.(entry.nodeId) }}
                 >

@@ -115,7 +115,7 @@ describe('AgentPanel', () => {
   it('offers slash commands, filters them, completes with Tab and keeps unknown commands local', async () => {
     getAgentSettings.mockResolvedValue({ ok: true, value: { providers: [claude], activeProviderId: claude.id } })
     render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     const input = screen.getByLabelText('Mensagem para o agente')
     fireEvent.change(input, { target: { value: '/' } })
     expect(screen.getByRole('listbox', { name: 'Comandos do chat' })).toBeInTheDocument()
@@ -146,7 +146,7 @@ describe('AgentPanel', () => {
     getAgentSettings.mockResolvedValue({ ok: true, value: { providers: [claude], activeProviderId: claude.id } })
     startAgentTurn.mockResolvedValue({ ok: true, value: { sessionId: 's1', stopReason: 'endTurn', inputTokens: 1, outputTokens: 1 } })
     render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     sendMessage('Mensagem anterior')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Novo chat' })).toBeEnabled())
     typeMention()
@@ -156,7 +156,7 @@ describe('AgentPanel', () => {
     fireEvent.click(screen.getByRole('option', { name: /\/clear/ }))
     expect(screen.queryByText('Mensagem anterior')).not.toBeInTheDocument()
     expect(document.querySelector('.agent-composer .agent-mention')).toBeNull()
-    expect(screen.getByText('Como posso ajudar?')).toBeInTheDocument()
+    expect(screen.getByText('Peça uma ação no workspace')).toBeInTheDocument()
     expect(screen.getByLabelText('Mensagem para o agente')).toHaveValue('')
     expect(startAgentTurn).toHaveBeenCalledTimes(1)
     sendMessage('Nova conversa')
@@ -170,14 +170,14 @@ describe('AgentPanel', () => {
     let finish: (value: unknown) => void = () => {}
     loadAgentSession.mockImplementation(() => new Promise((resolve) => { finish = resolve }))
     render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     sendMessage('/clear')
     await act(async () => finish({ ok: true, value: {
       id: 'old', title: 'Old chat', providerId: claude.id, model: claude.model, omittedItems: 0,
       totalTokens: { input: 1, output: 1 }, items: [{ kind: 'assistant', text: 'Old reply' }],
     } }))
     expect(screen.queryByText('Old reply')).not.toBeInTheDocument()
-    expect(screen.getByText('Como posso ajudar?')).toBeInTheDocument()
+    expect(screen.getByText('Peça uma ação no workspace')).toBeInTheDocument()
     expect(rememberedSession('/w')).toBeNull()
   })
 
@@ -185,7 +185,7 @@ describe('AgentPanel', () => {
     getAgentSettings.mockResolvedValue({ ok: true, value: { providers: [claude], activeProviderId: claude.id } })
     startAgentTurn.mockResolvedValue({ ok: true, value: { sessionId: 's1', stopReason: 'endTurn', inputTokens: 1, outputTokens: 1 } })
     render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     sendMessage('Preserve esta mensagem')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Novo chat' })).toBeEnabled())
     const input = screen.getByLabelText('Mensagem para o agente')
@@ -207,7 +207,7 @@ describe('AgentPanel', () => {
     let finish: (value: unknown) => void = () => {}
     compactAgentSession.mockImplementation(() => new Promise((resolve) => { finish = resolve }))
     render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     sendMessage('Continue aqui')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Novo chat' })).toBeEnabled())
     sendMessage('/compact')
@@ -254,7 +254,7 @@ describe('AgentPanel', () => {
       return new Promise((resolve) => { finish = resolve })
     })
     render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     sendMessage('explique a API')
     expect(await screen.findByRole('status', { name: 'O Alcy está pensando' })).toBeInTheDocument()
     act(() => emit({ type: 'textDelta', text: 'Aqui está a explicação.' }))
@@ -273,7 +273,7 @@ describe('AgentPanel', () => {
     const call = vi.fn(async () => ({ content: '{}', isError: false }))
     workbench.resources = { call, context: () => [], summary: () => 'Example flow', fingerprint: () => revision }
     render(<AgentPanel rootPath="/w" host={workbench} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     sendMessage('exclua o flow')
     const approve = await screen.findByRole('button', { name: 'Aprovar' })
     revision = 'manual edit'
@@ -290,7 +290,7 @@ describe('AgentPanel', () => {
     const call = vi.fn(async () => ({ content: '{"monitorId":"monitor"}', isError: false }))
     workbench.resources = { call, context: () => [], summary: () => 'Check names', fingerprint: () => 'current' }
     render(<AgentPanel rootPath="/w" host={workbench} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     sendMessage('crie o monitor')
     await waitFor(() => expect(call).toHaveBeenCalledWith('create_value_monitor', { name: 'Check names' }))
     expect(screen.queryByRole('button', { name: 'Aprovar' })).not.toBeInTheDocument()
@@ -339,7 +339,7 @@ describe('AgentPanel', () => {
       return { ok: true, value: { sessionId: 's1', stopReason: 'endTurn', inputTokens: 1200, outputTokens: 30 } }
     })
     const { unmount } = render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     expect(screen.queryByText('Nesta conversa')).not.toBeInTheDocument()
     sendMessage('oi')
     expect(await screen.findByText('↑ 1,2 mil · ↓ 30 tokens', { selector: '.agent-turn-tokens' })).toBeInTheDocument()
@@ -409,7 +409,7 @@ describe('AgentPanel', () => {
     getAgentSettings.mockResolvedValue({ ok: true, value: { providers: [claude], activeProviderId: 'claude' } })
     startAgentTurn.mockResolvedValue({ ok: true, value: { sessionId: 's1', stopReason: 'endTurn', inputTokens: 1, outputTokens: 1 } })
     render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     typeMention()
     const input = screen.getByLabelText('Mensagem para o agente')
     await waitFor(() => expect(input).toHaveFocus())
@@ -437,7 +437,7 @@ describe('AgentPanel', () => {
     const workbench = host()
     workbench.environments = () => [{ id: 'dev', name: 'Development', variables: [] }]
     render(<AgentPanel rootPath="/w" host={workbench} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     typeMention()
     const input = screen.getByLabelText('Mensagem para o agente')
     await waitFor(() => expect(input).toHaveFocus())
@@ -466,7 +466,7 @@ describe('AgentPanel', () => {
     const workbench = host()
     workbench.environments = () => [{ id: 'dev', name: 'Development', variables: [] }]
     render(<AgentPanel rootPath="/w" host={workbench} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     const input = screen.getByLabelText('Mensagem para o agente')
     fireEvent.change(input, { target: { value: '@' } })
     fireEvent.click(screen.getByRole('option', { name: 'Ambientes' }))
@@ -489,7 +489,7 @@ describe('AgentPanel', () => {
     const workbench = host()
     workbench.environments = () => [{ id: 'dev', name: 'Development', variables: [] }]
     render(<AgentPanel rootPath="/w" host={workbench} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     const input = screen.getByLabelText('Mensagem para o agente')
     typeMention()
     await waitFor(() => expect(input).toHaveFocus())
@@ -526,7 +526,7 @@ describe('AgentPanel', () => {
   it('keeps Shift+Enter and composition from sending a message', async () => {
     getAgentSettings.mockResolvedValue({ ok: true, value: { providers: [claude], activeProviderId: 'claude' } })
     render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     const input = screen.getByLabelText('Mensagem para o agente')
     fireEvent.change(input, { target: { value: 'olá' } })
     fireEvent.keyDown(input, { key: 'Enter', shiftKey: true })
@@ -538,7 +538,7 @@ describe('AgentPanel', () => {
   it('turns pasted JSON into a json block and pastes other text normally', async () => {
     getAgentSettings.mockResolvedValue({ ok: true, value: { providers: [claude], activeProviderId: 'claude' } })
     render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     const input = screen.getByLabelText('Mensagem para o agente') as HTMLTextAreaElement
     fireEvent.change(input, { target: { value: 'Valide:' } })
     input.setSelectionRange(7, 7)
@@ -556,7 +556,7 @@ describe('AgentPanel', () => {
       return { ok: true, value: { sessionId: 's1', stopReason: 'endTurn', inputTokens: 1, outputTokens: 1 } }
     })
     render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     sendMessage('Explique o status')
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Responder à mensagem completa' })).toHaveLength(2))
     fireEvent.click(screen.getAllByRole('button', { name: 'Responder à mensagem completa' })[1])
@@ -602,7 +602,7 @@ describe('AgentPanel', () => {
     startAgentTurn.mockResolvedValue({ ok: true, value: { sessionId: 's1', stopReason: 'endTurn', inputTokens: 1, outputTokens: 1 } })
     mentionInChat({ kind: 'field', id: '$.title', label: 'title', summary: 'sunt aut facere' })
     render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     const input = screen.getByLabelText('Mensagem para o agente') as HTMLTextAreaElement
     await waitFor(() => expect(input).toHaveValue('@title '))
     typeAtEnd('e')
@@ -625,7 +625,7 @@ describe('AgentPanel', () => {
     const workbench = host()
     workbench.environments = () => [{ id: 'dev', name: 'Development', variables: [] }]
     render(<AgentPanel rootPath="/w" host={workbench} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     const input = screen.getByLabelText('Mensagem para o agente') as HTMLTextAreaElement
     typeMention()
     fireEvent.keyDown(input, { key: 'Enter' })
@@ -660,7 +660,7 @@ describe('AgentPanel', () => {
     getAgentSettings.mockResolvedValue({ ok: true, value: { providers: [claude], activeProviderId: 'claude' } })
     startAgentTurn.mockResolvedValue({ ok: true, value: { sessionId: 's1', stopReason: 'endTurn', inputTokens: 1, outputTokens: 1 } })
     render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
 
     act(() => publishEditorSelection('response', EditorState.create({ doc: '{"status":"failed"}', selection: EditorSelection.single(11, 17) })))
     fireEvent.click(await screen.findByRole('button', { name: '1 contexto' }))
@@ -689,7 +689,7 @@ describe('AgentPanel', () => {
       return { ok: true, value: { sessionId: 's1', stopReason: 'endTurn', inputTokens: 1, outputTokens: 1 } }
     })
     render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
 
     sendMessage('continue')
     expect(await screen.findByText(/foi resumida para caber no contexto/)).toBeInTheDocument()
@@ -704,7 +704,7 @@ describe('AgentPanel', () => {
     getAgentSettings.mockResolvedValue({ ok: true, value: { providers: [claude], activeProviderId: 'claude' } })
     scriptSendTurn()
     render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     sendMessage('envie')
     fireEvent.click(await screen.findByRole('button', { name: 'Aprovar' }))
     expect(notifyWhenUnfocused).toHaveBeenCalledTimes(1)
@@ -724,7 +724,7 @@ describe('AgentPanel', () => {
     scriptSendTurn()
     const workbench = host()
     const { unmount } = render(<AgentPanel rootPath="/w" host={workbench} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
 
     fireEvent.click(screen.getByRole('button', { name: 'Modo de aprovação' }))
     fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Auto-aprovação' }))
@@ -746,7 +746,7 @@ describe('AgentPanel', () => {
     scriptSendTurn()
     const workbench = host()
     render(<AgentPanel rootPath="/w" host={workbench} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
 
     sendMessage('envie')
     expect(await screen.findByRole('button', { name: 'Aprovar' })).toBeInTheDocument()
@@ -760,7 +760,7 @@ describe('AgentPanel', () => {
     getAgentSettings.mockResolvedValue({ ok: true, value: { providers: [claude], activeProviderId: 'claude' } })
     const onOpenSettings = vi.fn()
     render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={onOpenSettings} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
 
     fireEvent.click(screen.getByRole('button', { name: 'Provedor e modelo' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Configurar provedores…' }))
@@ -793,7 +793,7 @@ describe('AgentPanel', () => {
     loadAgentSession.mockResolvedValue({ ok: false, error: { kind: 'notFound' } })
     render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
 
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     await waitFor(() => expect(rememberedSession('/w')).toBeNull())
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
@@ -806,7 +806,7 @@ describe('AgentPanel', () => {
       return { ok: true, value: { sessionId: 's1', stopReason: 'endTurn', inputTokens: 1, outputTokens: 1 } }
     })
     const { unmount } = render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
     sendMessage('Mensagem anterior')
     expect(await screen.findByText('Tudo certo.')).toBeInTheDocument()
     await waitFor(() => expect(rememberedSession('/w')).toBe('s1'))
@@ -817,7 +817,7 @@ describe('AgentPanel', () => {
     loadAgentSession.mockClear()
     render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
 
-    expect(await screen.findByText('Como posso ajudar?')).toBeInTheDocument()
+    expect(await screen.findByText('Peça uma ação no workspace')).toBeInTheDocument()
     expect(screen.queryByText('Mensagem anterior')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Novo chat' })).toBeInTheDocument()
     expect(loadAgentSession).not.toHaveBeenCalled()
@@ -838,7 +838,7 @@ describe('AgentPanel', () => {
     scriptSendTurn()
     const workbench = host()
     render(<AgentPanel rootPath="/w" host={workbench} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
 
     sendMessage('envie a requisição')
     expect(await screen.findByText('Vou enviar.')).toBeInTheDocument()
@@ -860,7 +860,7 @@ describe('AgentPanel', () => {
     scriptSendTurn()
     const workbench = host()
     render(<AgentPanel rootPath="/w" host={workbench} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
 
     sendMessage('envie')
     fireEvent.click(await screen.findByRole('button', { name: 'Recusar' }))
@@ -873,7 +873,7 @@ describe('AgentPanel', () => {
     getAgentSettings.mockResolvedValue({ ok: true, value: { providers: [claude], activeProviderId: 'claude' } })
     startAgentTurn.mockResolvedValue({ ok: false, error: { kind: 'unauthorized' } })
     render(<AgentPanel rootPath="/w" host={host()} settingsOpen={false} onOpenSettings={() => {}} onClose={() => {}} />)
-    await screen.findByText('Como posso ajudar?')
+    await screen.findByText('Peça uma ação no workspace')
 
     sendMessage('oi')
     expect(await screen.findByRole('alert')).toHaveTextContent('recusou a chave de API')
