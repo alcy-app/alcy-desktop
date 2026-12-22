@@ -1,16 +1,12 @@
 /* A detached panel: over the workbench, under menus and modals. */
 .floating-panel {
   position: fixed;
-  z-index: var(--z-floating-panel);
+  /* The one used last stays over the others (`useFloatingStack`). */
+  z-index: calc(var(--z-floating-panel) + var(--floating-order, 0));
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   animation: ui-view-in var(--duration-base) var(--ease-out);
-}
-
-/* The one used last stays over the other. */
-.floating-panel--front {
-  z-index: calc(var(--z-floating-panel) + 1);
 }
 
 /* Handles straddle the border: easy to grab, clear of the scrollbars inside. */

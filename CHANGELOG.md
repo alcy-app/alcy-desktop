@@ -27,6 +27,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - **Abrir HAR no gravador**: abra ou arraste um arquivo `.har` para o painel do Gravador HAR e inspecione as chamadas ali mesmo, sem criar collection.
 - O Gravador HAR ganhou uma linha do tempo e a aba "Tempo", que mostram onde cada chamada gastou tempo, da conexão ao download.
 - **Painéis flutuantes**: o chat do agente e o painel inferior podem ser destacados e ficar flutuando sobre a janela, no lugar e no tamanho que você quiser. Use o botão no cabeçalho do painel ou arraste-o pelo cabeçalho; para encaixar de volta, arraste até a borda.
+- **Painel inferior dividido**: arraste a aba do Console, do Gravador HAR ou do Localizar e substituir para o lado direito do painel e veja duas ferramentas ao mesmo tempo. Arrastada para fora, a aba vira uma janela só dela.
 - **Script em lote**: escreva um script de pré-requisição ou pós-resposta uma vez e adicione-o a todas as requisições de uma collection, pasta ou seleção. Dá para desfazer logo depois.
 - **Revisão da importação**: antes de importar, veja o que vem de cada arquivo, compare cada script original com a versão do Alcy e saiba o que ficou de fora ou precisa de ajuste.
 - **Scripts em collections e pastas**: escreva um script uma vez, nas configurações da collection ou pasta, e ele roda em todas as requisições de dentro. A aba Scripts da requisição mostra o que ela herda.

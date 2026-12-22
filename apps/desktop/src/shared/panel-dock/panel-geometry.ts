@@ -28,9 +28,19 @@ export type ResizeEdge = (typeof RESIZE_EDGES)[number]
 /** Share of the region, from each side, where dropping a docked panel docks it; past it, it floats. */
 const DOCK_ZONE_FRACTION = 0.25
 /** A floating panel is often parked next to a side, so it only docks with the pointer right at it. */
-const FLOATING_SNAP_PX = 28
+export const FLOATING_SNAP_PX = 28
 /** How far out of its own place a docked panel is dragged before going anywhere else. */
-const TEAR_OFF_PX = 24
+export const TEAR_OFF_PX = 24
+
+/** Whether `point` is in `rect`, or no further than `margin` from it. */
+export function rectContains(rect: PanelRect, point: Point, margin = 0): boolean {
+  return (
+    point.x >= rect.left - margin &&
+    point.x <= rect.left + rect.width + margin &&
+    point.y >= rect.top - margin &&
+    point.y <= rect.top + rect.height + margin
+  )
+}
 
 interface PlaceAtOptions<Side extends PanelSide> {
   /** The area the panel docks around. */
@@ -43,15 +53,7 @@ interface PlaceAtOptions<Side extends PanelSide> {
 
 /** Where the panel would land if dropped at `point`. */
 export function placeAt<Side extends PanelSide>(point: Point, { region, sides, place, panel }: PlaceAtOptions<Side>): PanelPlace<Side> {
-  if (
-    place !== 'floating' &&
-    point.x >= panel.left - TEAR_OFF_PX &&
-    point.x <= panel.left + panel.width + TEAR_OFF_PX &&
-    point.y >= panel.top - TEAR_OFF_PX &&
-    point.y <= panel.top + panel.height + TEAR_OFF_PX
-  ) {
-    return place
-  }
+  if (place !== 'floating' && rectContains(panel, point, TEAR_OFF_PX)) return place
   const distances: Record<PanelSide, number> = {
     right: region.left + region.width - point.x,
     left: point.x - region.left,

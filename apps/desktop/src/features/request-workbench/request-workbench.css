@@ -1762,7 +1762,7 @@
   border-top: 1px solid var(--border-strong);
 }
 
-.floating-panel > .console-panel {
+.floating-panel > :is(.console-panel, .console-panel-sides) {
   overflow: hidden;
   border-radius: inherit;
 }

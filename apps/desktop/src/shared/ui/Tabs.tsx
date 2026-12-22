@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, KeyboardEvent, ReactNode } from 'react'
 import { useSlidingIndicator } from './motion/use-sliding-indicator'
 import './tabs.css'
 
@@ -22,6 +22,8 @@ interface TabsProps<T extends string> {
   /** Compact spacing and typography for sidebar tabs. */
   variant?: 'default' | 'compact'
   className?: string
+  /** Extra behavior for each tab, such as dragging it or its context menu. */
+  tabProps?: (id: T) => Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'onPointerDown' | 'onContextMenu'>
 }
 
 /** Tab list with Arrow/Home/End navigation; consumers render the panels. */
@@ -33,6 +35,7 @@ export function Tabs<T extends string>({
   idPrefix = '',
   variant = 'default',
   className,
+  tabProps,
 }: TabsProps<T>) {
   const listRef = useRef<HTMLDivElement>(null)
   useSlidingIndicator(listRef, activeTab, { activeSelector: '.ui-tab[aria-selected="true"]', pseudoElement: '::after' })
@@ -90,6 +93,7 @@ export function Tabs<T extends string>({
             className="ui-tab"
             onClick={() => onChange(tab.id)}
             onKeyDown={(event) => handleKeyDown(event, index)}
+            {...tabProps?.(tab.id)}
           >
             {typeof tab.label === 'string' || typeof tab.label === 'number'
               ? <span className="ui-tab-label">{tab.label}</span>

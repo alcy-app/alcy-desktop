@@ -6198,11 +6198,25 @@ describe('RequestWorkbench — detached bottom panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Abrir console de requisições' }))
     const agentWrapper = (await screen.findByRole('complementary', { name: 'Agente' })).closest('.agent-panel-wrapper')
     const consoleWrapper = document.querySelector('.rw-console-wrapper')
-    expect(consoleWrapper).toHaveClass('floating-panel--front')
+    const order = (element: Element | null | undefined) => Number((element as HTMLElement).style.getPropertyValue('--floating-order'))
+    expect(order(consoleWrapper)).toBeGreaterThan(order(agentWrapper))
 
     fireEvent.pointerDown(screen.getByRole('complementary', { name: 'Agente' }))
-    expect(agentWrapper).toHaveClass('floating-panel--front')
-    expect(consoleWrapper).not.toHaveClass('floating-panel--front')
+    expect(order(agentWrapper)).toBeGreaterThan(order(consoleWrapper))
+  })
+
+  it('opens and closes a detached tool from the status bar, apart from the panel', async () => {
+    window.localStorage.setItem('alcy:panel:tool-places', '{"console":"floating"}')
+    render()
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir console de requisições' }))
+    expect(screen.getByRole('region', { name: 'Console' })).toBeInTheDocument()
+    expect(document.querySelector('.rw-console-wrapper')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir gravador HAR' }))
+    expect(screen.getByRole('tabpanel', { name: 'Gravador HAR' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar console de requisições', expanded: true }))
+    expect(screen.queryByRole('region', { name: 'Console' })).not.toBeInTheDocument()
+    expect(screen.getByRole('tabpanel', { name: 'Gravador HAR' })).toBeInTheDocument()
   })
 })
 

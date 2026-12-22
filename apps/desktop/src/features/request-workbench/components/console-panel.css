@@ -7,6 +7,26 @@
   background: var(--surface-raised);
 }
 
+/* The panel's one side, or two with a divider; each lays out by its own width. */
+.console-panel-sides {
+  display: flex;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+}
+
+.console-panel-sides > .console-panel {
+  flex: 1 1 0;
+  min-width: 160px;
+  height: auto;
+}
+
+/* Too narrow for its tabs, a side cuts them instead of pushing the buttons out. */
+.console-panel-sides[data-split] .console-panel-tabs {
+  min-width: 0;
+  overflow: hidden;
+}
+
 .console-panel-header {
   display: flex;
   align-items: center;
@@ -47,6 +67,18 @@
 
 .console-panel-tabs .ui-tab::after {
   display: none;
+}
+
+.console-panel-title {
+  overflow: hidden;
+  color: var(--text-heading);
+  font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.console-panel-tabs .ui-tab {
+  white-space: nowrap;
 }
 
 .console-panel-header .ui-icon-button {
@@ -90,6 +122,18 @@
 
 .console-panel-content[hidden] {
   display: none;
+}
+
+/* The element a tool renders into, moved between the panel's sides and its own window. */
+.console-tool-host {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.console-tool-content {
+  display: contents;
 }
 
 .console-tool,

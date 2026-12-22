@@ -47,6 +47,7 @@ import { FloatingPanelHandles } from '../../shared/panel-dock/FloatingPanelHandl
 import { PanelDockOverlay } from '../../shared/panel-dock/PanelDockOverlay'
 import { dockPreviewRect, unionRect, type PanelRect, type PanelSide } from '../../shared/panel-dock/panel-geometry'
 import { useFloatingBounds, useFloatingPanel } from '../../shared/panel-dock/use-floating-panel'
+import { useFloatingStack } from '../../shared/panel-dock/use-floating-stack'
 import { usePanelDockDrag } from '../../shared/panel-dock/use-panel-dock-drag'
 import { useAgentHost } from './use-agent-host'
 import { AgentResourceBridge } from '../agent/agent-resource-bridge'
@@ -59,7 +60,7 @@ import { useMcpBridge } from '../agent/use-mcp-bridge'
 import { McpActivityButton } from '../agent/McpActivityButton'
 import { subscribeMentionRequests } from '../agent/agent-mention-bridge'
 import { AuthorizationPanel } from './components/AuthorizationPanel'
-import { ConsolePanel, type ConsolePanelTab } from './components/ConsolePanel'
+import { ConsolePanel } from './components/ConsolePanel'
 import { CommandPalette } from '../command-palette/CommandPalette'
 import { CommandPaletteTrigger } from '../command-palette/CommandPaletteTrigger'
 import type { PaletteTarget } from '../command-palette/palette-items'
@@ -158,7 +159,9 @@ import { defaultGeneratedHeaders } from './generated-headers'
 import { cookieHeaderValue, cookiesFor } from './session-cookies'
 import { useSessionCookies } from './use-session-cookies'
 import { authenticationHeader, overwrittenHeaderName, toAuthenticationInput } from './authorization-state'
+import { FLOATING_FRAMES, isToolShown, type ToolId } from './tool-panels'
 import { useConsoleState, type ConsoleEntryInput } from './use-console-state'
+import { useToolPanels } from './use-tool-panels'
 import { useRecorderState } from './use-recorder-state'
 import type { ActiveComponentKind } from './history'
 import { useHistoryState } from './use-history-state'
@@ -253,30 +256,14 @@ interface PendingLoadTestImport {
 /** Response value monitor preference, shared across all requests. */
 const VALUE_MONITOR_STORAGE_KEY = 'alcy:panel:value-monitor'
 const AGENT_OPEN_STORAGE_KEY = 'alcy:panel:agent-open'
-const CONSOLE_FLOATING_STORAGE_KEY = 'alcy:panel:console-floating'
-const CONSOLE_SIDES = ['bottom'] as const satisfies readonly PanelSide[]
 
 const AGENT_FLOATING_MIN_SIZE = { width: 300, height: 320 }
-const CONSOLE_FLOATING_MIN_SIZE = { width: 420, height: 200 }
 const FLOATING_MARGIN_PX = 24
 
-/** First time detached: the chat in the top right corner, the bottom panel centered above the status bar. */
+/** First time detached: in the top right corner. */
 function initialAgentRect(bounds: PanelRect): PanelRect {
   const width = 400
   return { left: bounds.left + bounds.width - width - FLOATING_MARGIN_PX, top: bounds.top + FLOATING_MARGIN_PX, width, height: 600 }
-}
-function initialConsoleRect(bounds: PanelRect): PanelRect {
-  const width = Math.min(900, bounds.width - 2 * FLOATING_MARGIN_PX)
-  const height = 360
-  return { left: bounds.left + (bounds.width - width) / 2, top: bounds.top + bounds.height - height - FLOATING_MARGIN_PX, width, height }
-}
-
-function readConsoleFloating(): boolean {
-  try {
-    return window.localStorage.getItem(CONSOLE_FLOATING_STORAGE_KEY) === 'on'
-  } catch {
-    return false
-  }
 }
 
 function readAgentOpen(): boolean {
@@ -513,12 +500,10 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     }
   }, [workspace.rootPath])
   const consoleLog = useConsoleState()
-  const [consoleOpen, setConsoleOpen] = useState(false)
-  const [consoleTab, setConsoleTab] = useState<ConsolePanelTab>('console')
-  const showInterruptedRecording = useCallback(() => {
-    setConsoleOpen(true)
-    setConsoleTab('recording')
-  }, [])
+  // The bottom panel's tools: together in it, side by side or each floating on its own (spec 0178).
+  const toolPanels = useToolPanels()
+  const { show: showToolPanel } = toolPanels
+  const showInterruptedRecording = useCallback(() => showToolPanel('recording'), [showToolPanel])
   const recorder = useRecorderState(workspace.rootPath, showInterruptedRecording)
   const { clear: endRecording, restoreInterrupted, discardInterrupted } = recorder
   const handleRestoreRecording = async () => {
@@ -584,17 +569,8 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
   )
   const [commandPalette, setCommandPalette] = useState<Pick<ComponentProps<typeof CommandPalette>, 'actions' | 'modules'> | null>(null)
   const closeNewRequestPopover = useCallback(() => setNewRequestPopover(null), [])
-  const [consoleFloating, setConsoleFloatingState] = useState(readConsoleFloating)
-  const setConsoleFloating = (floating: boolean) => {
-    setConsoleFloatingState(floating)
-    try {
-      window.localStorage.setItem(CONSOLE_FLOATING_STORAGE_KEY, floating ? 'on' : 'off')
-    } catch {
-      // Storage unavailable; the panel starts docked next time.
-    }
-  }
-  /** With both panels floating, the one opened or used last is in front. */
-  const [frontPanel, setFrontPanel] = useState<'agent' | 'console'>('agent')
+  const floatingStack = useFloatingStack(FLOATING_FRAMES)
+  const { raise: raiseFloating } = floatingStack
   const [harExporting, setHarExporting] = useState(false)
   const harExportingRef = useRef(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -642,7 +618,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     const { shown, inSidebar, sidebarTab: tab } = agentLayoutRef.current
     const open = typeof next === 'function' ? next(shown) : next
     setAgentMounted(true)
-    if (open) setFrontPanel('agent')
+    if (open) raiseFloating('agent')
     if (!inSidebar) {
       setAgentOpen(open)
     } else if (open) {
@@ -651,7 +627,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     } else if (tab === 'agent') {
       setSidebarCollapsed(true)
     }
-  }, [])
+  }, [raiseFloating])
   // "Mention in chat" in an item's menu brings up the chat holding the mention.
   useEffect(() => {
     if (!agentEnabled || !contextOptionsEnabled) return
@@ -778,14 +754,6 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     storageKey: 'alcy:panel:response-right',
   })
   const activeResponsePanel = effectiveResponseLayout === 'right' ? responsePanelRight : responsePanel
-  const consolePanel = useResizablePanel({
-    initialSize: 320,
-    minSize: 140,
-    maxSize: 480,
-    axis: 'vertical',
-    direction: 'reverse',
-    storageKey: 'alcy:panel:console',
-  })
   // Beside the main area the panel keeps its width; below it, its own height (spec 0143).
   const agentPanel = useResizablePanel({
     initialSize: 380,
@@ -814,7 +782,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
   // Set by the agent sidebar module while it is shown (docked on the left).
   const [agentSidebarSlot, setAgentSidebarSlot] = useState<HTMLDivElement | null>(null)
   const agentPanelHost = useAgentPanelHost(agentInSidebar && agentSidebarSlot ? agentSidebarSlot : agentWrapper)
-  // The agent and bottom panels can also be detached and float over the workbench (spec 0173).
+  // The agent and bottom panels can also be detached and float over the workbench (specs 0173 and 0178).
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const statusbarRef = useRef<HTMLElement | null>(null)
   const floatingBounds = useFloatingBounds(bodyRef, statusbarRef)
@@ -824,23 +792,6 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     minSize: AGENT_FLOATING_MIN_SIZE,
     initialRect: initialAgentRect,
     storageKey: 'alcy:panel:agent-floating-rect',
-  })
-  const consoleWrapperRef = useRef<HTMLDivElement | null>(null)
-  const consoleFloatingPanel = useFloatingPanel({
-    elementRef: consoleWrapperRef,
-    bounds: floatingBounds,
-    minSize: CONSOLE_FLOATING_MIN_SIZE,
-    initialRect: initialConsoleRect,
-    storageKey: 'alcy:panel:console-floating-rect',
-  })
-  const consoleDockDrag = usePanelDockDrag({
-    place: consoleFloating ? 'floating' : 'bottom',
-    sides: CONSOLE_SIDES,
-    measureRegion: () => floatingBounds,
-    measurePanel: () => unionRect([consoleWrapperRef.current?.getBoundingClientRect()]),
-    previewRect: () => dockPreviewRect('bottom', floatingBounds, consolePanel.size),
-    floating: consoleFloatingPanel,
-    onPlace: (place) => setConsoleFloating(place === 'floating'),
   })
   // Docked beside or below the main area, the panel's space counts as part of it.
   const agentDockedElement = agentInSidebar || agentFloating ? null : agentWrapper
@@ -871,20 +822,17 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     floating: agentFloatingPanel,
     onPlace: setAgentDock,
   })
-  const panelDockDrag = consoleDockDrag.moving ? consoleDockDrag : agentDockDrag
 
-  const floatingResizeCursor = agentFloatingPanel.resizeCursor ?? consoleFloatingPanel.resizeCursor
   const isResizingAny =
-    floatingResizeCursor !== null ||
+    agentFloatingPanel.resizeCursor !== null ||
     agentPanel.isResizing ||
     agentBottomPanel.isResizing ||
     sidebarPanel.isResizing ||
     queryExplorerPanel.isResizing ||
     responsePanel.isResizing ||
-    responsePanelRight.isResizing ||
-    consolePanel.isResizing
+    responsePanelRight.isResizing
   const resizeCursor =
-    floatingResizeCursor ?? (responsePanel.isResizing || consolePanel.isResizing || agentBottomPanel.isResizing ? 'row-resize' : 'col-resize')
+    agentFloatingPanel.resizeCursor ?? (responsePanel.isResizing || agentBottomPanel.isResizing ? 'row-resize' : 'col-resize')
   const onToggleValueMonitor = useCallback(() => {
     setValueMonitorEnabled((current) => {
       try {
@@ -1343,15 +1291,16 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     }
   }, [recorderEntries, showToast, t])
 
-  // Status bar buttons select a console tab, or close the console when already active.
-  const openConsoleTab = (tab: ConsolePanelTab) => {
-    if (consoleOpen && consoleTab === tab) {
-      setConsoleOpen(false)
-      return
-    }
-    setConsoleOpen(true)
-    setConsoleTab(tab)
-    setFrontPanel('console')
+  const isToolOpen = (tool: ToolId) => isToolShown(toolPanels.state, tool)
+  const raiseTool = (tool: ToolId) => raiseFloating(toolPanels.state.places[tool] === 'floating' ? tool : 'panel')
+  const openTool = (tool: ToolId) => {
+    toolPanels.show(tool)
+    raiseTool(tool)
+  }
+  // Status bar buttons show a tool wherever it was left, or close it when already on screen.
+  const toggleTool = (tool: ToolId) => {
+    toolPanels.toggle(tool)
+    raiseTool(tool)
   }
 
   const handleRestoreHistoryEntry = useCallback(
@@ -2255,8 +2204,8 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     switch (target.kind) {
       case 'action':
         // Choosing it by name always means showing it; only the shortcut toggles.
-        if (target.action === 'findReplace' && consoleOpen && consoleTab === 'findReplace') return
-        runShortcut(target.action)
+        if (target.action === 'findReplace') openTool('findReplace')
+        else runShortcut(target.action)
         return
       case 'module':
         selectSidebarTab(target.module)
@@ -2287,7 +2236,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
   /** "Try it" in the release notes: always shows the feature, never toggles it off. */
   const handleTryHighlight = (target: ReleaseHighlightTarget) => {
     if (target.kind !== 'recorder') runPaletteTarget(target)
-    else if (!consoleOpen || consoleTab !== 'recording') openConsoleTab('recording')
+    else openTool('recording')
   }
   const runShortcut = (action: ShortcutAction) => {
     switch (action) {
@@ -2322,7 +2271,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
         toggleAgentPanel()
         return
       case 'findReplace':
-        openConsoleTab('findReplace')
+        toggleTool('findReplace')
         return
       case 'openCommandPalette':
         openCommandPalette()
@@ -2985,11 +2934,11 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
               {/* Beside or below the main area, or floating; also where the chat waits, hidden, while not shown. */}
               <div
                 ref={attachAgentWrapper}
-                className={`agent-panel-wrapper agent-panel-wrapper--${agentDock}${agentFloating ? ` floating-panel${frontPanel === 'agent' ? ' floating-panel--front' : ''}` : ''}`}
-                style={agentFloating ? agentFloatingPanel.rect : agentDock === 'bottom' ? { height: agentBottomPanel.size } : { width: agentPanel.size }}
+                className={`agent-panel-wrapper agent-panel-wrapper--${agentDock}${agentFloating ? ' floating-panel' : ''}`}
+                style={agentFloating ? { ...agentFloatingPanel.rect, ...floatingStack.styleOf('agent') } : agentDock === 'bottom' ? { height: agentBottomPanel.size } : { width: agentPanel.size }}
                 hidden={!agentOpen || agentInSidebar}
-                onPointerDownCapture={() => setFrontPanel('agent')}
-                onFocusCapture={() => setFrontPanel('agent')}
+                onPointerDownCapture={() => raiseFloating('agent')}
+                onFocusCapture={() => raiseFloating('agent')}
               >
                 {/* Always rendered here, into one element moved between its places, so docking never remounts the chat. */}
                 {createPortal(
@@ -3013,75 +2962,51 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
           )}
         </div>
 
-        {consoleOpen && (
-          <>
-            {!consoleFloating && (
-              <ResizeHandle
-                ariaLabel={t('workbench.resize.console')}
-                orientation="horizontal"
-                onPointerDown={consolePanel.startResizing}
-              />
-            )}
-            {/* One element docked and floating, so detaching keeps the tabs' filters and results. */}
-            <div
-              ref={consoleWrapperRef}
-              className={`rw-console-wrapper${consoleFloating ? ` floating-panel${frontPanel === 'console' ? ' floating-panel--front' : ''}` : ''}`}
-              style={consoleFloating ? consoleFloatingPanel.rect : { height: consolePanel.size }}
-              onPointerDownCapture={() => setFrontPanel('console')}
-              onFocusCapture={() => setFrontPanel('console')}
-            >
-              <ConsolePanel
-                entries={consoleLog.entries}
-                onClear={consoleLog.clear}
-                onRemove={consoleLog.remove}
-                onClose={() => setConsoleOpen(false)}
-                floating={consoleFloating}
-                onToggleFloating={() => setConsoleFloating(!consoleFloating)}
-                onHeaderPointerDown={consoleDockDrag.startDrag}
-                tab={consoleTab}
-                onTabChange={setConsoleTab}
-                recorder={{
-                  recording: recorder.recording,
-                  exporting: harExporting,
-                  importing: harImport.importing,
-                  redactingSensitive: redactHarSensitiveData,
-                  entries: recorderEntries,
-                  onStart: recorder.start,
-                  onStop: recorder.stop,
-                  onClear: recorder.clear,
-                  onRemove: recorder.remove,
-                  onSave: () => void handleSaveHar(),
-                  onImport: () => void harImport.pickAndImport(),
-                  onImportPaths: (paths) => void harImport.importPaths(paths),
-                  interrupted: recorder.interrupted,
-                  restoring: recorder.restoring,
-                  onRestoreInterrupted: () => void handleRestoreRecording(),
-                  onDiscardInterrupted: () => void handleDiscardRecording(),
-                }}
-                findReplace={
-                  <FindReplacePanel
-                    readSource={findReplace.readSource}
-                    revision={findReplace.revision}
-                    collections={collections.collections}
-                    environments={environments.environments}
-                    onReplace={findReplace.replace}
-                    onOpen={openFindResult}
-                  />
-                }
-              />
-              {consoleFloating && <FloatingPanelHandles onResizeStart={consoleFloatingPanel.startResizing} />}
-            </div>
-          </>
-        )}
+        <ConsolePanel
+          panels={toolPanels}
+          bounds={floatingBounds}
+          stack={floatingStack}
+          entries={consoleLog.entries}
+          onClear={consoleLog.clear}
+          onRemove={consoleLog.remove}
+          recorder={{
+            recording: recorder.recording,
+            exporting: harExporting,
+            importing: harImport.importing,
+            redactingSensitive: redactHarSensitiveData,
+            entries: recorderEntries,
+            onStart: recorder.start,
+            onStop: recorder.stop,
+            onClear: recorder.clear,
+            onRemove: recorder.remove,
+            onSave: () => void handleSaveHar(),
+            onImport: () => void harImport.pickAndImport(),
+            onImportPaths: (paths) => void harImport.importPaths(paths),
+            interrupted: recorder.interrupted,
+            restoring: recorder.restoring,
+            onRestoreInterrupted: () => void handleRestoreRecording(),
+            onDiscardInterrupted: () => void handleDiscardRecording(),
+          }}
+          findReplace={
+            <FindReplacePanel
+              readSource={findReplace.readSource}
+              revision={findReplace.revision}
+              collections={collections.collections}
+              environments={environments.environments}
+              onReplace={findReplace.replace}
+              onOpen={openFindResult}
+            />
+          }
+        />
 
         <footer ref={statusbarRef} className="rw-statusbar">
           <button
             type="button"
             className="rw-statusbar-recorder"
             data-recording={recorder.recording}
-            aria-pressed={consoleOpen && consoleTab === 'recording'}
+            aria-pressed={isToolOpen('recording')}
             aria-label={recorder.recording ? t('devConsole.recorderRecordingAria') : t('devConsole.recorderOpenAria')}
-            onClick={() => openConsoleTab('recording')}
+            onClick={() => toggleTool('recording')}
           >
             <span className="rw-statusbar-label">{t('devConsole.recorderTab')}</span>
             {recorder.entries.length > 0 && <span className="rw-statusbar-count">{recorder.entries.length}</span>}
@@ -3089,18 +3014,18 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
           <button
             type="button"
             className="rw-statusbar-console"
-            aria-expanded={consoleOpen && consoleTab === 'console'}
-            aria-label={consoleOpen && consoleTab === 'console' ? t('devConsole.closeAria') : t('devConsole.openAria')}
-            onClick={() => openConsoleTab('console')}
+            aria-expanded={isToolOpen('console')}
+            aria-label={isToolOpen('console') ? t('devConsole.closeAria') : t('devConsole.openAria')}
+            onClick={() => toggleTool('console')}
           >
             <span className="rw-statusbar-label">{t('devConsole.title')}</span>
           </button>
           <button
             type="button"
             className="rw-statusbar-console"
-            aria-expanded={consoleOpen && consoleTab === 'findReplace'}
-            aria-label={consoleOpen && consoleTab === 'findReplace' ? t('findReplace.closeAria') : t('findReplace.openAria')}
-            onClick={() => openConsoleTab('findReplace')}
+            aria-expanded={isToolOpen('findReplace')}
+            aria-label={isToolOpen('findReplace') ? t('findReplace.closeAria') : t('findReplace.openAria')}
+            onClick={() => toggleTool('findReplace')}
           >
             <span className="rw-statusbar-label">{t('findReplace.tab')}</span>
           </button>
@@ -3187,9 +3112,9 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
 
         {isResizingAny && <div className="resize-drag-overlay" style={{ cursor: resizeCursor }} />}
         <PanelDockOverlay
-          moving={panelDockDrag.moving}
-          preview={panelDockDrag.preview}
-          label={panelDockDrag.preview && t(`agent.dock.${panelDockDrag.preview.place}`)}
+          moving={agentDockDrag.moving}
+          preview={agentDockDrag.preview}
+          label={agentDockDrag.preview && t(`agent.dock.${agentDockDrag.preview.place}`)}
         />
 
         {commandPalette && (
