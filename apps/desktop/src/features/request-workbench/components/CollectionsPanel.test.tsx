@@ -63,6 +63,7 @@ function panelProps(
     onRename: noop,
     onUpdateAuthentication: noop,
     onUpdateVariables: noop,
+    onUpdateScripts: noop,
     favoriteIds: new Set(),
     onSetFavorites: noop,
     onAssignLabel: noop,

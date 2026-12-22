@@ -48,6 +48,8 @@ pub struct ExecuteFlowInput {
     pub nodes: Vec<FlowNodeDto>,
     pub edges: Vec<FlowEdgeDto>,
     pub environment_variables: Vec<EnvironmentVariableDto>,
+    #[serde(default)]
+    pub environment_name: String,
     /// Emit `NodeExchange` for each response, only while the HAR recorder is on.
     #[serde(default)]
     pub record_exchanges: bool,
@@ -810,7 +812,8 @@ async fn execute_flow_inner(
         },
         &collections,
         input.environment_variables,
-    );
+    )
+    .with_environment_name(input.environment_name);
     flow_outputs.begin(&input.flow_execution_id);
     let archive = alcy_storage::FlowBodyCapture::new();
     flow_outputs.attach_archive(&input.flow_execution_id, archive.clone());

@@ -30,7 +30,9 @@ function imported(): ImportedCollectionDataDto {
     ] }],
     environments: [{ id: 'source-env', name: 'Imported', variables: [{ name: 'token', value: 'environment-credential', sensitive: true }] }],
     scriptCount: 1,
-    warnings: [{ requestPath: 'API/Users', phase: 'preRequest', line: 1, api: 'pm.sendRequest', reason: 'unsupported' }],
+    scriptSummary: { converted: 0, compatible: 0, needsReview: 1, network: 0 },
+    warningCount: 1,
+    warnings: [{ code: 'skippedProtocol', severity: 'blocked', path: 'API / Users', detail: 'socketio' }],
   }
 }
 

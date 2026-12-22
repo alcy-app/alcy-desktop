@@ -59,6 +59,7 @@ pub mod remote_content_cache;
 pub mod response_body_cache;
 pub mod save_dialog;
 pub mod save_response_body;
+pub(crate) mod script_host;
 pub mod script_trust;
 pub mod scripting;
 pub mod security_settings;

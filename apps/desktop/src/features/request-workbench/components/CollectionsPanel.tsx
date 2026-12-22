@@ -57,12 +57,11 @@ import {
   nestedChangeKinds,
   toggleTreeSelection,
   topLevelSelection,
-  variablesAboveNode,
   visibleItemIds,
   withDescendants,
 } from '../collection-tree'
 import type { RequestContent, RequestExample, RequestProtocol, RequestSummary, TreeNode } from '../collection-tree'
-import type { AlphabeticalSortDirection } from '../collection-tree'
+import type { AlphabeticalSortDirection, NodeScripts } from '../collection-tree'
 import type { ImportOutcome } from '../use-collections-state'
 import type { WorkspaceScriptTrust } from '../../../bindings/script-trust'
 import { nodeHasScripts } from '../script-trust'
@@ -77,12 +76,12 @@ import {
 } from '../collection-labels'
 import { discardPreparedImport, type ImportVariableSelectionDto, type PrepareImportResult } from '../../../bindings/prepared-import'
 import { importVariableSelections, type ExistingEnvironmentTarget } from '../import-variables'
-import type { PreparedImportSelection } from './ImportCollectionModal'
+import { importFormatLabel, reviewPoints, type PreparedImportSelection } from '../import-review'
 import { CollectionLabelsModal, LabelDot } from './CollectionLabelsModal'
 import { ImportProgressModal } from './ImportProgressModal'
 import { MoveRequestModal } from './MoveRequestModal'
 import { NewRequestPopover } from './NewRequestPopover'
-import { NodeSettingsModal } from './NodeSettingsModal'
+import { NodeSettings } from './NodeSettings'
 import { RemoveNodeModal } from './RemoveNodeModal'
 import { ExampleBadge, RequestMethodBadge } from './RequestMethodBadge'
 import './collections-panel.css'
@@ -92,6 +91,7 @@ import './collection-labels.css'
 // Load the import UI in its own chunk, outside app startup.
 const ImportCollectionModal = lazy(() => import('./ImportCollectionModal').then((module) => ({ default: module.ImportCollectionModal })))
 
+const ImportNotesModal = lazy(() => import('./ImportNotesModal').then((module) => ({ default: module.ImportNotesModal })))
 /** A collection is a root folder; dragging onto it reorders collections rather than nesting a folder. */
 type NodeKind = 'request' | 'folder' | 'collection' | 'example'
 
@@ -145,6 +145,7 @@ interface CollectionsPanelProps {
   onRename: (id: string, name: string) => void
   onUpdateAuthentication: (id: string, authentication: AuthenticationInput) => void
   onUpdateVariables: (id: string, variables: ScopedVariableDto[]) => void
+  onUpdateScripts: (id: string, scripts: NodeScripts) => void
   /** Machine-local favorite collections appear first (ADR 0060). */
   favoriteIds: ReadonlySet<string>
   /** Toggle one or more favorites. existingIds lets the favorite state discard removed collections. */
@@ -1196,6 +1197,7 @@ export function CollectionsPanel({
   onRename,
   onUpdateAuthentication,
   onUpdateVariables,
+  onUpdateScripts,
   favoriteIds,
   onSetFavorites,
   onAssignLabel,
@@ -1249,6 +1251,7 @@ export function CollectionsPanel({
   const closeAddRequestPopover = useCallback(() => setAddRequestTarget(null), [])
   const [moveRequestId, setMoveRequestId] = useState<string | null>(null)
   const [settingsNodeId, setSettingsNodeId] = useState<string | null>(null)
+  const [notesJobId, setNotesJobId] = useState<string | null>(null)
   const [importModalOpen, setImportModalOpen] = useState(false)
   const [importJobs, setImportJobs] = useState<Array<PreparedImportSelection & { status: 'pending' | 'running' | 'success' | 'error' | 'cancelled'; message?: string }>>([])
   const [importProgressOpen, setImportProgressOpen] = useState(false)
@@ -1364,6 +1367,7 @@ export function CollectionsPanel({
 
   // Committing a large import takes a while: a blocking modal shows it until
   // the user sends it to the background, where the status bar keeps it.
+  const notesJob = importJobs.find((job) => job.summary.id === notesJobId)
   const activeImport = importJobs.find((job) => job.status === 'running') ?? importJobs.find((job) => job.status === 'pending')
   const completedImports = importJobs.filter((job) => job.status !== 'pending' && job.status !== 'running').length
 
@@ -2028,7 +2032,18 @@ export function CollectionsPanel({
                   <div className="collections-import-progress-row" key={job.summary.id} data-status={job.status}>
                     {job.status === 'running' || job.status === 'pending' ? <Spinner size={14} /> : job.status === 'success' ? <CheckIcon size={14} /> : <AlertIcon size={14} />}
                     <span title={job.source}>{job.source}</span>
-                    <small>{job.summary.format}</small>
+                    <small>{importFormatLabel(job.summary.format)}</small>
+                    {job.status === 'error' && job.message && <small className="collections-import-progress-note">{job.message}</small>}
+                    {job.status === 'success' && (
+                      <small className="collections-import-progress-note">
+                        {reviewPoints(job.summary) === 0 ? t('collections.importDone') : (
+                          <>
+                            {t('collections.importDonePoints', { count: reviewPoints(job.summary) })}{' '}
+                            <button type="button" className="collections-import-progress-link" onClick={() => setNotesJobId(job.summary.id)}>{t('collections.importShowNotes')}</button>
+                          </>
+                        )}
+                      </small>
+                    )}
                   </div>
                 ))}
               </div>
@@ -2087,27 +2102,27 @@ export function CollectionsPanel({
         />
       )}
 
-      {settingsNodeId !== null &&
-        (() => {
-          const node = findNode(collections, settingsNodeId)
-          if (!node) return null
-          return (
-            <NodeSettingsModal
-              kind={collections.some((collection) => collection.id === node.id) ? 'collection' : 'folder'}
-              nodeId={node.id}
-              name={node.name}
-              authentication={node.authentication}
-              variables={node.variables}
-              environmentVariables={variablesAboveNode(environmentVariables, collections, node.id)}
-              onSave={({ name, authentication, variables }) => {
-                if (name !== node.name) onRename(node.id, name)
-                onUpdateAuthentication(node.id, authentication)
-                onUpdateVariables(node.id, variables)
-              }}
-              onClose={() => setSettingsNodeId(null)}
-            />
-          )
-        })()}
+      {settingsNodeId !== null && (
+        <NodeSettings
+          collections={collections}
+          nodeId={settingsNodeId}
+          environmentVariables={environmentVariables}
+          workspaceScriptTrust={workspaceScriptTrust}
+          onRename={onRename}
+          onUpdateAuthentication={onUpdateAuthentication}
+          onUpdateVariables={onUpdateVariables}
+          onUpdateScripts={onUpdateScripts}
+          onTrustWorkspaceScripts={onTrustWorkspaceScripts}
+          onTrustCollectionScripts={onTrustCollectionScripts}
+          onClose={() => setSettingsNodeId(null)}
+        />
+      )}
+
+      {notesJob && (
+        <Suspense fallback={null}>
+          <ImportNotesModal name={notesJob.summary.title || notesJob.source} summary={notesJob.summary} onClose={() => setNotesJobId(null)} />
+        </Suspense>
+      )}
 
       {labelsModal !== null && (labelsModal.collectionIds.length === 0 || labelsModalTargets.length > 0) && (
         <CollectionLabelsModal

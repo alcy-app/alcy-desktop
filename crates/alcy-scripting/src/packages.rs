@@ -21,12 +21,13 @@ pub const NPM_PREFIX: &str = "npm:";
 /// Largest `crypto.getRandomValues` request, as in the Web Crypto API.
 const MAX_RANDOM_BYTES: usize = 65_536;
 
-/// Libraries bundled with the app (UMD builds, MIT), by `require` name.
+/// Libraries bundled with the app (CommonJS or UMD builds, MIT), by `require` name.
 fn bundled_source(name: &str) -> Option<&'static str> {
     match name {
         "lodash" => Some(include_str!("../vendor/lodash/lodash.min.js")),
         "crypto-js" => Some(include_str!("../vendor/crypto-js/crypto-js.js")),
         "moment" => Some(include_str!("../vendor/moment/moment.min.js")),
+        "chai" => Some(include_str!("../vendor/chai/chai.js")),
         "uuid" => Some(include_str!("../vendor/uuid/uuid.min.js")),
         _ => None,
     }

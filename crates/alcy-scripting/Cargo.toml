@@ -13,5 +13,9 @@ getrandom = "0.3"
 serde_json = "1.0"
 thiserror = "2"
 
+[dev-dependencies]
+# Scripts of other tools are converted and run in the conformance tests.
+alcy-collection-import = { path = "../alcy-collection-import" }
+
 [lints]
 workspace = true

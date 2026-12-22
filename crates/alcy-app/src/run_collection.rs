@@ -6,8 +6,8 @@ use std::time::Duration;
 use alcy_domain::{
     Collection, CollectionRunOptions, EnvironmentVariable, ExecutionError, ProtocolId, Response,
     RunStepOutcome, RunTestResult, ScopedVariableChange, VariableScope, apply_scoped_changes,
-    effective_authentication, find_saved_request, merge_variables, record_scoped_change,
-    variable_scopes,
+    effective_authentication, find_saved_request, inherited_scripts, merge_variables,
+    record_scoped_change, variable_scopes,
 };
 
 use crate::FlowCancellation;
@@ -42,7 +42,24 @@ pub struct StepResult {
     pub tests: Vec<RunTestResult>,
     /// Post-response script failure; retain the response.
     pub post_script_error: Option<String>,
+    /// A pre-request script asked not to send the request; `response` is then
+    /// meaningless.
+    pub skipped: bool,
+    /// Where a script asked the run to go next.
+    pub next: Option<NextStep>,
 }
+
+/// What follows the current request, as asked by its scripts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NextStep {
+    /// Name or id of a request of this run.
+    Request(String),
+    EndIteration,
+    StopRun,
+}
+
+/// Jumps a run may make. Beyond it, a script is assumed to be looping.
+const MAX_JUMPS: u32 = 1_000;
 
 /// Step port receiving a request with inherited authentication resolved but templates intact, accumulated environment, and scopes including prior writes. Resolve through step_variables.
 pub trait CollectionRunStep: Sync {
@@ -154,6 +171,7 @@ where
         scoped_changes: Vec::new(),
     };
     let mut first_step = true;
+    let mut jumps = 0;
 
     'iterations: for index in 0..iterations {
         let iteration = RunIteration {
@@ -163,7 +181,10 @@ where
         };
         sink.iteration_started(index);
 
-        for (position, request_id) in request_ids.iter().enumerate() {
+        let mut upcoming = 0;
+        while let Some(request_id) = request_ids.get(upcoming) {
+            let position = upcoming;
+            upcoming += 1;
             if !first_step && options.delay_ms() > 0 {
                 tokio::select! {
                     _ = tokio::time::sleep(Duration::from_millis(options.delay_ms())) => {}
@@ -177,7 +198,7 @@ where
             }
 
             sink.request_started(index, position, request_id);
-            let (report, response) = run_step(
+            let (mut report, response) = run_step(
                 plan,
                 request_id,
                 position,
@@ -203,6 +224,35 @@ where
             for change in response.scoped_changes {
                 record_scoped_change(&mut scoped_changes, change);
             }
+            let mut stop_run = false;
+            match response.next {
+                None => {}
+                Some(NextStep::EndIteration) => upcoming = request_ids.len(),
+                Some(NextStep::StopRun) => stop_run = true,
+                Some(NextStep::Request(target)) => {
+                    jumps += 1;
+                    let destination = find_step(plan, &target);
+                    let problem = if jumps > MAX_JUMPS {
+                        stop_run = true;
+                        Some(format!(
+                            "a execução parou depois de {MAX_JUMPS} saltos de setNextRequest"
+                        ))
+                    } else if destination.is_none() {
+                        Some(format!(
+                            "setNextRequest: '{target}' não está nesta execução"
+                        ))
+                    } else {
+                        None
+                    };
+                    // An unknown target ends the iteration instead of running
+                    // requests the script meant to jump over.
+                    upcoming = destination.unwrap_or(request_ids.len());
+                    if let Some(problem) = problem {
+                        report.outcome = RunStepOutcome::Failed;
+                        report.error_message.get_or_insert(problem);
+                    }
+                }
+            }
             sink.request_finished(
                 &report,
                 response.response.as_ref(),
@@ -213,7 +263,15 @@ where
                 summary.cancelled = true;
                 break 'iterations;
             }
-            if options.stop_on_error && report.outcome != RunStepOutcome::Passed {
+            if stop_run {
+                break 'iterations;
+            }
+            if options.stop_on_error
+                && !matches!(
+                    report.outcome,
+                    RunStepOutcome::Passed | RunStepOutcome::Skipped
+                )
+            {
                 summary.stopped_on_error = true;
                 break 'iterations;
             }
@@ -230,6 +288,19 @@ struct StepEffects {
     request_body: Option<String>,
     changes: Option<Vec<(String, Option<String>)>>,
     scoped_changes: Vec<ScopedVariableChange>,
+    next: Option<NextStep>,
+}
+
+/// Position of a request of the run by id or name.
+fn find_step(plan: &CollectionRunPlan<'_>, target: &str) -> Option<usize> {
+    plan.request_ids
+        .iter()
+        .position(|id| id == target)
+        .or_else(|| {
+            plan.request_ids.iter().position(|id| {
+                find_saved_request(plan.collections, id).is_some_and(|saved| saved.name() == target)
+            })
+        })
 }
 
 /// Accumulated variable state at the current step.
@@ -273,6 +344,7 @@ where
         request_body: None,
         changes: None,
         scoped_changes: Vec::new(),
+        next: None,
     };
 
     let collections = plan.collections;
@@ -285,6 +357,7 @@ where
 
     let mut request = saved.request.clone();
     request.authentication = effective_authentication(collections, request_id);
+    request.inherited_scripts = inherited_scripts(collections, request_id);
     let variables = with_iteration_data(current.environment, &iteration.data);
     let mut scopes = variable_scopes(collections, request_id);
     apply_scoped_changes(&mut scopes, current.scoped_changes);
@@ -305,6 +378,21 @@ where
     let changes = Some(result.environment_changes);
     let scoped_changes = result.scoped_changes;
     let request_body = result.request_body;
+    let next = result.next;
+
+    if result.skipped {
+        report.outcome = RunStepOutcome::Skipped;
+        return (
+            report,
+            StepEffects {
+                response: None,
+                request_body: None,
+                changes,
+                scoped_changes,
+                next,
+            },
+        );
+    }
 
     let response = match result.response {
         Ok(response) => response,
@@ -317,6 +405,7 @@ where
                     request_body,
                     changes,
                     scoped_changes,
+                    next,
                 },
             );
         }
@@ -329,6 +418,7 @@ where
                     request_body,
                     changes,
                     scoped_changes,
+                    next,
                 },
             );
         }
@@ -358,6 +448,7 @@ where
             request_body,
             changes,
             scoped_changes,
+            next,
         },
     )
 }
@@ -417,6 +508,10 @@ mod tests {
         /// Grava `id` nesta pasta ao rodar uma URL com `/first`.
         sets_folder_id: Option<&'static str>,
         failing_test_on: Option<&'static str>,
+        /// What the scripts of a URL ask the run to do next, and how many
+        /// times they do.
+        jumps: Mutex<Vec<(&'static str, NextStep, u32)>>,
+        skips: Option<&'static str>,
     }
 
     impl FakeStep {
@@ -427,6 +522,8 @@ mod tests {
                 sets_token: false,
                 sets_folder_id: None,
                 failing_test_on: None,
+                jumps: Mutex::default(),
+                skips: None,
             }
         }
 
@@ -461,6 +558,17 @@ mod tests {
                 .iter()
                 .find(|(prefix, _)| url.starts_with(prefix))
                 .map(|(_, status)| *status);
+            let next = self
+                .jumps
+                .lock()
+                .unwrap()
+                .iter_mut()
+                .find(|(prefix, _, left)| url.starts_with(prefix) && *left > 0)
+                .map(|(_, next, left)| {
+                    *left -= 1;
+                    next.clone()
+                });
+            let skipped = self.skips.is_some_and(|prefix| url.starts_with(prefix));
             let response = match status {
                 Some(0) => Err(ExecutionError::network("recusada")),
                 Some(status) => Ok(Response::new(
@@ -508,6 +616,8 @@ mod tests {
                 logs: Vec::new(),
                 tests,
                 post_script_error: None,
+                skipped,
+                next,
             }
         }
     }
@@ -863,6 +973,82 @@ mod tests {
             sink.outcomes(),
             vec![("c".to_string(), RunStepOutcome::Failed)]
         );
+    }
+
+    async fn outcomes_of(step: &FakeStep, iterations: u32) -> (Vec<RunStepReport>, Vec<String>) {
+        let sink = RecordingSink::default();
+        run_collection(
+            &CollectionRunPlan {
+                request_ids: &plan(&["c", "b", "c"]),
+                collections: &collections(),
+                options: &options(iterations),
+                environment: &env(&[("user", "u")]),
+                data: &IterationData::default(),
+            },
+            step,
+            &sink,
+            &Cancel::default(),
+        )
+        .await;
+        let ids = sink.outcomes().into_iter().map(|(id, _)| id).collect();
+        (sink.reports.into_inner().unwrap(), ids)
+    }
+
+    #[tokio::test]
+    async fn scripts_choose_the_next_request() {
+        let jump = |next, times| {
+            let step = FakeStep::new(Vec::new());
+            step.jumps
+                .lock()
+                .unwrap()
+                .push(("https://c.test", next, times));
+            step
+        };
+        let (_, ids) = outcomes_of(&jump(NextStep::EndIteration, 1), 2).await;
+        assert_eq!(ids, ["c", "c", "b", "c"]);
+        let (_, ids) = outcomes_of(&jump(NextStep::StopRun, 1), 2).await;
+        assert_eq!(ids, ["c"]);
+        let (_, ids) = outcomes_of(&jump(NextStep::Request("b".into()), 1), 1).await;
+        assert_eq!(ids, ["c", "b", "c"]);
+
+        let (reports, ids) = outcomes_of(&jump(NextStep::Request("nada".into()), 1), 1).await;
+        assert_eq!(ids, ["c"]);
+        assert_eq!(reports[0].outcome, RunStepOutcome::Failed);
+        assert!(
+            reports[0]
+                .error_message
+                .as_deref()
+                .is_some_and(|message| message.contains("nada"))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_run_that_jumps_in_circles_ends() {
+        let step = FakeStep::new(Vec::new());
+        step.jumps.lock().unwrap().push((
+            "https://c.test",
+            NextStep::Request("c".into()),
+            u32::MAX,
+        ));
+
+        let (reports, _) = outcomes_of(&step, 1).await;
+
+        assert_eq!(reports.len() as u32, MAX_JUMPS + 1);
+        assert_eq!(
+            reports.last().map(|report| report.outcome),
+            Some(RunStepOutcome::Failed)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_skipped_request_does_not_stop_the_run() {
+        let mut step = FakeStep::new(Vec::new());
+        step.skips = Some("https://c.test");
+        let (reports, ids) = outcomes_of(&step, 1).await;
+        assert_eq!(ids, ["c", "b", "c"]);
+        assert_eq!(reports[0].outcome, RunStepOutcome::Skipped);
+        assert_eq!(reports[0].status_code, None);
+        assert_eq!(reports[1].outcome, RunStepOutcome::Passed);
     }
 
     #[tokio::test]

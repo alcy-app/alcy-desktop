@@ -12,6 +12,7 @@ pub use documentation_markdown::*;
 pub use documentation_theme::*;
 mod compare_responses;
 mod credential_store;
+mod dynamic_variables;
 mod evaluate_condition;
 mod evaluate_value_monitors;
 mod execute_flow;
@@ -105,8 +106,8 @@ pub use resolve_variables::{
     resolve_variables,
 };
 pub use run_collection::{
-    CollectionRunPlan, CollectionRunSink, CollectionRunStep, CollectionRunSummary, RunIteration,
-    RunStepReport, StepResult, run_collection, step_variables,
+    CollectionRunPlan, CollectionRunSink, CollectionRunStep, CollectionRunSummary, NextStep,
+    RunIteration, RunStepReport, StepResult, run_collection, step_variables,
 };
 pub use usage::{
     ImportSource, MAX_RECENT_USAGE_EVENTS, MAX_USAGE_IDENTIFIER_LEN, MockServerOrigin,

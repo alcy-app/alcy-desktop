@@ -18,7 +18,7 @@ import type { useEnvironmentsState } from '../environments/use-environments-stat
 import type { useOpenTabs } from '../request-workbench/use-open-tabs'
 import type { useWorkbenchState } from '../request-workbench/use-workbench-state'
 import { contentOf, isTabDirty } from '../request-workbench/use-workbench-state'
-import { descendantIds, duplicateRequest, emptyRequestContent, findNode, findParentId, findRequest, insertFolder, insertRequest, moveItems, regenerateIds, removeNode, renameNode, updateNodeAuthentication, updateNodeVariables, updateRequestContent, type TreeNode } from '../request-workbench/collection-tree'
+import { descendantIds, duplicateRequest, emptyRequestContent, filledNodeScripts, findNode, findParentId, findRequest, insertFolder, insertRequest, moveItems, regenerateIds, removeNode, renameNode, updateNodeAuthentication, updateNodeVariables, updateRequestContent, type TreeNode } from '../request-workbench/collection-tree'
 import { DEFAULT_RUNNER_SETTINGS, toRunOptions } from '../collection-runner/runner-settings'
 import { runStateFromDetail, summarizeRun } from '../collection-runner/collection-run-state'
 import { MOCK_SERVERS_CHANGED_EVENT } from '../mock-servers/mock-server-defaults'
@@ -510,7 +510,7 @@ export function useAgentResources(sources: Sources): AgentResourceHost {
           const id = string(input, 'itemId')
           const current = findNode(s.collections.collections, id)
           if (!current) throw new Error('Unknown collection or folder.')
-          return { id, name: current.name, authentication: current.authentication, variables: page(current.variables, input), folders: page(current.folders.map(({ id: folderId, name: label }) => ({ id: folderId, name: label })), input), requests: page(current.requests.map(({ id: requestId, name: label, protocol }) => ({ id: requestId, name: label, protocol })), input) }
+          return { id, name: current.name, authentication: current.authentication, ...filledNodeScripts(current), variables: page(current.variables, input), folders: page(current.folders.map(({ id: folderId, name: label }) => ({ id: folderId, name: label })), input), requests: page(current.requests.map(({ id: requestId, name: label, protocol }) => ({ id: requestId, name: label, protocol })), input) }
         }
         case 'update_collection_item': {
           const id = string(input, 'itemId')

@@ -93,6 +93,16 @@
   line-height: 1;
 }
 
+.ui-tab-badge[data-tone='neutral'] {
+  background: var(--control-hover-bg);
+  color: var(--text-muted);
+}
+
+.ui-tab-badge[data-tone='warning'] {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
 .ui-tab-badge-label {
   text-box: trim-both cap alphabetic;
 }

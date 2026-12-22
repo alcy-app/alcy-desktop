@@ -1,14 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '../../../test-utils'
-import type { RequestSummary } from '../collection-tree'
-import { ScriptTrustDialog, type ScriptTrustEntry } from './ScriptTrustDialog'
+import type { ScriptedItem } from '../script-trust'
+import { ScriptTrustDialog } from './ScriptTrustDialog'
 
-function entry(id: string, pre: string, post = ''): ScriptTrustEntry {
-  const request = { id, name: id, protocol: 'rest', content: { preRequestScript: pre, postResponseScript: post } } as unknown as RequestSummary
-  return { path: ['API'], request }
+function entry(id: string, pre: string, post = ''): ScriptedItem {
+  return { id, path: ['API', id], preRequestScript: pre, postResponseScript: post }
 }
 
-function renderDialog(entries: ScriptTrustEntry[]) {
+function renderDialog(entries: ScriptedItem[]) {
   return render(
     <ScriptTrustDialog
       title="Trust?"

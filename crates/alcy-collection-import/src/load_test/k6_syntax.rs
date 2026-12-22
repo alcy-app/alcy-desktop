@@ -50,7 +50,7 @@ struct StaticBody<'a> {
 /// templates and comments does not count, nor an escaped character (`\(` in a
 /// regex). Regex literals are otherwise read as code: an unbalanced bracket in
 /// one only makes the count higher, never lets real nesting through.
-pub(super) fn nesting_overflow(source: &str, max: usize) -> Option<usize> {
+pub(crate) fn nesting_overflow(source: &str, max: usize) -> Option<usize> {
     /// What an open `}`, `)` or `]` closes, or a template being read.
     enum Frame {
         Bracket,

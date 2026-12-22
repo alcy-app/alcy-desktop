@@ -9,6 +9,8 @@ interface TabDefinition<T extends string> {
   disabled?: boolean
   /** Count beside the label, omitted when absent or zero. */
   badge?: number
+  /** `neutral` for a plain total, `warning` for something to look at. */
+  badgeTone?: 'error' | 'warning' | 'neutral'
 }
 
 interface TabsProps<T extends string> {
@@ -93,7 +95,7 @@ export function Tabs<T extends string>({
               ? <span className="ui-tab-label">{tab.label}</span>
               : tab.label}
             {tab.badge != null && tab.badge > 0 && (
-              <span className="ui-tab-badge" aria-hidden="true">
+              <span className="ui-tab-badge" data-tone={tab.badgeTone} aria-hidden="true">
                 <span className="ui-tab-badge-label">{tab.badge}</span>
               </span>
             )}

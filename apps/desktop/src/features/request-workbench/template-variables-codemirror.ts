@@ -9,6 +9,7 @@ import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import type { EnvironmentVariableDto } from '../../bindings/list-environments'
 import { completionTheme, floatingTooltips } from './codemirror-shared'
+import { isDynamicVariable } from './dynamic-variables'
 import { describeVariable, findOpenTemplateQuery } from './template-highlight'
 import type { Translate } from './template-highlight'
 import { VariablePreviewCard } from './components/VariablePreviewCard'
@@ -50,7 +51,7 @@ export function variableRangesFor(doc: string, variables: EnvironmentVariableDto
     const close = doc.indexOf('}}', open + 2)
     if (close === -1) break
     const name = doc.slice(open + 2, close).trim()
-    ranges.push({ from: open, to: close + 2, name, known: known.has(name) })
+    ranges.push({ from: open, to: close + 2, name, known: known.has(name) || isDynamicVariable(name) })
     cursor = close + 2
   }
   return ranges

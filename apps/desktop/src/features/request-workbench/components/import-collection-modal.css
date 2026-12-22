@@ -60,6 +60,18 @@
   gap: var(--space-2);
 }
 
+.import-modal-formats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.import-modal-formats p {
+  margin: 0;
+}
+
 .import-modal-panel {
   display: flex;
   flex-direction: column;
@@ -185,51 +197,6 @@
   text-transform: uppercase;
 }
 
-.import-modal-card-summary {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--font-size-sm);
-}
-
-.import-modal-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
-.import-modal-option {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 36px;
-  padding: var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    border-color var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
-}
-
-.import-modal-option:hover {
-  border-color: var(--border-strong);
-  color: var(--text);
-}
-
-.import-modal-option--selected {
-  border-color: var(--accent);
-  background: var(--accent-softer);
-  color: var(--text-heading);
-}
-
-.import-modal-option input {
-  margin: 0;
-  accent-color: var(--accent);
-}
-
 .import-modal-review-actions {
   flex-shrink: 0;
   margin-top: auto;
@@ -238,10 +205,6 @@
 }
 
 @media (max-width: 560px) {
-  .import-modal-options {
-    grid-template-columns: 1fr;
-  }
-
   .import-modal-card-body {
     padding-left: var(--space-3);
   }
@@ -251,42 +214,26 @@
   white-space: pre-line;
 }
 
-.import-modal-cards > .import-modal-error {
-  flex-shrink: 0;
-}
-
-.import-modal-variables {
-  margin-top: var(--space-3);
-}
-
-.import-modal-variables-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-}
-
-.import-modal-variables-toggle:hover {
-  color: var(--text-heading);
-}
-
-.import-modal-variables-invalid {
-  margin-left: var(--space-2);
-  color: var(--error);
-  font-size: var(--font-size-xs);
-}
-
 .import-variables {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   margin-top: var(--space-2);
+}
+
+/* The checkbox lines up with the ones of the rows. */
+.import-variables-select-all {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height-sm);
+  cursor: pointer;
+}
+
+.import-variables-count {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
 }
 
 .import-variables-header,
@@ -378,24 +325,4 @@
   .import-variables-row > :nth-child(n + 3) {
     grid-column: 2;
   }
-}
-
-.import-modal-scripts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.import-modal-scripts-warning {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  margin: 0;
-  font-size: var(--font-size-sm);
-}
-
-.import-modal-scripts-warning svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--warning);
 }

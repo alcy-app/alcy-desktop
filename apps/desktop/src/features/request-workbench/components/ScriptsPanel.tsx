@@ -6,6 +6,7 @@ import { useLanguage } from '../../../shared/i18n/use-language'
 import { Button } from '../../../shared/ui/Button'
 import { LockIcon } from '../../../shared/ui/icons'
 import { Tabs } from '../../../shared/ui/Tabs'
+import type { InheritedScriptSource } from '../collection-tree'
 import type { ExecutionState } from '../request-workbench.types'
 import { scriptCompletionExtension } from '../script-completions'
 import { scriptReservedHighlight } from '../script-highlight'
@@ -34,6 +35,11 @@ interface ScriptsPanelProps {
   editorKey?: string
   /** Exposes both editors to the agent (ADR 0064); only the workbench sets it. */
   agentEditors?: boolean
+  /** Prefix of the tab ids, when another scripts panel can be on screen. */
+  idPrefix?: string
+  /** Collections and folders whose scripts run too (ADR 0085). */
+  inherited?: InheritedScriptSource[]
+  onOpenInherited?: (nodeId: string) => void
   /** Scripts that do not run: the editors become read-only and say why. */
   lock?: ScriptsLock | null
 }
@@ -57,6 +63,9 @@ export function ScriptsPanel({
   execution,
   editorKey = '',
   agentEditors = false,
+  idPrefix = 'script-',
+  inherited = [],
+  onOpenInherited,
   lock = null,
 }: ScriptsPanelProps) {
   const { t } = useLanguage()
@@ -71,6 +80,8 @@ export function ScriptsPanel({
     }
   }, [agentEditors])
   const error = lastRunError(execution)
+
+  const sources = inherited.filter((source) => (active === 'pre' ? source.preRequest : source.postResponse))
 
   const tabs: { id: ScriptKind; label: string; badge?: number }[] = [
     { id: 'pre', label: t('scripts.preRequest') },
@@ -95,8 +106,21 @@ export function ScriptsPanel({
           </Button>
         </div>
       )}
-      <Tabs tabs={tabs} activeTab={active} onChange={setActive} ariaLabel={t('scripts.kindsLabel')} idPrefix="script-" variant="compact" />
-      <div key={active} id={`tabpanel-script-${active}`} role="tabpanel" aria-labelledby={`tab-script-${active}`} className="rw-scripts-editor ui-tabpanel-motion">
+      <Tabs tabs={tabs} activeTab={active} onChange={setActive} ariaLabel={t('scripts.kindsLabel')} idPrefix={idPrefix} variant="compact" />
+      {sources.length > 0 && (
+        <p className="rw-scripts-inherited">
+          {t('scripts.inheritedFrom')}{' '}
+          {sources.map((source, index) => (
+            <span key={source.id}>
+              {index > 0 && ', '}
+              <button type="button" aria-label={t('scripts.openInherited', { name: source.name })} onClick={() => onOpenInherited?.(source.id)}>
+                {source.name}
+              </button>
+            </span>
+          ))}
+        </p>
+      )}
+      <div key={active} id={`tabpanel-${idPrefix}${active}`} role="tabpanel" aria-labelledby={`tab-${idPrefix}${active}`} className="rw-scripts-editor ui-tabpanel-motion">
         {active === 'pre' ? (
           <RequestBodyPanel
             key={`${editorKey}\npre${lockKey}`}

@@ -4,7 +4,7 @@ import type {
   ScopedVariableChange,
   VariableScopeInput,
 } from '../../bindings/execute-graphql-request'
-import type { CollectionLabelDto, DocsRefDto, ScopedVariableDto } from '../../bindings/list-collections'
+import type { CollectionLabelDto, DocsRefDto, PostScriptOrder, ScopedVariableDto } from '../../bindings/list-collections'
 import type { EnvironmentVariableDto } from '../../bindings/list-environments'
 import type { HttpMethodInput, RawBodyLanguage, RestBodyInput } from '../../bindings/execute-rest-request'
 import type { GrpcSchemaSourceDto } from '../../bindings/grpc-call'
@@ -286,6 +286,11 @@ export interface TreeNode {
   authentication: AuthenticationInput
   /** Variáveis de escopo local, herdadas pelas requisições descendentes (ADR 0031). */
   variables: ScopedVariableDto[]
+  /** Scripts the requests inside inherit; absent when empty (ADR 0085). */
+  preRequestScript?: string
+  postResponseScript?: string
+  /** Root only: order of the inherited post-response scripts. */
+  postScriptOrder?: PostScriptOrder
   /** Rótulos da collection (ADR 0060). Só existe no nível raiz; pastas não têm rótulos. */
   labels?: CollectionLabelDto[]
   /** Root only: imported without trusting its scripts, which do not run until someone trusts it (spec 0162). */
@@ -643,6 +648,7 @@ export function pasteItems(
       // Root-only fields stay with the original collection.
       delete clone.labels
       delete clone.untrustedScripts
+      delete clone.postScriptOrder
       next = insertFolder(next, targetParentId, clone)
     } else if (request) {
       next = insertRequest(next, targetParentId, { ...withNewExampleIds(request, newId), id: newId(), name: freeName('request', request.name) })
@@ -881,6 +887,40 @@ export function updateNodeVariables(nodes: TreeNode[], id: string, variables: Sc
   return mapFolderNode(nodes, id, (node) => ({ ...node, variables }))
 }
 
+/** Scripts of a collection or folder, with empty ones left out of the node. */
+export interface NodeScripts {
+  preRequestScript: string
+  postResponseScript: string
+  postScriptOrder: PostScriptOrder
+}
+
+export function nodeScriptsOf(node: TreeNode): NodeScripts {
+  return {
+    preRequestScript: node.preRequestScript ?? '',
+    postResponseScript: node.postResponseScript ?? '',
+    postScriptOrder: node.postScriptOrder ?? '',
+  }
+}
+
+/** Only the filled fields, so a node without scripts stays as it was before they existed. */
+export function filledNodeScripts(scripts: Partial<NodeScripts>): Partial<NodeScripts> {
+  return {
+    ...(scripts.preRequestScript ? { preRequestScript: scripts.preRequestScript } : {}),
+    ...(scripts.postResponseScript ? { postResponseScript: scripts.postResponseScript } : {}),
+    ...(scripts.postScriptOrder ? { postScriptOrder: scripts.postScriptOrder } : {}),
+  }
+}
+
+export function updateNodeScripts(nodes: TreeNode[], id: string, scripts: NodeScripts): TreeNode[] {
+  return mapFolderNode(nodes, id, (node) => {
+    const next = { ...node }
+    delete next.preRequestScript
+    delete next.postResponseScript
+    delete next.postScriptOrder
+    return { ...next, ...filledNodeScripts(scripts) }
+  })
+}
+
 /** Aplica gravações de script (`al.collection.set`/`al.folder.set`) às coleções/pastas, criando a variável se
  * preciso. Ids que não existem mais são ignorados. */
 export function applyScopedChanges(nodes: TreeNode[], changes: ScopedVariableChange[]): TreeNode[] {
@@ -963,6 +1003,25 @@ export function findInheritedAuthentication(nodes: TreeNode[], requestId: string
     if (node.authentication.type !== 'inherit') return { name: node.name, authentication: node.authentication }
   }
   return { name: null, authentication: { type: 'none' } }
+}
+
+/** A collection or folder whose scripts run with the ones of a request. */
+export interface InheritedScriptSource {
+  id: string
+  name: string
+  preRequest: boolean
+  postResponse: boolean
+}
+
+/** Collections and folders with scripts above a request, from the collection down (ADR 0085). */
+export function inheritedScriptSources(nodes: TreeNode[], requestId: string | null): InheritedScriptSource[] {
+  if (requestId === null) return []
+  return (pathToRequest(nodes, requestId) ?? [])
+    .map((node) => {
+      const { preRequestScript, postResponseScript } = nodeScriptsOf(node)
+      return { id: node.id, name: node.name, preRequest: preRequestScript.trim() !== '', postResponse: postResponseScript.trim() !== '' }
+    })
+    .filter((source) => source.preRequest || source.postResponse)
 }
 
 /** Caminho da coleção raiz até a coleção/pasta `id` (inclusive), ou `null` se ela não existir. */

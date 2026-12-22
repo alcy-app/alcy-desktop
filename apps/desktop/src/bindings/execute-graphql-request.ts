@@ -32,6 +32,8 @@ export interface ExecuteGraphqlRequestInput {
   tabId?: string | null
   /** Só o ambiente ativo; as variáveis de coleção/pasta vão em `variableScopes`. */
   environmentVariables: EnvironmentVariableDto[]
+  /** Name of the active environment, for scripts that ask for it. */
+  environmentName?: string
   variableScopes: VariableScopeInput[]
   preRequestScript: string
   postResponseScript: string

@@ -7,7 +7,7 @@
   font-size: var(--font-size-lg);
 }
 
-/* Dentro do modal a grade vira um cartão contido, em vez de faixa de largura total. */
+/* Inside the modal the grid is a contained card instead of a full-width strip. */
 .node-settings-modal .rw-auth-grid {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -30,16 +30,32 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  /* The modal keeps its height while switching tabs. */
+  min-height: 300px;
 }
 
-.node-settings-section-title {
-  margin: 0;
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-medium);
-  color: var(--text-heading);
+.node-settings-scripts {
+  display: flex;
+  height: min(320px, 40vh);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
 
-/* Variáveis de escopo local (ADR 0031) — mesmo desenho da tabela do painel de Ambientes. */
+.node-settings-scripts > .rw-scripts-panel {
+  flex: 1;
+  min-width: 0;
+}
+
+.node-settings-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+/* Scoped variables (ADR 0031), drawn like the table of the Environments panel. */
 .node-variables-table {
   width: 100%;
   border-collapse: collapse;

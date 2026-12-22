@@ -33,7 +33,7 @@ import { ComponentKindSelect } from './ComponentKindSelect'
 import type { ComponentKind } from './ComponentKindSelect'
 import { HistoryPanel } from './HistoryPanel'
 import type { EnvironmentState, VariableRow } from '../../environments/environments.types'
-import type { AlphabeticalSortDirection, RequestContent, RequestExample, RequestProtocol, TreeNode } from '../collection-tree'
+import type { AlphabeticalSortDirection, NodeScripts, RequestContent, RequestExample, RequestProtocol, TreeNode } from '../collection-tree'
 import { VersionControlPanel, type VersionReviewTarget } from '../../version-control/VersionControlPanel'
 import { logger } from '../../../shared/logging/logger'
 import type { VersionControl } from '../../version-control/use-version-control'
@@ -99,6 +99,7 @@ interface CollectionsPanelSlice {
   onRename: (id: string, name: string) => void
   onUpdateAuthentication: (id: string, authentication: AuthenticationInput) => void
   onUpdateVariables: (id: string, variables: ScopedVariableDto[]) => void
+  onUpdateScripts: (id: string, scripts: NodeScripts) => void
   favoriteIds: ReadonlySet<string>
   onSetFavorites: (ids: string[], favorite: boolean, existingIds: string[]) => void
   onAssignLabel: (ids: string[], label: CollectionLabelDto, assigned: boolean) => void

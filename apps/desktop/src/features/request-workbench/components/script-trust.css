@@ -104,6 +104,28 @@
   min-width: 0;
 }
 
+/* Collections and folders whose scripts run with the ones being edited. */
+.rw-scripts-inherited {
+  margin: 0;
+  padding: 4px 10px;
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.rw-scripts-inherited button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.rw-scripts-inherited button:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* Response toolbar: the send went out without its scripts. */
 .rw-response-scripts-skipped {
   display: inline-flex;

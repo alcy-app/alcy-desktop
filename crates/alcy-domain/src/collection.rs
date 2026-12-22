@@ -6,6 +6,7 @@ use crate::api_docs::DocsRef;
 use crate::authentication::Authentication;
 use crate::body_payload::RawBodyLanguage;
 use crate::environment::EnvironmentVariable;
+use crate::inherited_scripts::{PostScriptOrder, ScopeScripts};
 use crate::request::Request;
 
 /// Uma requisição salva dentro de uma coleção ou pasta. Guarda a
@@ -108,6 +109,8 @@ pub struct Folder {
     /// Variáveis de escopo local, herdadas pelas requisições descendentes
     /// (ADR 0031).
     variables: Vec<EnvironmentVariable>,
+    /// Run before and after every request inside the folder (ADR 0085).
+    pub scripts: ScopeScripts,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -140,7 +143,13 @@ impl Folder {
             requests,
             authentication: Authentication::Inherit,
             variables: Vec::new(),
+            scripts: ScopeScripts::default(),
         })
+    }
+
+    pub fn with_scripts(mut self, scripts: ScopeScripts) -> Self {
+        self.scripts = scripts;
+        self
     }
 
     pub fn with_authentication(mut self, authentication: Authentication) -> Self {
@@ -270,6 +279,9 @@ pub struct Collection {
     /// Imported without trusting its scripts (spec 0162): they do not run
     /// until someone trusts the collection.
     untrusted_scripts: bool,
+    /// Run before and after every request of the collection (ADR 0085).
+    pub scripts: ScopeScripts,
+    pub post_script_order: PostScriptOrder,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -306,7 +318,15 @@ impl Collection {
             variables: Vec::new(),
             labels: Vec::new(),
             untrusted_scripts: false,
+            scripts: ScopeScripts::default(),
+            post_script_order: PostScriptOrder::default(),
         })
+    }
+
+    pub fn with_scripts(mut self, scripts: ScopeScripts, order: PostScriptOrder) -> Self {
+        self.scripts = scripts;
+        self.post_script_order = order;
+        self
     }
 
     /// Marks (or clears) the collection as imported without trusting its
@@ -320,12 +340,14 @@ impl Collection {
         self.untrusted_scripts
     }
 
-    /// Whether any request of the collection has a pre-request or
-    /// post-response script.
+    /// Whether the collection, one of its folders or one of its requests has
+    /// a pre-request or post-response script.
     pub fn has_scripts(&self) -> bool {
-        any_request(&self.requests, &self.folders, &|saved| {
-            saved.request.has_scripts()
-        })
+        !self.scripts.is_empty()
+            || any_folder_script(&self.folders)
+            || any_request(&self.requests, &self.folders, &|saved| {
+                saved.request.has_scripts()
+            })
     }
 
     /// Whether the request with this id lives in this collection, at any depth.
@@ -334,10 +356,16 @@ impl Collection {
     }
 
     /// Clears every script of the collection and returns the ids of the
-    /// requests that had one.
+    /// requests that would have run one, their own or an inherited one.
     pub fn withhold_scripts(&mut self) -> Vec<String> {
         let mut withheld = Vec::new();
-        withhold_in(&mut self.requests, &mut self.folders, &mut withheld);
+        let inherited = !std::mem::take(&mut self.scripts).is_empty();
+        withhold_in(
+            &mut self.requests,
+            &mut self.folders,
+            inherited,
+            &mut withheld,
+        );
         withheld
     }
 
@@ -401,16 +429,33 @@ fn any_request(
             .any(|folder| any_request(&folder.requests, &folder.folders, matches))
 }
 
-fn withhold_in(requests: &mut [SavedRequest], folders: &mut [Folder], withheld: &mut Vec<String>) {
+fn any_folder_script(folders: &[Folder]) -> bool {
+    folders
+        .iter()
+        .any(|folder| !folder.scripts.is_empty() || any_folder_script(&folder.folders))
+}
+
+fn withhold_in(
+    requests: &mut [SavedRequest],
+    folders: &mut [Folder],
+    inherited: bool,
+    withheld: &mut Vec<String>,
+) {
     for saved in requests {
-        if saved.request.has_scripts() {
+        if inherited || saved.request.has_scripts() {
             saved.request.pre_request_script.clear();
             saved.request.post_response_script.clear();
             withheld.push(saved.id.clone());
         }
     }
     for folder in folders {
-        withhold_in(&mut folder.requests, &mut folder.folders, withheld);
+        let inherited = inherited | !std::mem::take(&mut folder.scripts).is_empty();
+        withhold_in(
+            &mut folder.requests,
+            &mut folder.folders,
+            inherited,
+            withheld,
+        );
     }
 }
 

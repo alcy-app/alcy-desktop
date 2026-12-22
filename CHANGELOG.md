@@ -27,10 +27,16 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - **Abrir HAR no gravador**: abra ou arraste um arquivo `.har` para o painel do Gravador HAR e inspecione as chamadas ali mesmo, sem criar collection.
 - O Gravador HAR ganhou uma linha do tempo e a aba "Tempo", que mostram onde cada chamada gastou tempo, da conexão ao download.
 - **Painéis flutuantes**: o chat do agente e o painel inferior podem ser destacados e ficar flutuando sobre a janela, no lugar e no tamanho que você quiser. Use o botão no cabeçalho do painel ou arraste-o pelo cabeçalho; para encaixar de volta, arraste até a borda.
+- **Revisão da importação**: antes de importar, veja o que vem de cada arquivo, compare cada script original com a versão do Alcy e saiba o que ficou de fora ou precisa de ajuste.
+- **Scripts em collections e pastas**: escreva um script uma vez, nas configurações da collection ou pasta, e ele roda em todas as requisições de dentro. A aba Scripts da requisição mostra o que ela herda.
+- **Scripts que fazem requisições**: `al.sendRequest` busca um token, por exemplo, antes do envio. Os scripts também aceitam `await` e podem pular o envio ou escolher a próxima requisição do runner.
+- Variáveis dinâmicas como `{{$guid}}` e `{{$timestamp}}` recebem um valor novo a cada envio.
 - **Recuperação da gravação HAR**: se o Alcy fechar inesperadamente durante uma gravação, o Gravador HAR pergunta ao reabrir se você quer recuperar as chamadas ou descartá-las.
 
 ### Changed
 
+- Scripts do Postman, Insomnia e Bruno são convertidos para código legível do Alcy. Os que usam formas sem conversão direta são mantidos e rodam em modo compatível.
+- Autenticação e scripts de collections e pastas importadas ficam na própria collection ou pasta, em vez de copiados em cada requisição.
 - **Visual renovado**: telas mais organizadas, animações discretas e cores próprias para cada método, protocolo e status. O roxo agora marca só a ação principal e o que está selecionado.
 - A tela inicial abre com os workspaces recentes em primeiro plano.
 - As listas de seleção seguem o tema do app e podem ser filtradas digitando.
@@ -45,6 +51,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Fixed
 
+- Importar do Postman, Insomnia ou Bruno não perde mais parâmetros de path, arquivos de formulário, exemplos de resposta, scripts, variáveis nem a ordem das requisições.
 - Clicar em um botão com o Shift pressionado não deixa mais uma borda de seleção em volta dele. A borda continua aparecendo ao navegar pelo teclado.
 - Segurar o campo de nome de uma requisição, pasta ou collection não inicia mais o arraste do item, então dá para selecionar o texto normalmente.
 - Fazer pull com mesclagem num workspace git que não versiona ambientes não apaga mais os ambientes de quem os versiona.

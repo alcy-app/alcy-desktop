@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use alcy_domain::EnvironmentVariable;
 use thiserror::Error;
 
+use crate::dynamic_variables::dynamic_value;
 use crate::node_reference::{
     NodeReferenceError, NodeRunHistory, is_node_reference, resolve_node_reference,
 };
@@ -93,6 +94,7 @@ pub fn is_only_placeholders(template: &str) -> bool {
     rest.trim().is_empty()
 }
 
+/// A variable of the environment or, without one, a dynamic variable.
 fn lookup_environment_variable(
     name: &str,
     variables: &[EnvironmentVariable],
@@ -101,6 +103,7 @@ fn lookup_environment_variable(
         .iter()
         .find(|variable| variable.name() == name)
         .map(|variable| variable.value().to_string())
+        .or_else(|| dynamic_value(name))
         .ok_or_else(|| TemplateError::MissingVariable(name.to_string()))
 }
 
@@ -305,6 +308,19 @@ mod tests {
             EnvironmentVariable::new("baseUrl", "https://api.example.com", false).unwrap(),
             EnvironmentVariable::new("token", "secret", true).unwrap(),
         ]
+    }
+
+    #[test]
+    fn dynamic_variables_get_a_new_value_unless_the_environment_has_the_name() {
+        let first = resolve_variables("{{$guid}}", &[]).unwrap();
+        assert_eq!(first.len(), 36);
+        assert_ne!(first, resolve_variables("{{$guid}}", &[]).unwrap());
+        assert_eq!(
+            resolve_variables("{{$randomEmail}}", &[]).unwrap(),
+            "{{$randomEmail}}"
+        );
+        // The value of a send that already happened is not known.
+        assert_eq!(resolve_template_for_display("{{$guid}}", &[]), "{{$guid}}");
     }
 
     #[test]

@@ -318,7 +318,7 @@ export function useAgentHost(sources: AgentHostSources): WorkbenchAgentHost {
           collectionCount: imported.length, folderCount, requestCount, environmentCount: importedEnvironments.length,
           collections: imported.slice(0, 50).map(({ id, name }) => ({ id, name })),
           environments: importedEnvironments.slice(0, 50).map(({ id, name }) => ({ id, name })),
-          firstRequestId, scriptCount: data.scriptCount, warningCount: data.warnings.length, warnings: data.warnings.slice(0, 20),
+          firstRequestId, scriptCount: data.scriptCount, warningCount: data.warningCount, warnings: data.warnings.slice(0, 20),
         }
       },
       async createFolder(parentId, name) {

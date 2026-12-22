@@ -33,7 +33,8 @@ export interface ExecuteCollectionRunInput {
   environmentName?: string | null
 }
 
-export type RunStepOutcome = 'passed' | 'failed' | 'error' | 'cancelled'
+/** `skipped`: a script asked not to send the request. */
+export type RunStepOutcome = 'passed' | 'failed' | 'error' | 'cancelled' | 'skipped'
 
 /** Uma requisição terminada — mesmo formato no canal ao vivo e no histórico. */
 export interface RunStepDto {

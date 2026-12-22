@@ -136,8 +136,9 @@ import type { FlowState } from '../flows/flows.types'
 import { useCollectionsState, type ImportOutcome } from './use-collections-state'
 import { useCollectionFavorites } from './use-collection-favorites'
 import { useWorkspaceScriptTrust } from './use-workspace-script-trust'
-import { collectionOfRequest, collectionScriptsLock, scriptedRequests } from './script-trust'
+import { collectionOfRequest, collectionScriptsLock, scriptedItems } from './script-trust'
 import { ScriptTrustDialog } from './components/ScriptTrustDialog'
+import { NodeSettings } from './components/NodeSettings'
 import { useRequestDocs } from './use-request-docs'
 import { jsonBodySchema, parametersIn, schemaTypeLabel } from './schema-docs'
 import { parameterNameSuggestions, parameterValueSuggestions } from './schema-completions'
@@ -164,7 +165,7 @@ import { useSidebarNavigation } from './use-sidebar-navigation'
 import type { OpenTabDescriptor } from './use-open-tabs'
 import { contentOf, isTabDirty, isTriedExampleTab, sameRequestContent, useWorkbenchState } from './use-workbench-state'
 import { useTabSession } from './use-tab-session'
-import { findExample, findInheritedAuthentication, findNode, findRequest, findRequestPath, sameExampleResponse } from './collection-tree'
+import { findExample, findInheritedAuthentication, findNode, findRequest, findRequestPath, inheritedScriptSources, sameExampleResponse } from './collection-tree'
 import type { RequestExample } from './collection-tree'
 import { exampleResponseFromExecution } from './example-response'
 import { ExampleResponsePanel } from './components/ExampleResponsePanel'
@@ -433,7 +434,12 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     }),
     [activeEnvironmentId, applyScriptChanges, applyScopedChanges],
   )
-  const workbench = useWorkbenchState(activeEnvironmentVariables, workspace.rootPath, collections.collections)
+  const workbench = useWorkbenchState(
+    activeEnvironmentVariables,
+    workspace.rootPath,
+    collections.collections,
+    environments.activeEnvironment?.name,
+  )
   const findReplace = useWorkspaceFindReplace({
     collections: collections.collections,
     commitCollections: collections.commitCollections,
@@ -451,6 +457,8 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
   const activeTabId = workbench.activeTab.id
   // Scripts of a workspace or an imported collection the person has not trusted do not run (spec 0162).
   const scriptTrust = useWorkspaceScriptTrust(workspace.rootPath, collections.collections, collections.loaded)
+  /** Collection or folder whose scripts were opened from a request. */
+  const [scopeScriptsId, setScopeScriptsId] = useState<string | null>(null)
   const [scriptTrustReview, setScriptTrustReview] = useState<{ kind: 'workspace' } | { kind: 'collection'; id: string } | null>(null)
   const activeCollection = useMemo(() => collectionOfRequest(collections.collections, activeRequestId), [collections.collections, activeRequestId])
   const scriptsLockReason = collectionScriptsLock(scriptTrust.trust, activeCollection)
@@ -1710,6 +1718,10 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     return docs
   }, [requestDocs])
 
+  const inheritedScripts = useMemo(
+    () => inheritedScriptSources(collections.collections, activeRequestId),
+    [collections.collections, activeRequestId],
+  )
   const inheritedAuthentication = useMemo(
     () =>
       activeRequestId === null
@@ -1798,6 +1810,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
       onRename: collections.rename,
       onUpdateAuthentication: collections.updateAuthentication,
       onUpdateVariables: collections.updateVariables,
+      onUpdateScripts: collections.updateScripts,
       favoriteIds: collectionFavorites.favoriteIds,
       onSetFavorites: collectionFavorites.setFavorites,
       onAssignLabel: collections.assignLabel,
@@ -1858,6 +1871,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
       collections.rename,
       collections.updateAuthentication,
       collections.updateVariables,
+      collections.updateScripts,
       collectionFavorites.favoriteIds,
       collectionFavorites.setFavorites,
       collections.assignLabel,
@@ -2532,6 +2546,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
                 onChange={(nodes, edges) => flows.updateFlowGraph(activeFlow.id, nodes, edges)}
                 rootPath={workspace.rootPath}
                 environmentVariables={activeEnvironmentVariables}
+                environmentName={environments.activeEnvironment?.name}
                 onEnvironmentChanges={environments.applyScriptChanges}
                 onScopedChanges={collections.applyScopedChanges}
                 onRunFinished={refreshHistory}
@@ -2800,6 +2815,8 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
                           onPreRequestScriptChange={workbench.setPreRequestScript}
                           onPostResponseScriptChange={workbench.setPostResponseScript}
                           execution={workbench.execution}
+                          inherited={inheritedScripts}
+                          onOpenInherited={setScopeScriptsId}
                           lock={scriptsLock}
                         />
                       )}
@@ -3251,7 +3268,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
             title={t('scriptTrust.workspaceTitle')}
             description={t('scriptTrust.workspaceDescription')}
             origin={workspace.rootPath}
-            entries={collections.collections.flatMap((collection) => scriptedRequests(collection, [collection.name]))}
+            entries={collections.collections.flatMap((collection) => scriptedItems(collection))}
             confirmLabel={t('scriptTrust.trustWorkspace')}
             declineLabel={t('scriptTrust.doNotTrust')}
             onConfirm={() => {
@@ -3266,6 +3283,23 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
           />
         )}
 
+        {scopeScriptsId !== null && (
+          <NodeSettings
+            collections={collections.collections}
+            nodeId={scopeScriptsId}
+            initialTab="scripts"
+            environmentVariables={activeEnvironmentVariables}
+            workspaceScriptTrust={scriptTrust.trust}
+            onRename={collections.rename}
+            onUpdateAuthentication={collections.updateAuthentication}
+            onUpdateVariables={collections.updateVariables}
+            onUpdateScripts={collections.updateScripts}
+            onTrustWorkspaceScripts={() => setScriptTrustReview({ kind: 'workspace' })}
+            onTrustCollectionScripts={(id) => setScriptTrustReview({ kind: 'collection', id })}
+            onClose={() => setScopeScriptsId(null)}
+          />
+        )}
+
         {scriptTrustReview?.kind === 'collection' && (() => {
           const collection = collections.collections.find((node) => node.id === scriptTrustReview.id)
           if (!collection) return null
@@ -3273,7 +3307,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
             <ScriptTrustDialog
               title={t('scriptTrust.collectionTitle', { name: collection.name })}
               description={t('scriptTrust.collectionDescription')}
-              entries={scriptedRequests(collection, [collection.name])}
+              entries={scriptedItems(collection)}
               confirmLabel={t('scriptTrust.trustCollection')}
               declineLabel={t('common.cancel')}
               onConfirm={() => {

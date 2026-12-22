@@ -8,10 +8,13 @@ import { Select } from '../../../shared/ui/Select'
 import { Tooltip } from '../../../shared/ui/Tooltip'
 import {
   NEW_ENVIRONMENT_DESTINATION,
+  collectionVariableNames,
   importVariableErrors,
+  includeAllImportVariables,
   isCollectionDestination,
   needsNewEnvironment,
   renameImportVariable,
+  repeatedEnvironmentNames,
   updateImportVariable,
   type ExistingEnvironmentTarget,
   type ImportVariableError,
@@ -25,6 +28,8 @@ interface ImportVariablesReviewProps {
   environmentNames: string[]
   collectionNames: string[]
   existingEnvironments: ExistingEnvironmentTarget[]
+  /** The import has scripts, which a rename does not reach. */
+  hasScripts?: boolean
   onChange: (state: ImportVariablesState) => void
 }
 
@@ -41,12 +46,26 @@ export function ImportVariablesReview({
   environmentNames,
   collectionNames,
   existingEnvironments,
+  hasScripts = false,
   onChange,
 }: ImportVariablesReviewProps) {
   const { t } = useLanguage()
   const fieldId = useId()
   const errors = importVariableErrors(state)
+  const collectionVariables = collectionVariableNames(state)
   const newEnvironmentLabel = state.newEnvironmentName.trim() || t('collections.importVariablesNewEnvironmentName')
+
+  const includedCount = state.rows.filter((row) => row.include).length
+  const allIncluded = includedCount === state.rows.length
+  const repeatedNames = repeatedEnvironmentNames(existingEnvironments)
+
+  const environmentLabel = ({ name, variableNames }: ExistingEnvironmentTarget): string => {
+    if (!repeatedNames.has(name.trim())) return name
+    const count = variableNames.filter((variable) => variable.trim() !== '').length
+    if (count === 0) return t('collections.importVariablesEnvironmentEmpty', { name })
+    return t(count === 1 ? 'collections.importVariablesEnvironmentOne' : 'collections.importVariablesEnvironmentMany', { name, count })
+  }
+  const existingOptions = existingEnvironments.map((environment) => ({ id: environment.id, label: environmentLabel(environment) }))
 
   const hint = (row: ImportVariableRow): string | null => {
     const error = errors.get(row.key)
@@ -55,6 +74,10 @@ export function ImportVariablesReview({
       const environment = existingEnvironments.find((candidate) => `existing:${candidate.id}` === row.destination)
       if (environment?.variableNames.includes(row.name.trim())) return t('collections.importVariablesReplaces', { environment: environment.name })
     }
+    if (row.include && !isCollectionDestination(row.destination) && collectionVariables.has(row.name.trim())) {
+      return t('collections.importVariablesCollectionWins')
+    }
+    if (hasScripts && row.include && row.name.trim() !== row.originalName) return t('collections.importVariablesScriptsKeepName')
     if (row.valueTruncated) return t('collections.importVariablesTruncated')
     return null
   }
@@ -114,7 +137,7 @@ export function ImportVariablesReview({
           </optgroup>
           {existingEnvironments.length > 0 && (
             <optgroup label={t('collections.importVariablesWorkspaceEnvironments')}>
-              {existingEnvironments.map((environment) => <option key={environment.id} value={`existing:${environment.id}`}>{environment.name}</option>)}
+              {existingOptions.map(({ id, label }) => <option key={id} value={`existing:${id}`}>{label}</option>)}
             </optgroup>
           )}
           {collectionNames.length > 0 && (
@@ -144,6 +167,20 @@ export function ImportVariablesReview({
         <Field label={t('collections.importVariablesNewEnvironmentName')} htmlFor={`${fieldId}-environment`} error={environmentNameMissing ? t('collections.importVariablesErrorEnvironmentName') : undefined}>
           <Input id={`${fieldId}-environment`} value={state.newEnvironmentName} aria-invalid={environmentNameMissing} onChange={(event) => onChange({ ...state, newEnvironmentName: event.target.value })} />
         </Field>
+      )}
+      {state.rows.length > 0 && (
+        <label className="import-variables-select-all">
+          <Checkbox
+            ref={(input) => {
+              if (input) input.indeterminate = includedCount > 0 && !allIncluded
+            }}
+            checked={allIncluded}
+            aria-label={t('collections.importVariablesSelectAll')}
+            onChange={() => onChange(includeAllImportVariables(state, !allIncluded))}
+          />
+          <span>{t('collections.importVariablesSelectAll')}</span>
+          <span className="import-variables-count">{t('collections.importVariablesSelectedCount', { count: includedCount, total: state.rows.length })}</span>
+        </label>
       )}
       <div className="import-variables-header" aria-hidden="true">
         <span />

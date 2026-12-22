@@ -243,6 +243,7 @@ mod tests {
             },
             cookies: None,
             runtime_variables: Mutex::default(),
+            environment_name: String::new(),
         };
         let mut options = CollectionRunOptions::new(1, 0).unwrap();
         options.http_errors_fail = false;

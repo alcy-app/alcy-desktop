@@ -23,6 +23,12 @@ describe('variablePreviewFor', () => {
     expect(variablePreviewFor('token', VARIABLES, { hideValue: true }).value).toBeNull()
   })
 
+  it('recognizes the variables the app fills in, unless they are defined', () => {
+    expect(variablePreviewFor('$guid', VARIABLES).state).toBe('dynamic')
+    expect(variablePreviewFor('$randomCity', VARIABLES).state).toBe('undefined')
+    expect(variablePreviewFor('$guid', [{ name: '$guid', value: 'fixed', sensitive: false }]).value).toBe('fixed')
+  })
+
   it('corta valores longos', () => {
     const preview = variablePreviewFor('long', VARIABLES)
     expect(preview.truncated).toBe(true)

@@ -6,8 +6,9 @@ use alcy_domain::{
     Authentication, BodyPayload, Collection, CollectionLabel, DocsRef, Endpoint,
     EnvironmentVariable, ExampleResponse, ExampleResponseHeader, Folder, FormDataField,
     FormDataFieldValue, GrpcCall, GrpcSchemaSource, HeaderEntry, HttpMethod, LabelColor,
-    ProtocolId, RawBodyLanguage, Request, RequestDocument, RequestExample, RouteParameter,
-    SavedRequest, UrlEncodedField, WebSocketCall, WebSocketCollect, WebSocketMessageFormat,
+    PostScriptOrder, ProtocolId, RawBodyLanguage, Request, RequestDocument, RequestExample,
+    RouteParameter, SavedRequest, ScopeScripts, UrlEncodedField, WebSocketCall, WebSocketCollect,
+    WebSocketMessageFormat,
 };
 use serde::{Deserialize, Serialize};
 
@@ -56,6 +57,16 @@ struct PersistedCollection {
     /// trusting its scripts, so other collections do not change on disk.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     untrusted_scripts: bool,
+    /// Additive (ADR 0085): scripts inherited by the requests, omitted when
+    /// empty.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pre_request_script: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    post_response_script: String,
+    /// `innerFirst` runs the post-response scripts from the request to the
+    /// collection. Omitted for the default order.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    post_script_order: String,
 }
 
 /// Rótulo de coleção. A cor é a chave da paleta; uma chave desconhecida
@@ -79,6 +90,11 @@ struct PersistedFolder {
     /// variáveis não mudem no disco.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     variables: Vec<PersistedScopedVariable>,
+    /// Additive (ADR 0085), as in the collection.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pre_request_script: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    post_response_script: String,
 }
 
 /// Também usado pelo node de requisição avulsa de um flow (`flow_store.rs`,
@@ -1034,7 +1050,17 @@ fn collection_from_persisted(persisted: PersistedCollection) -> Result<Collectio
                 .with_variables(variables)
         })
         .and_then(|collection| collection.with_labels(labels))
-        .map(|collection| collection.with_untrusted_scripts(persisted.untrusted_scripts))
+        .map(|collection| {
+            collection
+                .with_untrusted_scripts(persisted.untrusted_scripts)
+                .with_scripts(
+                    ScopeScripts {
+                        pre_request: persisted.pre_request_script,
+                        post_response: persisted.post_response_script,
+                    },
+                    PostScriptOrder::from_key(&persisted.post_script_order),
+                )
+        })
         .map_err(|error| StorageError::Corrupted(error.to_string()))
 }
 
@@ -1055,6 +1081,10 @@ fn folder_from_persisted(persisted: PersistedFolder) -> Result<Folder, StorageEr
         .and_then(|folder| {
             folder
                 .with_authentication(authentication_from_persisted(persisted.authentication))
+                .with_scripts(ScopeScripts {
+                    pre_request: persisted.pre_request_script,
+                    post_response: persisted.post_response_script,
+                })
                 .with_variables(variables)
         })
         .map_err(|error| StorageError::Corrupted(error.to_string()))
@@ -1123,6 +1153,9 @@ fn persisted_from_collection(collection: &Collection) -> PersistedCollection {
         variables: persisted_from_variables(collection.variables()),
         labels: persisted_from_labels(collection.labels()),
         untrusted_scripts: collection.untrusted_scripts(),
+        pre_request_script: collection.scripts.pre_request.clone(),
+        post_response_script: collection.scripts.post_response.clone(),
+        post_script_order: collection.post_script_order.as_key().to_string(),
     }
 }
 
@@ -1138,6 +1171,8 @@ fn persisted_from_folder(folder: &Folder) -> PersistedFolder {
             .collect(),
         authentication: persisted_from_authentication(&folder.authentication),
         variables: persisted_from_variables(folder.variables()),
+        pre_request_script: folder.scripts.pre_request.clone(),
+        post_response_script: folder.scripts.post_response.clone(),
     }
 }
 
@@ -2070,5 +2105,30 @@ mod tests {
         assert!(matches!(error, StorageError::Corrupted(_)));
 
         fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn scope_scripts_round_trip_and_are_omitted_when_empty() {
+        let root = temp_root();
+        let store = CollectionsStore::new(root.clone(), test_secrets());
+        let scripts = |text: &str| ScopeScripts {
+            pre_request: format!("{text} pre"),
+            post_response: format!("{text} post"),
+        };
+        let folder = Folder::new("f", "Folder", vec![], vec![])
+            .unwrap()
+            .with_scripts(scripts("folder"));
+        let scripted = Collection::new("c", "API", vec![folder], vec![])
+            .unwrap()
+            .with_scripts(scripts("collection"), PostScriptOrder::InnerFirst);
+        let plain = Collection::new("p", "Plain", vec![], vec![]).unwrap();
+
+        store.save(&[scripted.clone(), plain.clone()]).unwrap();
+
+        assert_eq!(store.load().unwrap(), vec![scripted, plain.clone()]);
+        store.save(&[plain]).unwrap();
+        let raw = std::fs::read_to_string(root.join(MANIFEST_FILE_NAME)).unwrap();
+        assert!(!raw.contains("script"), "{raw}");
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

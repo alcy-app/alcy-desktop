@@ -9,9 +9,9 @@ use alcy_domain::{
     ApiDocsSourceKind, Authentication, BodyPayload, Collection, CollectionError, CollectionLabel,
     DocsRef, Endpoint, EnvironmentVariable, EnvironmentVariableError, ExampleResponse,
     ExampleResponseHeader, Folder, FolderError, GrpcCall, GrpcSchemaSource, HeaderEntry,
-    HeaderError, LabelColor, ProtocolId, Request, RequestDocument, RequestExample, RouteParameter,
-    SavedRequest, SavedRequestError, WebSocketCall, WebSocketCollect, WebSocketMessageFormat,
-    WorkspaceScriptTrust,
+    HeaderError, LabelColor, PostScriptOrder, ProtocolId, Request, RequestDocument, RequestExample,
+    RouteParameter, SavedRequest, SavedRequestError, ScopeScripts, WebSocketCall, WebSocketCollect,
+    WebSocketMessageFormat, WorkspaceScriptTrust,
 };
 use alcy_storage::{
     ApiDocsStore, CollectionsStore, FlowStore, LocalSecrets, ScriptTrustStore, StorageError,
@@ -269,6 +269,11 @@ pub struct FolderDto {
     /// Variáveis de escopo local (ADR 0031).
     #[serde(default)]
     pub variables: Vec<ScopedVariableDto>,
+    /// Scripts inherited by the requests of the folder (ADR 0085).
+    #[serde(default)]
+    pub pre_request_script: String,
+    #[serde(default)]
+    pub post_response_script: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -291,6 +296,14 @@ pub struct CollectionDto {
     /// value on disk; only `set_collection_script_trust` changes it.
     #[serde(default)]
     pub untrusted_scripts: bool,
+    /// Scripts inherited by the requests of the collection (ADR 0085).
+    #[serde(default)]
+    pub pre_request_script: String,
+    #[serde(default)]
+    pub post_response_script: String,
+    /// Empty for the default order, `innerFirst` for the reverse one.
+    #[serde(default)]
+    pub post_script_order: String,
 }
 
 /// Rótulo de coleção: `color` é a chave da paleta (`gray`, `red`, ...).
@@ -619,6 +632,8 @@ fn folder_to_dto(folder: &Folder) -> FolderDto {
         requests: folder.requests().iter().map(request_to_dto).collect(),
         authentication: authentication_to_dto(&folder.authentication),
         variables: variables_to_dto(folder.variables()),
+        pre_request_script: folder.scripts.pre_request.clone(),
+        post_response_script: folder.scripts.post_response.clone(),
     }
 }
 
@@ -639,6 +654,9 @@ fn collection_to_dto(collection: &Collection) -> CollectionDto {
             })
             .collect(),
         untrusted_scripts: collection.untrusted_scripts(),
+        pre_request_script: collection.scripts.pre_request.clone(),
+        post_response_script: collection.scripts.post_response.clone(),
+        post_script_order: collection.post_script_order.as_key().to_string(),
     }
 }
 
@@ -672,6 +690,10 @@ fn folder_from_dto(dto: FolderDto) -> Result<Folder, CollectionsCommandError> {
         .and_then(|folder| {
             folder
                 .with_authentication(authentication_from_dto(dto.authentication))
+                .with_scripts(ScopeScripts {
+                    pre_request: dto.pre_request_script,
+                    post_response: dto.post_response_script,
+                })
                 .with_variables(variables)
         })
         .map_err(|error: FolderError| invalid(error))
@@ -700,7 +722,17 @@ pub(crate) fn collection_from_dto(
                 .with_variables(variables)
         })
         .and_then(|collection| collection.with_labels(labels))
-        .map(|collection| collection.with_untrusted_scripts(dto.untrusted_scripts))
+        .map(|collection| {
+            collection
+                .with_untrusted_scripts(dto.untrusted_scripts)
+                .with_scripts(
+                    ScopeScripts {
+                        pre_request: dto.pre_request_script,
+                        post_response: dto.post_response_script,
+                    },
+                    PostScriptOrder::from_key(&dto.post_script_order),
+                )
+        })
         .map_err(|error: CollectionError| invalid(error))
 }
 
@@ -853,13 +885,132 @@ pub struct PreparedImportOutput {
     /// Body file fields whose path points outside the workspace: they stay
     /// blocked until this person picks the file again (spec 0163).
     pub outside_file_count: usize,
+    /// All of them; `scripts` lists the first [`MAX_REVIEW_SCRIPTS`].
+    pub script_summary: ImportScriptSummaryDto,
+    pub scripts: Vec<ImportScriptDto>,
+    /// All of them; `warnings` lists the first [`MAX_REVIEW_WARNINGS`].
     pub warning_count: usize,
+    pub warnings: Vec<ImportWarningDto>,
     /// Variables the review offers (spec 0130).
     pub variables: Vec<ImportVariableCandidateDto>,
     /// Names of the imported environments and collections, by index, for
     /// the review's destinations.
     pub environment_names: Vec<String>,
     pub collection_names: Vec<String>,
+}
+
+/// The review lists are summaries, but still bounded: an export can have
+/// thousands of requests.
+const MAX_REVIEW_SCRIPTS: usize = 2_000;
+const MAX_REVIEW_WARNINGS: usize = 1_000;
+/// A longer script reaches the review cut; the import keeps it whole.
+const MAX_REVIEW_SCRIPT_BYTES: usize = 256 * 1024;
+
+#[derive(Debug, Default, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportScriptSummaryDto {
+    pub converted: usize,
+    pub compatible: usize,
+    pub needs_review: usize,
+    pub network: usize,
+}
+
+/// A script in the review list. Its code comes from
+/// `get_prepared_import_script`, one at a time.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportScriptDto {
+    pub index: usize,
+    pub owner: &'static str,
+    pub phase: &'static str,
+    pub path: String,
+    pub status: &'static str,
+    pub uses_network: bool,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportScriptNoteDto {
+    pub kind: &'static str,
+    pub line: u32,
+    pub api: String,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportScriptCodeDto {
+    pub original: String,
+    pub converted: String,
+    /// Either text was cut for the review.
+    pub truncated: bool,
+    pub notes: Vec<ImportScriptNoteDto>,
+}
+
+fn script_summary(scripts: &[alcy_collection_import::ImportedScript]) -> ImportScriptSummaryDto {
+    use alcy_collection_import::ScriptStatus;
+    let mut summary = ImportScriptSummaryDto::default();
+    for script in scripts {
+        match script.status() {
+            ScriptStatus::Converted => summary.converted += 1,
+            ScriptStatus::Compatible => summary.compatible += 1,
+            ScriptStatus::NeedsReview => summary.needs_review += 1,
+        }
+        summary.network += usize::from(script.uses_network());
+    }
+    summary
+}
+
+fn scripts_to_dto(scripts: &[alcy_collection_import::ImportedScript]) -> Vec<ImportScriptDto> {
+    scripts
+        .iter()
+        .take(MAX_REVIEW_SCRIPTS)
+        .enumerate()
+        .map(|(index, script)| ImportScriptDto {
+            index,
+            owner: script.owner.as_key(),
+            phase: script.phase.as_key(),
+            path: script.path.clone(),
+            status: script.status().as_key(),
+            uses_network: script.uses_network(),
+        })
+        .collect()
+}
+
+fn script_code(script: &alcy_collection_import::ImportedScript) -> ImportScriptCodeDto {
+    let cut = |text: &str| -> String {
+        let mut end = text.len().min(MAX_REVIEW_SCRIPT_BYTES);
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        text[..end].to_string()
+    };
+    ImportScriptCodeDto {
+        original: cut(&script.original),
+        converted: cut(&script.converted),
+        truncated: script.original.len().max(script.converted.len()) > MAX_REVIEW_SCRIPT_BYTES,
+        notes: script
+            .notes
+            .iter()
+            .map(|note| ImportScriptNoteDto {
+                kind: note.kind.as_key(),
+                line: note.line,
+                api: note.api.clone(),
+            })
+            .collect(),
+    }
+}
+
+fn warnings_to_dto(warnings: &[alcy_collection_import::ImportWarning]) -> Vec<ImportWarningDto> {
+    warnings
+        .iter()
+        .take(MAX_REVIEW_WARNINGS)
+        .map(|warning| ImportWarningDto {
+            code: warning.code.as_key(),
+            severity: warning.code.severity().as_key(),
+            path: warning.path.clone(),
+            detail: warning.detail.clone(),
+        })
+        .collect()
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -1101,9 +1252,12 @@ fn store_prepared_import(
         request_count,
         environment_count: imported.environments.len(),
         supports_documentation: imported.docs.is_some(),
-        script_count: imported.script_count,
+        script_count: imported.scripts.len(),
+        script_summary: script_summary(&imported.scripts),
+        scripts: scripts_to_dto(&imported.scripts),
         outside_file_count: outside_file_count(&imported.collections),
         warning_count: imported.warnings.len(),
+        warnings: warnings_to_dto(&imported.warnings),
         variables: alcy_collection_import::variable_candidates(&imported)
             .into_iter()
             .map(candidate_to_dto)
@@ -1175,17 +1329,20 @@ pub struct ImportCollectionsOutput {
     /// Variables for environments the workspace already has (spec 0130).
     pub environment_merges: Vec<EnvironmentMergeDto>,
     pub script_count: usize,
+    pub script_summary: ImportScriptSummaryDto,
+    pub warning_count: usize,
     pub warnings: Vec<ImportWarningDto>,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportWarningDto {
-    pub request_path: String,
-    pub phase: String,
-    pub line: Option<u32>,
-    pub api: String,
-    pub reason: String,
+    pub code: &'static str,
+    /// `blocked` when the item stayed out, `attention` otherwise.
+    pub severity: &'static str,
+    /// Names from the collection to the item, joined with ` / `.
+    pub path: String,
+    pub detail: String,
 }
 
 /// Exports collections (one or all) in the Alcy format to a file the
@@ -1364,6 +1521,39 @@ pub async fn commit_prepared_import(
         })?
         .remove(&id);
     Ok(output)
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GetPreparedImportScriptInput {
+    pub id: String,
+    pub index: usize,
+}
+
+/// The original and the converted code of one script of a prepared import.
+#[tauri::command]
+pub fn get_prepared_import_script(
+    input: GetPreparedImportScriptInput,
+    prepared: tauri::State<'_, PreparedImports>,
+) -> Result<ImportScriptCodeDto, CollectionsCommandError> {
+    prepared_script(&input, &prepared)
+}
+
+fn prepared_script(
+    input: &GetPreparedImportScriptInput,
+    prepared: &PreparedImports,
+) -> Result<ImportScriptCodeDto, CollectionsCommandError> {
+    let entries = prepared
+        .entries
+        .lock()
+        .map_err(|error| CollectionsCommandError::Storage {
+            message: error.to_string(),
+        })?;
+    entries
+        .get(&input.id)
+        .and_then(|entry| entry.imported.scripts.get(input.index))
+        .map(script_code)
+        .ok_or_else(|| invalid("script não encontrado nesta importação"))
 }
 
 #[tauri::command]
@@ -1740,18 +1930,10 @@ fn import_collections_from_imported(
     target: &DocsTarget,
     include_documentation: bool,
 ) -> Result<ImportCollectionsOutput, CollectionsCommandError> {
-    let script_count = imported.script_count;
-    let warnings = imported
-        .warnings
-        .iter()
-        .map(|warning| ImportWarningDto {
-            request_path: warning.request_path.clone(),
-            phase: warning.phase.clone(),
-            line: warning.line,
-            api: warning.api.clone(),
-            reason: warning.reason.clone(),
-        })
-        .collect();
+    let script_count = imported.scripts.len();
+    let script_summary = script_summary(&imported.scripts);
+    let warning_count = imported.warnings.len();
+    let warnings = warnings_to_dto(&imported.warnings);
     // Every import starts untrusted whatever the source file says (spec
     // 0162); only the review's "trust" choice clears the mark.
     let mut collections: Vec<CollectionDto> = imported
@@ -1787,6 +1969,8 @@ fn import_collections_from_imported(
             .collect(),
         environment_merges: Vec::new(),
         script_count,
+        script_summary,
+        warning_count,
         warnings,
     })
 }
@@ -1826,21 +2010,18 @@ fn import_structured_document(
             source_kind: Some(ApiDocsSourceKind::OpenApi),
             format: None,
             docs: (!import.docs.operations.is_empty()).then_some(import.docs),
-            script_count: 0,
+            scripts: Vec::new(),
             warnings: Vec::new(),
         },
         Err(alcy_openapi::OpenApiError::NotOpenApi) => {
             match alcy_collection_import::parse_collection(raw) {
                 Ok(imported) => imported,
                 Err(alcy_collection_import::CollectionImportError::NotRecognized) => {
+                    let collections = alcy_storage::import_collections_from_str(raw)?;
                     alcy_collection_import::ImportedCollectionData {
-                        collections: alcy_storage::import_collections_from_str(raw)?,
-                        environments: Vec::new(),
-                        source_kind: None,
-                        format: None,
-                        docs: None,
-                        script_count: 0,
-                        warnings: Vec::new(),
+                        scripts: alcy_collection_import::native_scripts(&collections),
+                        collections,
+                        ..Default::default()
                     }
                 }
                 Err(error) => return Err(invalid(error.to_string())),
@@ -1964,6 +2145,9 @@ mod tests {
 
     fn sample_collections() -> Vec<CollectionDto> {
         vec![CollectionDto {
+            pre_request_script: String::new(),
+            post_response_script: String::new(),
+            post_script_order: String::new(),
             untrusted_scripts: false,
             variables: vec![],
             labels: vec![],
@@ -1971,11 +2155,15 @@ mod tests {
             id: "collection-1".to_string(),
             name: "Customer API".to_string(),
             folders: vec![FolderDto {
+                pre_request_script: String::new(),
+                post_response_script: String::new(),
                 variables: vec![],
                 authentication: SavedRequestAuthenticationDto::Inherit,
                 id: "folder-1".to_string(),
                 name: "Authentication".to_string(),
                 folders: vec![FolderDto {
+                    pre_request_script: String::new(),
+                    post_response_script: String::new(),
                     variables: vec![],
                     authentication: SavedRequestAuthenticationDto::Inherit,
                     id: "folder-2".to_string(),
@@ -2032,6 +2220,9 @@ mod tests {
             },
         }];
         let dtos = vec![CollectionDto {
+            pre_request_script: String::new(),
+            post_response_script: String::new(),
+            post_script_order: String::new(),
             untrusted_scripts: false,
             variables: vec![],
             labels: vec![],
@@ -2063,6 +2254,9 @@ mod tests {
             raw_language: RawBodyLanguageInput::Json,
         });
         let dtos = vec![CollectionDto {
+            pre_request_script: String::new(),
+            post_response_script: String::new(),
+            post_script_order: String::new(),
             untrusted_scripts: false,
             variables: vec![],
             labels: vec![],
@@ -2096,6 +2290,9 @@ mod tests {
             expected_messages: Some(0),
         });
         let dtos = vec![CollectionDto {
+            pre_request_script: String::new(),
+            post_response_script: String::new(),
+            post_script_order: String::new(),
             untrusted_scripts: false,
             variables: vec![],
             labels: vec![],
@@ -2135,6 +2332,9 @@ mod tests {
             deadline_ms: Some(3_000),
         });
         let dtos = vec![CollectionDto {
+            pre_request_script: String::new(),
+            post_response_script: String::new(),
+            post_script_order: String::new(),
             untrusted_scripts: false,
             variables: vec![],
             labels: vec![],
@@ -2178,6 +2378,9 @@ mod tests {
             ],
         });
         let dtos = vec![CollectionDto {
+            pre_request_script: String::new(),
+            post_response_script: String::new(),
+            post_script_order: String::new(),
             untrusted_scripts: false,
             variables: vec![],
             labels: vec![],
@@ -2204,6 +2407,9 @@ mod tests {
         request.protocol = "rest".to_string();
         request.body = "{}".to_string();
         let dtos = vec![CollectionDto {
+            pre_request_script: String::new(),
+            post_response_script: String::new(),
+            post_script_order: String::new(),
             untrusted_scripts: false,
             variables: vec![],
             labels: vec![],
@@ -2233,6 +2439,9 @@ mod tests {
     fn save_rejects_an_empty_collection_name() {
         let root = temp_root();
         let dtos = vec![CollectionDto {
+            pre_request_script: String::new(),
+            post_response_script: String::new(),
+            post_script_order: String::new(),
             untrusted_scripts: false,
             variables: vec![],
             labels: vec![],
@@ -2306,6 +2515,9 @@ mod tests {
     fn save_rejects_duplicate_sibling_folder_names() {
         let root = temp_root();
         let dtos = vec![CollectionDto {
+            pre_request_script: String::new(),
+            post_response_script: String::new(),
+            post_script_order: String::new(),
             untrusted_scripts: false,
             variables: vec![],
             labels: vec![],
@@ -2314,6 +2526,8 @@ mod tests {
             name: "Customer API".to_string(),
             folders: vec![
                 FolderDto {
+                    pre_request_script: String::new(),
+                    post_response_script: String::new(),
                     variables: vec![],
                     authentication: SavedRequestAuthenticationDto::Inherit,
                     id: "folder-1".to_string(),
@@ -2322,6 +2536,8 @@ mod tests {
                     requests: vec![],
                 },
                 FolderDto {
+                    pre_request_script: String::new(),
+                    post_response_script: String::new(),
                     variables: vec![],
                     authentication: SavedRequestAuthenticationDto::Inherit,
                     id: "folder-2".to_string(),
@@ -2346,6 +2562,9 @@ mod tests {
         let mut request = sample_saved_request("request-1", "Ping");
         request.protocol = "soap".to_string();
         let dtos = vec![CollectionDto {
+            pre_request_script: String::new(),
+            post_response_script: String::new(),
+            post_script_order: String::new(),
             untrusted_scripts: false,
             variables: vec![],
             labels: vec![],
@@ -2371,6 +2590,9 @@ mod tests {
         let mut request = sample_saved_request("request-1", "Ping");
         request.endpoint = "".to_string();
         let dtos = vec![CollectionDto {
+            pre_request_script: String::new(),
+            post_response_script: String::new(),
+            post_script_order: String::new(),
             untrusted_scripts: false,
             variables: vec![],
             labels: vec![],
@@ -2479,6 +2701,77 @@ collection:
     url: https://api.example.com/orders
     method: GET
 ";
+
+    #[test]
+    fn the_review_lists_scripts_and_warnings_without_their_code() {
+        let prepared = PreparedImports::default();
+        let imported = parse_import_content(
+            r#"{"info":{"name":"API","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+            "event":[{"listen":"prerequest","script":{"exec":["pm.environment.set('a', 1);"]}}],
+            "item":[
+              {"name":"Vault","request":{"method":"GET","url":"https://a.test"},"event":[{"listen":"test","script":{"exec":["","pm.vault.get('x');"]}}]},
+              {"name":"Purge","request":{"method":"PURGE","url":"https://a.test"}}
+            ]}"#,
+        )
+        .unwrap();
+
+        let summary =
+            store_prepared_import(&prepared, imported, String::new(), ImportSource::Text).unwrap();
+
+        assert_eq!(summary.script_count, 2);
+        assert_eq!(
+            summary.script_summary,
+            ImportScriptSummaryDto {
+                converted: 1,
+                compatible: 0,
+                needs_review: 1,
+                network: 0
+            }
+        );
+        assert_eq!(summary.scripts[1].path, "API / Vault");
+        assert_eq!(summary.scripts[1].status, "needsReview");
+        assert_eq!(
+            summary.warnings,
+            [ImportWarningDto {
+                code: "unsupportedMethod",
+                severity: "blocked",
+                path: "API / Purge".to_string(),
+                detail: "PURGE".to_string()
+            }]
+        );
+
+        let script = |id: &str, index| {
+            let id = id.to_string();
+            prepared_script(&GetPreparedImportScriptInput { id, index }, &prepared)
+        };
+        let code = script(&summary.id, 1).unwrap();
+        assert_eq!(code.original, "\npm.vault.get('x');");
+        assert!(
+            code.converted
+                .starts_with("const pm = al.compat('postman');")
+        );
+        assert_eq!(
+            code.notes,
+            [ImportScriptNoteDto {
+                kind: "unsupported",
+                line: 2,
+                api: "pm.vault.get".to_string()
+            }]
+        );
+        assert!(script(&summary.id, 2).is_err());
+        assert!(script("other", 0).is_err());
+    }
+
+    #[test]
+    fn scripts_of_the_native_format_are_listed_as_they_are() {
+        let imported = parse_import_content(
+            r#"{"version":1,"collections":[{"id":"c","name":"API","folders":[],"requests":[],"pre_request_script":"al.console.log(1);"}]}"#,
+        )
+        .unwrap();
+
+        assert_eq!(imported.scripts.len(), 1);
+        assert_eq!(imported.scripts[0].original, imported.scripts[0].converted);
+    }
 
     #[test]
     fn preparing_an_import_returns_a_summary_without_writing_docs() {

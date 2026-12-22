@@ -300,10 +300,15 @@ mod tests {
             examples: vec![],
         };
         CollectionDto {
+            pre_request_script: String::new(),
+            post_response_script: String::new(),
+            post_script_order: String::new(),
             untrusted_scripts: false,
             id: "c1".into(),
             name: "API".into(),
             folders: vec![FolderDto {
+                pre_request_script: String::new(),
+                post_response_script: String::new(),
                 id: "f1".into(),
                 name: "Items".into(),
                 folders: vec![],

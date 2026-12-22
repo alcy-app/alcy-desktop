@@ -1,8 +1,8 @@
 use std::borrow::Cow;
 
 use crate::{
-    Authentication, BodyPayload, Endpoint, GrpcCall, HeaderEntry, HttpMethod, ProtocolId,
-    RawBodyLanguage, RequestDocument, WebSocketCall, strip_json_comments,
+    Authentication, BodyPayload, Endpoint, GrpcCall, HeaderEntry, HttpMethod, InheritedScripts,
+    ProtocolId, RawBodyLanguage, RequestDocument, WebSocketCall, strip_json_comments,
 };
 
 /// Política de redirecionamento aplicada por uma execução HTTP. É efêmera:
@@ -58,6 +58,9 @@ pub struct Request {
     /// Não é persistida nas coleções nesta etapa; o compilador de carga a
     /// define antes de entregar a request ao transporte concreto.
     pub redirect_policy: RedirectPolicy,
+    /// Collection and folder scripts of this send (ADR 0085). Resolved from
+    /// the tree by whoever executes a saved request; never persisted.
+    pub inherited_scripts: InheritedScripts,
 }
 
 impl Request {
@@ -83,6 +86,7 @@ impl Request {
             websocket: WebSocketCall::default(),
             unlimited_response_size: false,
             redirect_policy: RedirectPolicy::Follow,
+            inherited_scripts: InheritedScripts::default(),
         }
     }
 

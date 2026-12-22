@@ -34,8 +34,13 @@ describe('completionSource', () => {
     expect(labels(complete('', 'pre', true))).toEqual(['al', 'require'])
   })
 
+  it('offers skipping the send only before it', () => {
+    expect(labels(complete('al.execution.', 'pre'))).toEqual(['skipRequest', 'setNextRequest', 'stopRun', 'location'])
+    expect(labels(complete('al.execution.', 'post'))).toEqual(['setNextRequest', 'stopRun', 'location'])
+  })
+
   it('lists al members, including response in post-response scripts', () => {
-    const runnerMembers = ['test', 'expect', 'iteration', 'iterationData', 'require']
+    const runnerMembers = ['test', 'expect', 'iteration', 'iterationData', 'sendRequest', 'execution', 'require']
     const scopes = ['environment', 'collection', 'folder', 'variables', 'runtime', 'info']
     expect(labels(complete('al.', 'pre'))).toEqual(['request', ...scopes.slice(0, 3), ...scopes.slice(3), 'console', ...runnerMembers])
     expect(labels(complete('al.', 'post'))).toEqual(['request', 'response', ...scopes.slice(0, 3), ...scopes.slice(3), 'console', ...runnerMembers])

@@ -32,9 +32,10 @@ use commands::cancel_graphql_request::cancel_graphql_request;
 use commands::cancel_load_flow::cancel_load_flow;
 use commands::collections::{
     PreparedImports, commit_prepared_import, discard_prepared_import, expand_import_paths,
-    export_collections, import_collections, import_collections_from_text,
-    import_collections_from_url, list_collections, prepare_import_from_path,
-    prepare_import_from_text, prepare_import_from_url, save_collections, serialize_collections,
+    export_collections, get_prepared_import_script, import_collections,
+    import_collections_from_text, import_collections_from_url, list_collections,
+    prepare_import_from_path, prepare_import_from_text, prepare_import_from_url, save_collections,
+    serialize_collections,
 };
 use commands::custom_ca_certificates::{
     add_custom_ca_certificate, apply_saved_custom_ca_certificates, list_custom_ca_certificates,
@@ -595,6 +596,7 @@ pub fn run_with(extensions: Vec<Extension>) {
                 set_workspace_script_trust,
                 set_collection_script_trust,
                 discard_prepared_import,
+                get_prepared_import_script,
                 expand_import_paths,
                 import_collections_from_text,
                 serialize_collections,

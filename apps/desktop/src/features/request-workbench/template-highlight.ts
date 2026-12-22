@@ -1,5 +1,6 @@
 import type { EnvironmentVariableDto } from '../../bindings/list-environments'
 import type { TranslationKey, TranslationParams } from '../../shared/i18n/translations'
+import { isDynamicVariable } from './dynamic-variables'
 
 export interface TextSegment {
   type: 'text'
@@ -75,6 +76,7 @@ export type Translate = (key: TranslationKey, params?: TranslationParams) => str
  * O tooltip dos campos e editores usa o cartão de `variable-preview.ts`. */
 export function describeVariable(t: Translate, name: string, variables: EnvironmentVariableDto[]): string {
   const match = variables.find((variable) => variable.name === name)
+  if (!match && isDynamicVariable(name)) return `${name}: ${t('variablePreview.dynamicHint')}`
   if (!match) {
     return t('templateField.undefinedVariable', { name })
   }

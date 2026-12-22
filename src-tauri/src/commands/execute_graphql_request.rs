@@ -6,12 +6,13 @@ use alcy_app::{StatusClass, TemplateError, UsageHub, execute_request, resolve_va
 use alcy_domain::{
     Authentication, BodyEncoding, ConnectionInfo, Cookie, Endpoint, EndpointError,
     EnvironmentVariable, EnvironmentVariableError, ExecutionError, HeaderEntry, HeaderError,
-    HistoryEntry, HistoryFailureKind, HistoryOutcome, ProtocolId, Request, RequestDocument,
-    Response, ResponseHeader, effective_authentication,
+    HistoryEntry, HistoryFailureKind, HistoryOutcome, InheritedScripts, ProtocolId, Request,
+    RequestDocument, Response, ResponseHeader, effective_authentication,
 };
 use alcy_graphql::{
     GraphqlError, GraphqlErrorLocation, ReqwestGraphqlExecutor, interpret_graphql_errors,
 };
+use alcy_rest::ReqwestRestExecutor;
 use alcy_storage::{CollectionsStore, HistoryStore, LocalSecrets, ScriptTrustStore};
 use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot;
@@ -22,10 +23,12 @@ use crate::commands::execution_registry::ExecutionRegistry;
 use crate::commands::failure_cause::{InvalidRequestCause, NetworkCauseOutput};
 use crate::commands::general_settings::{HistoryPreferences, HistoryPreferencesState};
 use crate::commands::response_body_cache::{ResponseBodyCache, char_boundary_window};
-use crate::commands::script_trust::{ScriptsSkippedOutput, withhold_untrusted_send_scripts};
+use crate::commands::script_host::ScriptNetwork;
+use crate::commands::script_trust::{ScriptsSkippedOutput, prepare_send_scripts};
 use crate::commands::scripting::{
     EnvironmentChangeOutput, ExecutionFailure, ScopedChangeOutput, ScriptEffects,
-    ScriptErrorOutput, ScriptTestOutput, ScriptedRequest, run_post_response, run_pre_request,
+    ScriptErrorOutput, ScriptRun, ScriptTestOutput, ScriptedRequest, post_response_phase,
+    pre_request_phase,
 };
 use crate::commands::session_cookies::SessionCookies;
 use crate::commands::usage_events::{graphql_operation_type, request_answered, request_failed};
@@ -64,6 +67,12 @@ pub struct ExecuteGraphqlRequestInput {
     pub pre_request_script: String,
     #[serde(default)]
     pub post_response_script: String,
+    /// Filled by the command from the saved collection, never by the caller.
+    #[serde(skip)]
+    pub inherited_scripts: InheritedScripts,
+    /// Name of the active environment, for scripts that ask for it.
+    #[serde(default)]
+    pub environment_name: String,
     /// One-shot resend without response size limit; absence preserves it.
     #[serde(default)]
     pub ignore_response_size_limit: bool,
@@ -524,6 +533,7 @@ pub async fn execute_graphql_request(
     input: ExecuteGraphqlRequestInput,
     registry: tauri::State<'_, ExecutionRegistry>,
     executor: tauri::State<'_, ReqwestGraphqlExecutor>,
+    rest: tauri::State<'_, ReqwestRestExecutor>,
     body_cache: tauri::State<'_, ResponseBodyCache>,
     session_cookies: tauri::State<'_, SessionCookies>,
     history: tauri::State<'_, HistoryPreferencesState>,
@@ -539,7 +549,7 @@ pub async fn execute_graphql_request(
         &secrets,
     )
     .await;
-    let scripts_skipped = withhold_untrusted_send_scripts(
+    let (inherited_scripts, scripts_skipped) = prepare_send_scripts(
         &script_trust,
         &secrets,
         &input.root_path,
@@ -548,6 +558,7 @@ pub async fn execute_graphql_request(
         &mut input.post_response_script,
     )
     .await;
+    input.inherited_scripts = inherited_scripts;
     let execution_id = input.execution_id.clone();
     let started = std::time::Instant::now();
     let operation = graphql_operation_type(&input.query);
@@ -560,6 +571,7 @@ pub async fn execute_graphql_request(
         input,
         &registry,
         &executor,
+        &rest,
         &body_cache,
         &session_cookies.0,
         history.get(),
@@ -603,10 +615,12 @@ pub async fn execute_graphql_request(
     result
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn execute_graphql_request_inner(
     input: ExecuteGraphqlRequestInput,
     registry: &ExecutionRegistry,
     executor: &ReqwestGraphqlExecutor,
+    rest: &ReqwestRestExecutor,
     body_cache: &ResponseBodyCache,
     cookies: &CookieJar,
     history: HistoryPreferences,
@@ -630,7 +644,19 @@ async fn execute_graphql_request_inner(
         body: input.query.clone(),
         headers: input.headers.clone(),
     };
-    run_pre_request(
+    let script_run = ScriptRun {
+        inherited: std::mem::take(&mut input.inherited_scripts),
+        environment_name: std::mem::take(&mut input.environment_name),
+        network: Some(ScriptNetwork {
+            rest,
+            cookies: Some(cookies),
+        }),
+        ..ScriptRun::default()
+    };
+    pre_request_phase::<ExecuteGraphqlRequestError>(
+        registry,
+        &execution_id,
+        &script_run,
         &input.pre_request_script,
         &mut scripted,
         &mut input.environment_variables,
@@ -638,13 +664,14 @@ async fn execute_graphql_request_inner(
         &mut effects,
     )
     .await
-    .map_err(|error| ExecutionFailure::new(error, ScriptEffects::default()))?;
+    .map_err(|error| ExecutionFailure::new(error, std::mem::take(&mut effects)))?;
     input.endpoint_url = scripted.url.clone();
     input.query = scripted.body.clone();
     input.headers = scripted.headers.clone();
     // Scripts receive environment/scopes separately; template resolution overlays them (ADR 0031).
     let environment = input.environment_variables.clone();
-    input.environment_variables = with_scoped_variables(&input.environment_variables, &scopes);
+    input.environment_variables =
+        effects.overlay(with_scoped_variables(&input.environment_variables, &scopes));
     let redacted_input =
         redact_sensitive_variables(&input.environment_variables).map(|environment_variables| {
             ExecuteGraphqlRequestInput {
@@ -690,7 +717,10 @@ async fn execute_graphql_request_inner(
         Err(error) => return Err(ExecutionFailure::new(error, effects)),
     };
     cookies.remember(executable.endpoint.url(), &response);
-    let script_error = run_post_response(
+    let script_error = post_response_phase(
+        registry,
+        &execution_id,
+        &script_run,
         &post_script,
         &scripted,
         &response,
@@ -698,8 +728,7 @@ async fn execute_graphql_request_inner(
         &scopes,
         &mut effects,
     )
-    .await
-    .err();
+    .await;
 
     let graphql_errors = interpret_graphql_errors(&response.body)
         .into_iter()
@@ -890,6 +919,8 @@ mod tests {
             variable_scopes: vec![],
             pre_request_script: String::new(),
             post_response_script: String::new(),
+            inherited_scripts: Default::default(),
+            environment_name: String::new(),
             ignore_response_size_limit: false,
         }
     }
@@ -1005,6 +1036,7 @@ mod tests {
             input,
             &registry,
             &executor,
+            &ReqwestRestExecutor::new(),
             &body_cache,
             &CookieJar::default(),
             HistoryPreferences::default(),
@@ -1050,6 +1082,7 @@ mod tests {
             input,
             &registry,
             &executor,
+            &ReqwestRestExecutor::new(),
             &body_cache,
             &CookieJar::default(),
             HistoryPreferences::default(),
@@ -1095,6 +1128,7 @@ mod tests {
             input,
             &registry,
             &executor,
+            &ReqwestRestExecutor::new(),
             &body_cache,
             &CookieJar::default(),
             HistoryPreferences::default(),
@@ -1142,6 +1176,7 @@ mod tests {
             input,
             &registry,
             &executor,
+            &ReqwestRestExecutor::new(),
             &body_cache,
             &CookieJar::default(),
             HistoryPreferences::default(),
@@ -1175,6 +1210,7 @@ mod tests {
             input,
             &registry,
             &executor,
+            &ReqwestRestExecutor::new(),
             &body_cache,
             &CookieJar::default(),
             HistoryPreferences::default(),
@@ -1210,6 +1246,7 @@ mod tests {
             input,
             &registry,
             &executor,
+            &ReqwestRestExecutor::new(),
             &body_cache,
             &CookieJar::default(),
             HistoryPreferences::default(),
@@ -1247,6 +1284,7 @@ mod tests {
                 input,
                 &registry_for_task,
                 &executor_for_task,
+                &ReqwestRestExecutor::new(),
                 &body_cache_for_task,
                 &CookieJar::default(),
                 HistoryPreferences::default(),
@@ -1304,6 +1342,7 @@ mod tests {
             input,
             &registry,
             &executor,
+            &ReqwestRestExecutor::new(),
             &body_cache,
             &CookieJar::default(),
             HistoryPreferences::default(),
@@ -1339,6 +1378,7 @@ mod tests {
             input,
             &registry,
             &executor,
+            &ReqwestRestExecutor::new(),
             &body_cache,
             &CookieJar::default(),
             HistoryPreferences::default(),
@@ -1377,6 +1417,7 @@ mod tests {
             input,
             &registry,
             &executor,
+            &ReqwestRestExecutor::new(),
             &body_cache,
             &CookieJar::default(),
             HistoryPreferences::default(),
@@ -1423,6 +1464,7 @@ mod tests {
                 input,
                 &registry_for_task,
                 &executor_for_task,
+                &ReqwestRestExecutor::new(),
                 &body_cache_for_task,
                 &CookieJar::default(),
                 HistoryPreferences::default(),

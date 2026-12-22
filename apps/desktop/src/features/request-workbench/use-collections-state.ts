@@ -56,7 +56,9 @@ import {
   removeNode,
   removeNodes,
   renameNode,
+  filledNodeScripts,
   updateNodeAuthentication,
+  updateNodeScripts,
   updateNodeVariables,
   applyScopedChanges as applyScopedChangesInTree,
   reorderCollections as reorderCollectionsInTree,
@@ -69,16 +71,13 @@ import {
   updateRequestContent as updateRequestContentInTree,
 } from './collection-tree'
 import type { ExampleResponse, RequestContent, RequestExample, RequestProtocol, RequestSummary, TreeNode } from './collection-tree'
-import type { AlphabeticalSortDirection } from './collection-tree'
+import type { AlphabeticalSortDirection, NodeScripts } from './collection-tree'
 import { emptyGrpcCall, websocketCallDto, websocketFromDto, websocketOf } from './collection-tree'
 
 const SAVE_DEBOUNCE_MS = 500
 
 /** An import attempt result. Callers choose how to present failures; import dialogs keep them inline for correction and retry. */
-/** Imported scripts are preserved without execution; incompatible counts commands replaced by an explicit error. */
-export type ImportScriptStats = { count: number; incompatible: number }
-
-export type ImportOutcome = { ok: true; scripts?: ImportScriptStats } | { ok: false; message: string }
+export type ImportOutcome = { ok: true } | { ok: false; message: string }
 
 /** The backend only knows `graphql`/`rest`/`grpc`/`websocket` (it rejects
  * any other protocol when loading), so the cast is safe. */
@@ -233,6 +232,7 @@ export function treeFromDto(nodes: (CollectionDto | FolderDto)[]): TreeNode[] {
     requests: node.requests.map(requestFromDto),
     authentication: node.authentication,
     variables: node.variables ?? [],
+    ...filledNodeScripts(node),
     ...('labels' in node && node.labels?.length ? { labels: node.labels } : {}),
     ...('untrustedScripts' in node && node.untrustedScripts ? { untrustedScripts: true } : {}),
   }))
@@ -247,15 +247,10 @@ function folderDtoFromNode(node: TreeNode): CollectionDto {
     requests: node.requests.map(requestToDto),
     authentication: node.authentication,
     variables: node.variables,
+    ...filledNodeScripts(node),
     ...(node.labels?.length ? { labels: node.labels } : {}),
     ...(node.untrustedScripts ? { untrustedScripts: true } : {}),
   }
-}
-
-function importScriptStats(data: ImportedCollectionDataDto): ImportScriptStats | undefined {
-  const count = data.scriptCount ?? 0
-  if (count === 0) return undefined
-  return { count, incompatible: (data.warnings ?? []).length }
 }
 
 export function useCollectionsState(
@@ -542,6 +537,10 @@ export function useCollectionsState(
     setCollections((current) => updateNodeAuthentication(current, id, authentication))
   }, [])
 
+  const updateScripts = useCallback((id: string, scripts: NodeScripts) => {
+    setCollections((current) => updateNodeScripts(current, id, scripts))
+  }, [])
+
   const updateVariables = useCallback((id: string, variables: ScopedVariableDto[]) => {
     setCollections((current) => updateNodeVariables(current, id, variables))
   }, [])
@@ -720,7 +719,7 @@ export function useCollectionsState(
       const result = await importCollections(path, workspaceRootPath)
       if (!result.ok) return { ok: false, message: result.error.message }
       applyImportedCollections(result.value)
-      return { ok: true, scripts: importScriptStats(result.value) }
+      return { ok: true }
     },
     [applyImportedCollections, workspaceRootPath],
   )
@@ -730,7 +729,7 @@ export function useCollectionsState(
       const result = await importCollectionsFromUrl(url, workspaceRootPath)
       if (!result.ok) return { ok: false, message: result.error.message }
       applyImportedCollections(result.value)
-      return { ok: true, scripts: importScriptStats(result.value) }
+      return { ok: true }
     },
     [applyImportedCollections, workspaceRootPath],
   )
@@ -740,7 +739,7 @@ export function useCollectionsState(
       const result = await importCollectionsFromText(content, workspaceRootPath)
       if (!result.ok) return { ok: false, message: result.error.message }
       applyImportedCollections(result.value)
-      return { ok: true, scripts: importScriptStats(result.value) }
+      return { ok: true }
     },
     [applyImportedCollections, workspaceRootPath],
   )
@@ -765,7 +764,7 @@ export function useCollectionsState(
       const result = await commitPreparedImport(id, workspaceRootPath, includeDocumentation, variables, trustScripts)
       if (!result.ok) return { ok: false, message: result.error.message }
       applyImportedCollections(result.value, false)
-      return { ok: true, scripts: importScriptStats(result.value) }
+      return { ok: true }
     },
     [applyImportedCollections, workspaceRootPath],
   )
@@ -823,6 +822,7 @@ export function useCollectionsState(
     rename,
     updateAuthentication,
     updateVariables,
+    updateScripts,
     assignLabel,
     renameLabel,
     recolorLabel,

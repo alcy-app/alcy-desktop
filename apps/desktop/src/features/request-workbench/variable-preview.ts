@@ -1,6 +1,7 @@
 import type { EnvironmentVariableDto } from '../../bindings/list-environments'
+import { isDynamicVariable } from './dynamic-variables'
 
-export type VariablePreviewState = 'defined' | 'sensitive' | 'hidden' | 'undefined'
+export type VariablePreviewState = 'defined' | 'sensitive' | 'hidden' | 'dynamic' | 'undefined'
 
 export interface VariablePreview {
   name: string
@@ -24,7 +25,7 @@ export function variablePreviewFor(
   { hideValue = false }: { hideValue?: boolean } = {},
 ): VariablePreview {
   const match = variables.find((variable) => variable.name === name)
-  if (!match) return { name, state: 'undefined', value: null, truncated: false }
+  if (!match) return { name, state: isDynamicVariable(name) ? 'dynamic' : 'undefined', value: null, truncated: false }
   if (hideValue) return { name, state: 'hidden', value: null, truncated: false }
   if (match.sensitive) return { name, state: 'sensitive', value: null, truncated: false }
   const truncated = match.value.length > MAX_PREVIEW_CHARS

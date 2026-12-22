@@ -300,7 +300,13 @@ type TabPatch = Partial<WorkbenchTab> | ((tab: WorkbenchTab) => Partial<Workbenc
 const EMPTY_TAB: WorkbenchTab = createTab()
 
 /** Environment variables are overlaid by collection/folder scopes (ADR 0031), sent in layers to Rust and merged for display. */
-export function useWorkbenchState(environmentVariables: EnvironmentVariableDto[], rootPath: string, collections: TreeNode[]) {
+export function useWorkbenchState(
+  environmentVariables: EnvironmentVariableDto[],
+  rootPath: string,
+  collections: TreeNode[],
+  /** Name of the active environment, for scripts that ask for it. */
+  environmentName = '',
+) {
   const { alwaysOpenInNewTab } = useSidebarTabPreference()
   const [state, setState] = useState<{ tabs: WorkbenchTab[]; activeTabId: string | null }>({
     tabs: [],
@@ -373,6 +379,7 @@ export function useWorkbenchState(environmentVariables: EnvironmentVariableDto[]
             requestId: scopeRequestId,
             tabId,
             environmentVariables: environmentVariablesInput,
+            ...(environmentName ? { environmentName } : {}),
             variableScopes,
             preRequestScript: tab.preRequestScript,
             postResponseScript: tab.postResponseScript,
@@ -389,6 +396,7 @@ export function useWorkbenchState(environmentVariables: EnvironmentVariableDto[]
             requestId: scopeRequestId,
             tabId,
             environmentVariables: environmentVariablesInput,
+            ...(environmentName ? { environmentName } : {}),
             variableScopes,
             preRequestScript: tab.preRequestScript,
             postResponseScript: tab.postResponseScript,
@@ -402,7 +410,7 @@ export function useWorkbenchState(environmentVariables: EnvironmentVariableDto[]
     })
 
     return result
-  }, [state.activeTabId, activeTab, environmentVariables, collections, rootPath, updateTab])
+  }, [state.activeTabId, activeTab, environmentVariables, environmentName, collections, rootPath, updateTab])
 
   /** Calls the active gRPC tab's method (spec 0129). */
   const sendGrpc = useCallback(async () => {
@@ -429,6 +437,7 @@ export function useWorkbenchState(environmentVariables: EnvironmentVariableDto[]
       requestId: tab.requestId,
       tabId,
       environmentVariables: environmentVariables.map(({ name, value, sensitive }) => ({ name, value, sensitive })),
+      ...(environmentName ? { environmentName } : {}),
       variableScopes: variableScopesFor(collections, tab.requestId),
     }, (event) => {
       updateTab(tabId, (current) => current.executionId === id
@@ -443,7 +452,7 @@ export function useWorkbenchState(environmentVariables: EnvironmentVariableDto[]
       execution: result.ok ? { status: 'success', result: result.value } : { status: 'error', error: result.error },
     })
     return result
-  }, [state.activeTabId, activeTab, environmentVariables, collections, rootPath, updateTab])
+  }, [state.activeTabId, activeTab, environmentVariables, environmentName, collections, rootPath, updateTab])
 
   const controlGrpcStream = useCallback(async (close: boolean) => {
     const tabId = state.activeTabId
@@ -486,6 +495,7 @@ export function useWorkbenchState(environmentVariables: EnvironmentVariableDto[]
       requestId: tab.requestId,
       tabId,
       environmentVariables: environmentVariables.map(({ name, value, sensitive }) => ({ name, value, sensitive })),
+      ...(environmentName ? { environmentName } : {}),
       variableScopes: variableScopesFor(collections, tab.requestId),
       preRequestScript: tab.preRequestScript,
       postResponseScript: tab.postResponseScript,
@@ -504,7 +514,7 @@ export function useWorkbenchState(environmentVariables: EnvironmentVariableDto[]
       execution: result.ok ? { status: 'success', result: result.value } : { status: 'error', error: result.error },
     })
     return result
-  }, [state.activeTabId, activeTab, environmentVariables, collections, rootPath, updateTab])
+  }, [state.activeTabId, activeTab, environmentVariables, environmentName, collections, rootPath, updateTab])
 
   /** Sends the composer message on the active tab's open connection. */
   const sendWebSocketComposerMessage = useCallback(async () => {

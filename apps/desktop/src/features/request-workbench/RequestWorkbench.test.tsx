@@ -2,6 +2,7 @@ import { useState, type ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { act, render as renderUi, fireEvent, hoverTemplateToken, screen, unhoverTemplateToken, waitFor, within } from '../../test-utils'
 import { runBeforeExit } from '../../shared/app-lifecycle/before-exit'
+import type { ImportScriptSummaryDto, ImportWarningDto } from '../../bindings/import-collections'
 import { RequestWorkbench } from './RequestWorkbench'
 import type { ExtensionSidebarModule, PseudoTab } from '../../extensions/types'
 import { AgentSection } from '../settings-menu/AgentSection'
@@ -133,8 +134,8 @@ let preparedImportCommitGate: Promise<void> | null = null
 type PreparedTestValue = {
   collections: Array<{ name?: string; requests?: unknown[] }>
   environments?: unknown[]
-  scriptCount?: number
-  warnings?: unknown[]
+  scriptSummary?: ImportScriptSummaryDto
+  warnings?: ImportWarningDto[]
 }
 
 async function preparedResult(result: { ok: true; value: PreparedTestValue } | { ok: false; error: unknown }) {
@@ -142,6 +143,8 @@ async function preparedResult(result: { ok: true; value: PreparedTestValue } | {
   const id = `prepared-${++preparedImportSequence}`
   preparedImportValues.set(id, result.value)
   const collections = result.value.collections ?? []
+  const scriptSummary = result.value.scriptSummary ?? { converted: 0, compatible: 0, needsReview: 0, network: 0 }
+  const warnings = result.value.warnings ?? []
   return {
     ok: true,
     value: {
@@ -153,8 +156,12 @@ async function preparedResult(result: { ok: true; value: PreparedTestValue } | {
       requestCount: collections.reduce((count, collection) => count + (collection.requests?.length ?? 0), 0),
       environmentCount: result.value.environments?.length ?? 0,
       supportsDocumentation: false,
-      scriptCount: result.value.scriptCount ?? 0,
-      warningCount: result.value.warnings?.length ?? 0,
+      scriptCount: scriptSummary.converted + scriptSummary.compatible + scriptSummary.needsReview,
+      scriptSummary,
+      scripts: [],
+      outsideFileCount: 0,
+      warningCount: warnings.length,
+      warnings,
       variables: [],
       environmentNames: [],
       collectionNames: collections.map((collection) => collection.name),
@@ -2533,13 +2540,13 @@ describe('RequestWorkbench', () => {
     }
     const openImportModal = () =>
       fireEvent.click(within(collectionsSidebar()).getByRole('button', { name: 'Importar Collection' }))
-    const importModal = () => screen.getByRole('dialog', { name: 'Importar Collection' })
+    const importModal = () => screen.getByRole('dialog', { name: /^(Importar Collection|Revisar importação)$/ })
     const clickChooseFileToImport = () => {
       openImportModal()
       fireEvent.click(within(importModal()).getByRole('button', { name: 'arquivos' }))
     }
     const confirmImportReview = async () => {
-      fireEvent.click(await within(importModal()).findByRole('button', { name: 'Importar' }))
+      fireEvent.click(await within(importModal()).findByRole('button', { name: /^Importar( \d+ itens)?$/ }))
     }
 
     it('troca para a aba Collections e mostra o estado vazio', async () => {
@@ -3116,27 +3123,27 @@ describe('RequestWorkbench', () => {
 
         clickChooseFileToImport()
 
-        const alert = await within(importModal()).findByRole('alert')
-        expect(alert).toHaveTextContent('formato inválido')
-        expect(alert).toHaveTextContent('broken.json')
+        const failure = await within(importModal()).findByRole('button', { name: /broken\.json/ })
+        expect(failure).toHaveTextContent('formato inválido')
+        fireEvent.click(failure)
+        expect(within(importModal()).getByRole('alert')).toHaveTextContent('formato inválido')
         await confirmImportReview()
         expect(await within(collectionsSidebar()).findByText('Valid API')).toBeInTheDocument()
       })
 
-      it('soma os scripts do lote em um único resumo e junta os toasts de sucesso', async () => {
+      it('shows in the progress panel what each import left to review', async () => {
         pickImportFiles.mockResolvedValue(['/import/a.json', '/import/b.json', '/import/c.json'])
-        const imported = (id: string, scriptCount: number, warnings: number) => ({
+        const imported = (id: string, needsReview: number, warnings: number) => ({
           ok: true,
           value: {
             collections: [{ id, name: `API ${id}`, folders: [], requests: [] }],
             environments: [],
-            scriptCount,
+            scriptSummary: { converted: 0, compatible: 0, needsReview, network: 0 },
             warnings: Array.from({ length: warnings }, () => ({
-              requestPath: 'Req',
-              phase: 'preRequest',
-              line: 1,
-              api: 'pm.x',
-              reason: 'unsupported',
+              code: 'unsupportedMethod' as const,
+              severity: 'blocked' as const,
+              path: 'Req',
+              detail: 'PURGE',
             })),
           },
         })
@@ -3160,6 +3167,16 @@ describe('RequestWorkbench', () => {
         expect(screen.queryByText('3 de 3 concluídos')).not.toBeInTheDocument()
         fireEvent.click(importStatus)
         expect(await screen.findByText('3 de 3 concluídos')).toBeInTheDocument()
+        expect(screen.getByText(/3 ponto\(s\) para revisar/)).toBeInTheDocument()
+        expect(screen.getByText('Importado')).toBeInTheDocument()
+
+        // The review of a finished import stays within reach.
+        fireEvent.click(screen.getAllByRole('button', { name: 'Ver pontos' })[0])
+        const notes = await screen.findByRole('dialog', { name: 'Pontos para revisar: API a' })
+        expect(notes).toHaveTextContent('O Alcy não tem este método HTTP.')
+        fireEvent.click(within(notes).getAllByRole('button', { name: 'Fechar' })[0])
+        await waitFor(() => expect(notes).not.toBeInTheDocument())
+
         fireEvent.click(importStatus)
         expect(screen.queryByText('3 de 3 concluídos')).not.toBeInTheDocument()
         const importSlot = importStatus.closest('#rw-import-statusbar-slot')
@@ -3380,15 +3397,15 @@ describe('RequestWorkbench', () => {
         expect(dialog.querySelector('.import-modal-code-textarea')).toBeInTheDocument()
       })
 
-      it('shows in the review how many items were skipped or imported partially', async () => {
+      it('shows in the review what was skipped or imported partially', async () => {
         importCollectionsFromText.mockResolvedValue({
           ok: true,
           value: {
             collections: [{ id: 'imported-1', name: 'api.example.com', folders: [], requests: [] }],
             environments: [],
             warnings: [
-              { requestPath: 'POST /upload', phase: 'body', line: null, api: 'file', reason: 'skippedFile' },
-              { requestPath: 'entries[3]', phase: 'request', line: null, api: 'PROPFIND', reason: 'unsupportedMethod' },
+              { code: 'skippedFile', severity: 'attention', path: 'POST /upload', detail: 'file' },
+              { code: 'unsupportedMethod', severity: 'blocked', path: 'entries[3]', detail: 'PROPFIND' },
             ],
           },
         })
@@ -3404,7 +3421,8 @@ describe('RequestWorkbench', () => {
         fireEvent.change(within(dialog).getByLabelText('Conteúdo'), { target: { value: '{"log": {"entries": []}}' } })
         fireEvent.click(within(dialog).getByRole('button', { name: 'Revisar' }))
 
-        expect(await within(importModal()).findByText('2 item(ns) ignorado(s) ou importado(s) parcialmente.')).toBeInTheDocument()
+        expect(await within(importModal()).findByText('O Alcy não tem este método HTTP.')).toBeInTheDocument()
+        expect(within(importModal()).getByText('POST /upload')).toBeInTheDocument()
       })
 
       it('importa uma Collection colando o conteúdo na aba Código', async () => {

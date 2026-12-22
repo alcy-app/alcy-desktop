@@ -4,6 +4,7 @@ import type { CSSProperties, ChangeEvent, ClipboardEvent, FocusEvent, KeyboardEv
 import type { EnvironmentVariableDto } from '../../../bindings/list-environments'
 import type { RouteParamEntry } from '../request-workbench.types'
 import { useLanguage } from '../../../shared/i18n/use-language'
+import { isDynamicVariable } from '../dynamic-variables'
 import { findRouteParamRanges } from '../query-params'
 import type { FieldSuggestion } from '../schema-completions'
 import { findOpenTemplateQuery, parseTemplate } from '../template-highlight'
@@ -267,7 +268,7 @@ function VariableToken({
   const editing = useVariableEditing()
   const cardRef = useRef<HTMLDivElement>(null)
   const preview = useTokenPreview(cardRef, index, registerHover)
-  const isKnown = variables.some((variable) => variable.name === segment.name)
+  const isKnown = variables.some((variable) => variable.name === segment.name) || isDynamicVariable(segment.name)
   const stateClassName = !isKnown ? 'var-token--unknown' : masked ? 'var-token--masked' : 'var-token--known'
 
   return (

@@ -63,7 +63,21 @@ function membersOf(path: string, phase: ScriptPhase, t: Translate): Completion[]
         ),
         prop('iteration', t('scripts.completion.detail.iteration'), t('scripts.completion.iteration')),
         prop('iterationData', t('scripts.completion.detail.iterationData'), t('scripts.completion.iterationData')),
+        fn(
+          'sendRequest',
+          "sendRequest({ url: '${url}', method: '${GET}' })",
+          '(options) → Promise<response>',
+          t('scripts.completion.sendRequest'),
+        ),
+        prop('execution', t('scripts.completion.detail.execution'), t('scripts.completion.execution')),
         requireCompletion(t),
+      ]
+    case 'al.execution':
+      return [
+        ...(phase === 'pre' ? [fn('skipRequest', 'skipRequest()', '()', t('scripts.completion.execution.skipRequest'))] : []),
+        fn('setNextRequest', "setNextRequest('${name}')", '(name)', t('scripts.completion.execution.setNextRequest')),
+        fn('stopRun', 'stopRun()', '()', t('scripts.completion.execution.stopRun')),
+        prop('location', 'array', t('scripts.completion.execution.location')),
       ]
     case 'al.request':
       return [
@@ -172,6 +186,7 @@ function membersOf(path: string, phase: ScriptPhase, t: Translate): Completion[]
     case 'al.info':
       return [
         prop('phase', 'string', t('scripts.completion.info.phase')),
+        prop('requestName', 'string', t('scripts.completion.info.requestName')),
         prop('iteration', 'number', t('scripts.completion.info.iteration')),
         prop('iterationCount', 'number', t('scripts.completion.info.iterationCount')),
       ]

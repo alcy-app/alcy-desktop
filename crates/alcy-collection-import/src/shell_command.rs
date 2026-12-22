@@ -12,10 +12,10 @@ use alcy_domain::{
 };
 use serde_json::Value;
 
-use super::{
-    CollectionImportError, FALLBACK_COLLECTION_NAME, IdGenerator, ImportedCollectionData,
-    build_request, ensure_content_type, raw_language_from_mime, unique_name,
+use super::support::{
+    IdGenerator, build_request, ensure_content_type, raw_language_from_mime, unique_name,
 };
+use super::{CollectionImportError, FALLBACK_COLLECTION_NAME, ImportedCollectionData};
 
 /// Long curl options that take a value, including ignored options whose
 /// values must not be mistaken for the URL.
@@ -214,7 +214,7 @@ pub fn parse_shell_commands(raw: &str) -> Result<ImportedCollectionData, Collect
         source_kind: None,
         format: None,
         docs: None,
-        script_count: 0,
+        scripts: Vec::new(),
         warnings: Vec::new(),
     })
 }
