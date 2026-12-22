@@ -117,7 +117,9 @@ import type { AppNotification } from '../notifications/notifications.types'
 import { NOTIFICATIONS } from '../notifications/notifications.data'
 import { UpdateStatusIndicator } from '../updates/UpdateStatusIndicator'
 import { updateNotifications } from '../updates/update-notification'
-import { CURRENT_RELEASE_NOTES } from '../updates/release-notes'
+import { ReleaseNotes } from '../updates/ReleaseNotes'
+import type { ReleaseHighlightTarget } from '../updates/release-highlights'
+import { CURRENT_RELEASE_NOTES, isReleaseNotes, RELEASE_LINES } from '../updates/release-notes'
 import { markReleaseNotesSeen } from '../updates/release-notes-storage'
 import { APP_VERSION } from '../../shared/app-version'
 import { useUpdates } from '../updates/use-updates'
@@ -2273,6 +2275,11 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
         return
     }
   }
+  /** "Try it" in the release notes: always shows the feature, never toggles it off. */
+  const handleTryHighlight = (target: ReleaseHighlightTarget) => {
+    if (target.kind !== 'recorder') runPaletteTarget(target)
+    else if (!consoleOpen || consoleTab !== 'recording') openConsoleTab('recording')
+  }
   const runShortcut = (action: ShortcutAction) => {
     switch (action) {
       case 'sendRequest':
@@ -2496,7 +2503,11 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
                 onAddWebSocketRequest={() => workbench.newDraftTab('websocket', t('collections.newRequestName'))}
               />
             ) : openTabs.activeOpenTab?.kind === 'runner' || activeMockServerTab ? null : activeNotificationTab ? (
-              <NotificationDetails key={activeNotificationTab.id} notification={activeNotificationTab.notification} />
+              isReleaseNotes(activeNotificationTab.notification) ? (
+                <ReleaseNotes key={activeNotificationTab.id} lines={RELEASE_LINES} onTry={handleTryHighlight} />
+              ) : (
+                <NotificationDetails key={activeNotificationTab.id} notification={activeNotificationTab.notification} />
+              )
             ) : activeLoadRun && FEATURE_FLAGS.loadTesting ? (
               <LoadRunResults
                 key={`${workspace.rootPath}:${activeLoadRun.id}`}

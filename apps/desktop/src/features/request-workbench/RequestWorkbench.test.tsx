@@ -9,17 +9,15 @@ import { AgentSection } from '../settings-menu/AgentSection'
 import { SettingsPage } from '../settings-menu/SettingsPage'
 
 // Fixed release notes; real content depends on the current CHANGELOG section.
-vi.mock('../updates/release-notes', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../updates/release-notes')>()),
-  CURRENT_RELEASE_NOTES: {
-    id: 'release-notes:9.9.9',
-    kind: 'update',
-    date: '2026-10-01',
-    title: { 'pt-BR': 'Novidades da versão 9.9.9', en: 'What is new in 9.9.9' },
-    message: { 'pt-BR': '', en: '' },
-    details: { 'pt-BR': '## Destaques\n\n- Aba de novidades', en: '## Highlights\n\n- What is new tab' },
-  },
-}))
+vi.mock('../updates/release-notes', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../updates/release-notes')>()
+  const source = '## [9.9.9] - 2026-10-01\n\n### Added\n\n- **Paleta de comandos**: encontra tudo.\n- Aba de novidades\n'
+  return {
+    ...original,
+    CURRENT_RELEASE_NOTES: original.releaseNotesNotification('9.9.9', '2026-10-01'),
+    RELEASE_LINES: original.releaseLines(original.parseChangelog(source), '9.9.9'),
+  }
+})
 
 const sidebar = () => screen.getByRole('complementary', { name: 'Ambientes' })
 const environmentList = () => within(sidebar()).getByRole('list')
@@ -5853,7 +5851,7 @@ describe('RequestWorkbench', () => {
     const { unmount } = render()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Novidades da versão 9.9.9' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 3, name: 'Destaques' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Destaques' })).toBeInTheDocument()
     expect(screen.getByText('Aba de novidades')).toBeInTheDocument()
     unmount()
 
@@ -5875,6 +5873,14 @@ describe('RequestWorkbench', () => {
 
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByRole('heading', { level: 1, name: 'Novidades da versão 9.9.9' })).toBeInTheDocument()
+  })
+
+  it('tries a highlight from the release notes', async () => {
+    window.localStorage.removeItem('alcy:release-notes:seen-version')
+    render()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Experimentar' }))
+    expect(await screen.findByRole('dialog', { name: 'Paleta de comandos' })).toBeInTheDocument()
   })
 
   describe('documentação importada', () => {

@@ -39,6 +39,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Autenticação e scripts de collections e pastas importadas ficam na própria collection ou pasta, em vez de copiados em cada requisição.
 - **Visual renovado**: telas mais organizadas, animações discretas e cores próprias para cada método, protocolo e status. O roxo agora marca só a ação principal e o que está selecionado.
 - A tela inicial abre com os workspaces recentes em primeiro plano.
+- A aba de novidades da versão mostra os principais recursos com imagens e animações, e permite filtrar e buscar as mudanças, inclusive das versões anteriores.
 - As listas de seleção seguem o tema do app e podem ser filtradas digitando.
 - O Gravador HAR guarda até 1000 capturas (antes eram 500).
 - O atalho para buscar nas collections passa a ser Ctrl+K; Ctrl+Shift+F agora abre o localizar e substituir.
