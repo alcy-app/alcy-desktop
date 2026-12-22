@@ -32,21 +32,21 @@
   padding: var(--space-5);
   text-align: center;
   background: var(--surface);
-  border: 2px dashed var(--accent);
+  border: 2px dashed var(--focus);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
 }
 
 .import-drop-overlay-icon {
   display: flex;
-  color: var(--accent-strong);
+  color: var(--focus);
 }
 
 .import-drop-overlay-title {
   margin: 0;
   color: var(--text);
   font-size: var(--font-size-lg);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .import-drop-overlay-hint {

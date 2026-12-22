@@ -46,14 +46,14 @@
 .start-screen-brand {
   margin: 0;
   font-size: var(--font-size-2xl);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--text-heading);
 }
 
 .start-screen-kicker {
   margin: 4px 0 0;
   font-size: var(--font-size-xs);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -91,7 +91,7 @@
 .start-screen-recent-title {
   margin: 0 0 8px;
   font-size: var(--font-size-sm);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--text-muted);
 }
 
@@ -135,7 +135,7 @@
 }
 
 .start-screen-recent-name {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .start-screen-recent-path {

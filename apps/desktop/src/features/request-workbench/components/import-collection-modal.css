@@ -14,8 +14,8 @@
 }
 
 .import-modal-dropzone--over {
-  border-color: var(--accent);
-  background: var(--accent-softer);
+  border-color: var(--focus);
+  background: var(--focus-soft);
 }
 
 .import-modal-dropzone-hint {
@@ -37,7 +37,7 @@
   border: none;
   padding: 0;
   margin: 0;
-  color: var(--accent-strong);
+  color: var(--link);
   font: inherit;
   font-weight: var(--font-weight-medium);
   cursor: pointer;

@@ -35,10 +35,8 @@
   border-radius: var(--radius-full) var(--radius-full) 0 0;
   background: var(--accent);
   opacity: 0;
-  transform: scaleX(0.35);
-  transition:
-    opacity var(--duration-fast) var(--ease-out),
-    transform var(--duration-base) var(--ease-out);
+  transform-origin: center;
+  pointer-events: none;
 }
 
 .ui-tab-label {
@@ -46,7 +44,7 @@
 }
 
 .ui-tab:hover:not(:disabled) {
-  background: var(--surface-raised);
+  background: var(--control-hover-bg);
   color: var(--text);
 }
 
@@ -57,11 +55,10 @@
 
 .ui-tab[aria-selected='true']::after {
   opacity: 1;
-  transform: scaleX(1);
 }
 
 .ui-tab:disabled {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
   cursor: default;
 }
 

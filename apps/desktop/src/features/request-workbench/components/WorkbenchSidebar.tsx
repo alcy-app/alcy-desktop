@@ -45,9 +45,13 @@ import {
   persistSidebarModuleOrder,
   type SidebarModuleId,
 } from '../sidebar-modules'
+import { moveMenuFocus } from '../../../shared/ui/menu-keys'
+import { useExitMotionRef } from '../../../shared/ui/motion/exit-motion'
+import { useSlidingIndicator } from '../../../shared/ui/motion/use-sliding-indicator'
 import { DragPreview } from '../../../shared/DragPreview'
 import { usePointerDrag } from '../../../shared/use-pointer-drag'
 import './workbench-modules.css'
+import './workbench-rail.css'
 import type { WorkspaceScriptTrust } from '../../../bindings/script-trust'
 
 export type SidebarTab = SidebarModuleId
@@ -243,6 +247,7 @@ function SidebarModulesContextMenu({
 }) {
   const { t } = useLanguage()
   const menuRef = useRef<HTMLDivElement>(null)
+  const exitRef = useExitMotionRef(menuRef)
   const selectedModule = menu.module === null ? null : navigation.find((item) => item.id === menu.module)
 
   useEffect(() => {
@@ -255,7 +260,7 @@ function SidebarModulesContextMenu({
 
   return (
     <div
-      ref={menuRef}
+      ref={exitRef}
       className="ui-menu workbench-module-context-menu"
       role="menu"
       aria-label={
@@ -268,6 +273,7 @@ function SidebarModulesContextMenu({
       onBlur={closeOnBlur}
       onKeyDown={(event) => {
         if (event.key === 'Escape') onClose()
+        else moveMenuFocus(event)
       }}
     >
       {selectedModule && (
@@ -438,6 +444,9 @@ export const WorkbenchSidebar = memo(function WorkbenchSidebar({
     return () => window.clearTimeout(timer)
   }, [draggedId])
 
+  const railRef = useRef<HTMLDivElement>(null)
+  useSlidingIndicator(railRef, visibleActiveTab, { activeSelector: '.workbench-rail-button[aria-selected="true"]', pseudoElement: '::before' })
+
   const activeNavigation = navigation.find((item) => item.id === visibleActiveTab) ?? navigation[0]
   const asideLabel =
     visibleActiveTab === 'components'
@@ -477,7 +486,7 @@ export const WorkbenchSidebar = memo(function WorkbenchSidebar({
           setContextMenu({ module: null, x: event.clientX, y: event.clientY })
         }}
       >
-        <div className="workbench-rail-items" role="tablist" aria-orientation="vertical">
+        <div ref={railRef} className="workbench-rail-items" role="tablist" aria-orientation="vertical">
           {navigation.map((item, index) => (
             <Tooltip key={item.id} label={item.label} side="right" className="workbench-rail-tooltip" hoverOnly>
               <button

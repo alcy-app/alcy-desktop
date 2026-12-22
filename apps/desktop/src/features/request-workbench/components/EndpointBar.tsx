@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
-import type { ClipboardEvent, FocusEvent, ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { useCallback, useState } from 'react'
+import type { ClipboardEvent, ReactNode } from 'react'
 import type { EnvironmentVariableDto } from '../../../bindings/list-environments'
 import type { HttpMethodInput } from '../../../bindings/execute-rest-request'
 import { useLanguage } from '../../../shared/i18n/use-language'
 import { Button } from '../../../shared/ui/Button'
 import { LoadingBar } from '../../../shared/ui/LoadingBar'
-import { MenuItem } from '../../../shared/ui/Menu'
+import { MenuItem, OptionsMenu } from '../../../shared/ui/Menu'
 import { ChevronDownIcon, Spinner } from '../../../shared/ui/icons'
 import { Select } from '../../../shared/ui/Select'
 import { isShellCommand } from '../shell-paste-import'
@@ -104,7 +103,7 @@ export function EndpointBar({
             onChange={(event) => onMethodChange(event.target.value as HttpMethodInput)}
           >
             {HTTP_METHODS.map((value) => (
-              <option key={value} value={value}>
+              <option key={value} value={value} data-method={value}>
                 {value.toUpperCase()}
               </option>
             ))}
@@ -169,90 +168,33 @@ export function EndpointBar({
   )
 }
 
-interface MenuPosition {
-  top: number
-  right: number
-}
-
-const MENU_GAP_PX = 4
-
-/** Send options arrow with a fixed-position menu portaled below it, like ShareMenu. */
+/** Arrow beside Send, with the less common ways to send. */
 function SendOptionsMenu({ onSendAndDownload, disabled = false }: { onSendAndDownload: () => void; disabled?: boolean }) {
   const { t } = useLanguage()
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const [position, setPosition] = useState<MenuPosition | null>(null)
-  const open = position !== null
+  const [isOpen, setIsOpen] = useState(false)
+  const close = useCallback(() => setIsOpen(false), [])
 
   // Disabling the control (e.g. during command import) also closes its menu.
-  if (disabled && open) setPosition(null)
-
-  useEffect(() => {
-    if (!open) return
-    // Focus after menuRef attaches; autoFocus could blur the button and close the menu first.
-    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
-    // Close on resize because the menu uses fixed viewport coordinates.
-    const close = () => setPosition(null)
-    window.addEventListener('resize', close)
-    return () => window.removeEventListener('resize', close)
-  }, [open])
-
-  const toggle = () => {
-    if (open) {
-      setPosition(null)
-      return
-    }
-    const rect = buttonRef.current?.getBoundingClientRect()
-    if (!rect) return
-    setPosition({ top: rect.bottom + MENU_GAP_PX, right: window.innerWidth - rect.right })
-  }
-
-  // Portal events bubble through React, but the menu is outside the host in the DOM.
-  const closeOnBlur = (event: FocusEvent<HTMLDivElement>) => {
-    const next = event.relatedTarget as Node | null
-    if (!event.currentTarget.contains(next) && !menuRef.current?.contains(next)) setPosition(null)
-  }
+  if (disabled && isOpen) setIsOpen(false)
 
   return (
-    <div className="ui-menu-host" onBlur={closeOnBlur}>
-      <Button
-        ref={buttonRef}
-        variant="primary"
-        size="sm"
-        className="rw-endpoint-send-options"
-        aria-label={t('endpointBar.moreSendOptions')}
-        aria-haspopup="true"
-        aria-expanded={open}
-        onClick={toggle}
-        disabled={disabled}
-      >
-        <ChevronDownIcon size={12} />
-      </Button>
-      {position &&
-        createPortal(
-          <div
-            ref={menuRef}
-            className="ui-menu rw-send-menu"
-            role="menu"
-            aria-label={t('endpointBar.moreSendOptions')}
-            style={{ top: position.top, right: position.right }}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                setPosition(null)
-                buttonRef.current?.focus()
-              }
-            }}
-          >
-            <MenuItem
-              label={t('endpointBar.downloadResponse')}
-              onSelect={() => {
-                setPosition(null)
-                onSendAndDownload()
-              }}
-            />
-          </div>,
-          document.body,
-        )}
-    </div>
+    <OptionsMenu
+      label={t('endpointBar.moreSendOptions')}
+      isOpen={isOpen}
+      onToggle={() => setIsOpen((current) => !current)}
+      onClose={close}
+      disabled={disabled}
+      menuPortal
+      buttonClassName="ui-button ui-button--primary ui-button--sm rw-endpoint-send-options"
+      icon={<ChevronDownIcon size={12} />}
+    >
+      <MenuItem
+        label={t('endpointBar.downloadResponse')}
+        onSelect={() => {
+          close()
+          onSendAndDownload()
+        }}
+      />
+    </OptionsMenu>
   )
 }

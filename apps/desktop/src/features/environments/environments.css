@@ -22,122 +22,6 @@
   background: var(--surface);
 }
 
-.workbench-rail {
-  display: flex;
-  flex: 0 0 var(--workbench-rail-width);
-  flex-direction: column;
-  align-items: center;
-  width: var(--workbench-rail-width);
-  padding: 0 0 8px;
-  border-right: 1px solid var(--border);
-  background: var(--bg);
-}
-
-.workbench-rail-items,
-.workbench-rail-footer {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-/* In short windows only the module list shrinks and scrolls, so the rail never
-   paints over the status bar. It spans the rail's full width and carries the
-   top padding so the scroll clip spares the selection indicator and the hover
-   lift. No visible scrollbar: the rail has no width to spare for one. */
-.workbench-rail-items {
-  flex: 0 1 auto;
-  align-self: stretch;
-  min-height: 0;
-  padding: 8px 0 4px;
-  overflow-x: hidden;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-
-.workbench-rail-items::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-}
-
-.workbench-rail-footer {
-  flex-shrink: 0;
-  margin-top: auto;
-}
-
-.workbench-rail-tooltip {
-  display: flex;
-}
-
-.workbench-rail-button,
-.workbench-rail .settings-menu-button {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--workbench-module-button-size);
-  height: var(--workbench-module-button-size);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--text-muted);
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
-}
-
-.workbench-rail-badge {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border: 2px solid var(--bg);
-  border-radius: var(--radius-full);
-  background: var(--accent-strong);
-  color: var(--on-accent);
-  font-size: var(--font-size-2xs);
-  font-weight: var(--font-weight-semibold);
-  box-shadow: var(--shadow-sm);
-}
-
-.workbench-rail-button:hover,
-.workbench-rail .settings-menu-button:hover {
-  background: var(--surface-overlay);
-  color: var(--text);
-  transform: translateY(-1px);
-}
-
-.workbench-rail-button[aria-selected='true'] {
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-}
-
-.workbench-rail-button[aria-selected='true']::before {
-  content: '';
-  position: absolute;
-  left: -6px;
-  width: 3px;
-  height: 20px;
-  border-radius: 0 var(--radius-full) var(--radius-full) 0;
-  background: var(--accent);
-  animation: workbench-rail-indicator-in var(--duration-base) var(--ease-out);
-}
-
-@keyframes workbench-rail-indicator-in {
-  from {
-    opacity: 0;
-    transform: scaleY(0.4);
-  }
-}
-
 /* Outside the scroll container. The header is a stacking context that caps
    its component kind menu, so it must sit above everything in the panel
    below, including the pinned toolbars (`--z-raised`, workbench-modules.css)
@@ -249,20 +133,20 @@
 
 /* Insertion indicator for a dragged item. */
 .env-list-row--drop-before {
-  box-shadow: inset 0 2px 0 var(--accent);
+  box-shadow: inset 0 2px 0 var(--focus);
 }
 
 .env-list-row--drop-after {
-  box-shadow: inset 0 -2px 0 var(--accent);
+  box-shadow: inset 0 -2px 0 var(--focus);
 }
 
 /* Table row shadows are unreliable; apply the insertion line to cells. */
 .env-variable-row--drop-before > td {
-  box-shadow: inset 0 2px 0 var(--accent);
+  box-shadow: inset 0 2px 0 var(--focus);
 }
 
 .env-variable-row--drop-after > td {
-  box-shadow: inset 0 -2px 0 var(--accent);
+  box-shadow: inset 0 -2px 0 var(--focus);
 }
 
 .env-grip-host {
@@ -392,7 +276,7 @@
 .env-detail-title {
   margin: 0;
   font-size: var(--font-size-sm);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-heading);
@@ -512,7 +396,7 @@
   top: 0;
   z-index: 1;
   text-align: left;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   color: var(--text-muted);
   padding: 7px 4px;
   background: var(--surface-raised);

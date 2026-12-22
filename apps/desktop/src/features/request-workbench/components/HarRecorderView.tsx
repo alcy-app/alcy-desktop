@@ -221,7 +221,7 @@ export function HarRecorderView({ recorder }: HarRecorderViewProps) {
                         onClick={() => setSelectedId(entry.id)}
                       >
                         <span>{timeFormatter.format(new Date(entry.executedAtMs))}</span>
-                        <span className="har-method">{entry.detail?.method.toUpperCase() ?? 'HTTP'}</span>
+                        <span className="har-method" data-method={entry.detail?.method.toLowerCase()}>{entry.detail?.method.toUpperCase() ?? 'HTTP'}</span>
                         <span className="har-url" title={entry.endpointUrl}>{entry.endpointUrl}</span>
                         <span className="har-status" title={String(status)}>{status}</span>
                         <span className="har-duration">{entry.durationMs !== null ? `${entry.durationMs} ms` : '—'}</span>
@@ -298,7 +298,7 @@ function HarInspector({ entry }: { entry: RecordedEntry | null }) {
     <aside className="har-inspector" aria-label={t('devConsole.recorderInspectorLabel')}>
       <header className="har-inspector-header">
         <div>
-          <span className="har-method">{detail?.method.toUpperCase() ?? 'HTTP'}</span>
+          <span className="har-method" data-method={detail?.method.toLowerCase()}>{detail?.method.toUpperCase() ?? 'HTTP'}</span>
           <strong>{entry.statusCode ?? (entry.errorKind ? t(ERROR_LABEL_KEY[entry.errorKind]) : '—')}</strong>
         </div>
         <p title={entry.endpointUrl}>{entry.endpointUrl}</p>

@@ -77,10 +77,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid var(--accent);
+  border: 2px solid var(--focus);
   border-radius: var(--radius-md);
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--focus-soft);
+  color: var(--focus);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   pointer-events: none;

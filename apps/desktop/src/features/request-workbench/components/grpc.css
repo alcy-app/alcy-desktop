@@ -36,7 +36,7 @@
 }
 
 .rw-grpc-source-trigger:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: -2px;
   border-radius: var(--radius-sm);
 }
@@ -98,6 +98,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
+  animation: ui-menu-in var(--duration-fast) var(--ease-out);
 }
 
 .rw-grpc-popup-search {

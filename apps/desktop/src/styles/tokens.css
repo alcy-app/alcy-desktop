@@ -1,48 +1,102 @@
-/* Semantic app tokens. Themes (data-theme on <html>, set by shared/appearance/) override colors and shadows only. Light is the default. Soft colors derive from the palette through color-mix (WebKitGTK >= 2.40, Chromium >= 111). Update THEME_PREVIEW in shared/appearance/theme.ts when changing a palette. */
+/* Semantic app tokens. Themes (data-theme on <html>, set by shared/appearance/) override colors and shadows only. Light is the default. Soft colors derive from the palette through color-mix (WebKitGTK >= 2.40, Chromium >= 111).
+ *
+ * Color carries meaning: actions and selection use ink (--accent), everything colored says something (method, protocol, status, variable, label, focus). When changing a palette, update THEME_PREVIEW in shared/appearance/theme.ts and the share image palette; tokens-contrast.test.ts checks the WCAG AA pairs. */
 :root {
-  /* Colors: base (default light theme). */
-  --bg: #f4f5f8;
+  /* Colors: base (default light theme). Pure neutrals, matching the logo. */
+  --bg: #f3f3f3;
   --surface: #ffffff;
-  --surface-raised: #f8f9fb;
+  --surface-raised: #f8f8f8;
   --surface-overlay: #ffffff;
-  --border: #dfe2e8;
-  --border-subtle: #eceef2;
-  --border-strong: #c6cad3;
-  --text: #2b2f3a;
-  --text-muted: #6b7080;
-  --text-heading: #14171f;
-  --accent: #5b4bd6;
-  --accent-strong: #4a3bc0;
-  --on-accent: #fff;
-  --caret: #14171f;
-  --backdrop: rgba(20, 23, 31, 0.24);
+  /* Decorative dividers and container outlines; low contrast on purpose. */
+  --border: #e0e0e0;
+  --border-subtle: #ebebeb;
+  --border-strong: #c4c4c4;
+  --text: #2a2a2a;
+  --text-muted: #626262;
+  --text-heading: #111111;
+  --text-body: var(--text);
+  /* Ink: --accent is the solid fill of the main action, behind --on-accent; --accent-strong is ink used as text or indicator. */
+  --accent: #1f1f1f;
+  --accent-hover: #3a3a3a;
+  --accent-pressed: #000000;
+  --accent-strong: #111111;
+  --on-accent: #ffffff;
+  --caret: #111111;
+  --backdrop: rgba(0, 0, 0, 0.32);
   --preview-bg: #fff;
-  --success: #15803d;
-  --warning: #b45309;
-  --error: #dc2626;
-  --info: #2563eb;
-  /* One layer with no offset, so the shadow is even on all four sides. */
-  --shadow-sm: 0 0 4px rgba(20, 23, 31, 0.08);
-  --shadow-md: 0 0 12px rgba(20, 23, 31, 0.1);
-  --shadow-lg: 0 0 20px rgba(20, 23, 31, 0.12);
+  /* Status tones work as text and icons on every surface. */
+  --success: #15763a;
+  --warning: #a34a08;
+  --error: #cc2222;
+  --info: #1d5fd1;
+  /* Solid status fills and the text on them. These do not flip with the theme, unlike --on-accent. */
+  --success-solid: #15803d;
+  --warning-solid: #b45309;
+  --error-solid: #cc2222;
+  --error-solid-hover: #b01a1a;
+  --success-solid-hover: #116932;
+  --on-status: #ffffff;
+  /* Interaction: focus, drop targets and links. */
+  --focus: #1d5fd1;
+  --link: #1d5fd1;
+  /* {{variables}} and route parameters. */
+  --variable: #0f6e67;
+  /* Contact shadow plus a soft ambient one. */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 14px rgba(0, 0, 0, 0.09);
+  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.07), 0 14px 40px rgba(0, 0, 0, 0.15);
 
   /* Colors: derived. */
-  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
-  --accent-softer: color-mix(in srgb, var(--accent) 10%, transparent);
-  --selection-bg: color-mix(in srgb, var(--accent) 24%, var(--surface-raised));
-  --error-soft: color-mix(in srgb, var(--error) 13%, transparent);
-  --success-soft: color-mix(in srgb, var(--success) 13%, transparent);
-  --warning-soft: color-mix(in srgb, var(--warning) 13%, transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
+  --accent-softer: color-mix(in srgb, var(--accent) 6%, transparent);
+  --focus-soft: color-mix(in srgb, var(--focus) 12%, transparent);
+  --variable-soft: color-mix(in srgb, var(--variable) 12%, transparent);
+  /* Selected text and rows: tinted, so it never reads as a hover. */
+  --selection-bg: color-mix(in srgb, var(--focus) 20%, var(--surface-raised));
+  --error-soft: color-mix(in srgb, var(--error) 11%, transparent);
+  --success-soft: color-mix(in srgb, var(--success) 11%, transparent);
+  --warning-soft: color-mix(in srgb, var(--warning) 11%, transparent);
+  --info-soft: color-mix(in srgb, var(--info) 11%, transparent);
+  /* Status tones as text on their own soft tint. */
+  --success-on-soft: color-mix(in srgb, var(--success) 84%, var(--text-heading));
+  --warning-on-soft: color-mix(in srgb, var(--warning) 84%, var(--text-heading));
+  --error-on-soft: color-mix(in srgb, var(--error) 84%, var(--text-heading));
+  --info-on-soft: color-mix(in srgb, var(--info) 84%, var(--text-heading));
+
+  /* Colors: request methods and protocols. The only mapping in the app. */
+  --method-get: var(--success);
+  --method-post: var(--warning);
+  --method-put: var(--info);
+  --method-patch: #0f6e67;
+  --method-delete: var(--error);
+  --method-head: var(--text-muted);
+  --method-options: var(--text-muted);
+  --protocol-graphql: #b3175a;
+  --protocol-websocket: #0b6a86;
+  --protocol-grpc: #3f5a78;
+
+  /* Colors: response status classes. */
+  --status-2xx: var(--success);
+  --status-3xx: var(--info);
+  --status-4xx: var(--warning);
+  --status-5xx: var(--error);
+
+  /* Colors: code. Keys stay in ink so values stand out. */
+  --syntax-key: var(--text-heading);
+  --syntax-string: var(--success);
+  --syntax-number: var(--warning);
+  --syntax-keyword: #1d5fd1;
+  --syntax-variable: var(--variable);
 
   /* Colors: flow canvas blocks (spec 0087). */
   --flow-tone-start: var(--success);
-  --flow-tone-control: var(--accent);
+  --flow-tone-control: #525252;
   --flow-tone-request: var(--info);
-  --flow-tone-data: #c026d3;
+  --flow-tone-data: #a21caf;
   --flow-tone-time: var(--warning);
-  --flow-tone-output: #0d9488;
-  --flow-tone-note: #ca8a04;
-  --flow-tone-mock: #4f46e5;
+  --flow-tone-output: #0f766e;
+  --flow-tone-note: #a16207;
+  --flow-tone-mock: #0b6a86;
 
   /* Colors: collection label palette (ADR 0060). */
   --label-gray: #6b7280;
@@ -61,34 +115,39 @@
   /* The Settings text multiplier defaults to 1. Each size uses calc() so the slider scales typography without feature CSS changes. */
   --text-scale: 1;
   /* Tiny labels only (e.g. count badges); do not use for normal text. */
-  --font-size-2xs: calc(9px * var(--text-scale));
+  --font-size-2xs: calc(10px * var(--text-scale));
+  /* Labels, captions and shortcut hints. */
   --font-size-xs: calc(11px * var(--text-scale));
+  /* Metadata and secondary text. */
   --font-size-sm: calc(12px * var(--text-scale));
-  --font-size-md: calc(12px * var(--text-scale));
-  --font-size-base: calc(12px * var(--text-scale));
+  /* Body text and controls. */
+  --font-size-md: calc(13px * var(--text-scale));
+  --font-size-base: calc(13px * var(--text-scale));
   /* Code stays readable independently of interface density. */
   --font-size-code: calc(13px * var(--text-scale));
   --font-size-lg: calc(15px * var(--text-scale));
-  --font-size-xl: calc(19px * var(--text-scale));
-  --font-size-2xl: calc(24px * var(--text-scale));
+  --font-size-xl: calc(18px * var(--text-scale));
+  --font-size-2xl: calc(22px * var(--text-scale));
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
+  --font-weight-bold: 700;
   --leading-tight: 1.2;
   --leading-normal: 1.4;
 
   /* Shape and elevation. */
+  --radius-xs: 2px;
   --radius-sm: 4px;
   --radius-md: 6px;
-  --radius-lg: 10px;
+  --radius-lg: 8px;
   --radius-full: 999px;
 
-  /* Controls. */
+  /* Controls: fields and buttons share heights, so they line up in a row. */
   --control-height-sm: 24px;
   --control-height-md: 28px;
-  --control-height-lg: 36px;
-  --button-height-sm: 26px;
-  --button-height-md: 30px;
+  --control-height-lg: 32px;
+  --button-height-sm: var(--control-height-sm);
+  --button-height-md: var(--control-height-md);
   /* Shared rows stay aligned when the user increases text or icon size. */
   --workbench-bar-height: max(32px, calc(var(--icon-button-size-sm) + 8px), calc(24px * var(--text-scale) + 4px));
   --workbench-module-button-size: calc(34px * var(--icon-scale));
@@ -99,16 +158,19 @@
   --icon-button-size-md: calc(var(--control-height-md) * var(--icon-scale));
   /* Control surfaces derive from text/surface colors through color-mix so hover darkens light themes and lightens dark themes. */
   --control-bg: var(--surface);
-  --control-border: var(--border);
-  --control-border-hover: var(--border-strong);
+  /* Outline of fields, selects and checkboxes: at least 3:1 against their surface (WCAG 1.4.11). */
+  --control-border: #8a8a8a;
+  --control-border-hover: #5f5f5f;
   --control-hover-bg: color-mix(in srgb, var(--text) 6%, transparent);
   --control-active-bg: color-mix(in srgb, var(--text) 10%, transparent);
   --segmented-track-bg: color-mix(in srgb, var(--text) 5%, var(--surface));
   --segmented-thumb-bg: var(--surface-overlay);
-  --segmented-thumb-shadow: 0 1px 2px rgba(20, 23, 31, 0.08), 0 0 0 1px var(--border);
+  --segmented-thumb-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 1px var(--border);
   --disabled-opacity: 0.45;
-  --focus-ring: 2px solid var(--accent-strong);
+  --focus-ring: 2px solid var(--focus);
   --focus-ring-offset: 2px;
+  /* Soft ring around a focused field, next to its --focus border. */
+  --focus-halo: 0 0 0 3px color-mix(in srgb, var(--focus) 20%, transparent);
 
   /* Spacing (4px base). */
   --space-1: 4px;
@@ -124,50 +186,68 @@
   --z-sticky: 10;
   /* Detached panels: over the workbench, under every popup. The front one takes the next value. */
   --z-floating-panel: 15;
+  /* Popups anchored to a bar. */
+  --z-popover: 20;
   --z-overlay: 100;
   --z-toast: 200;
   --z-drag-preview: 1000;
 
   /* Motion */
-  --duration-fast: 120ms;
-  --duration-base: 180ms;
-  --duration-slow: 240ms;
+  --duration-fast: 110ms;
+  --duration-base: 160ms;
+  --duration-slow: 220ms;
   --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Exits: leave quickly, without lingering. */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
 }
 
 [data-theme='dark'] {
   /* Colors: base (dark theme). */
-  --bg: #111216;
-  --surface: #181a20;
-  --surface-raised: #1d2027;
-  --surface-overlay: #22252d;
-  --border: #2a2d35;
-  --border-subtle: #22252c;
-  --border-strong: #3a3e48;
-  --text: #d9dbe2;
-  --text-muted: #9296a2;
-  --text-heading: #f3f4f7;
-  --accent: #7667e8;
-  --accent-strong: #9388f3;
-  --on-accent: #fff;
+  --bg: #111111;
+  --surface: #181818;
+  --surface-raised: #1f1f1f;
+  --surface-overlay: #252525;
+  --border: #2e2e2e;
+  --border-subtle: #242424;
+  --border-strong: #454545;
+  --text: #dadada;
+  --text-muted: #9c9c9c;
+  --text-heading: #f5f5f5;
+  /* Ink flips: the main action is near white with dark text. */
+  --accent: #ededed;
+  --accent-hover: #ffffff;
+  --accent-pressed: #cfcfcf;
+  --accent-strong: #f5f5f5;
+  --on-accent: #141414;
   --preview-bg: #fff;
-  --success: #34d399;
-  --warning: #f5a524;
-  --error: #f87171;
-  --info: #60a5fa;
+  --success: #4cc97f;
+  --warning: #eba13a;
+  --error: #f47c7c;
+  --info: #6ea8fe;
+  --focus: #6ea8fe;
+  --link: #6ea8fe;
+  --variable: #4fd1c0;
   --caret: #fff;
-  --backdrop: rgba(5, 6, 9, 0.68);
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.34);
-  --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.46);
-  --selection-bg: color-mix(in srgb, var(--accent) 38%, var(--surface-raised));
+  --backdrop: rgba(0, 0, 0, 0.6);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 1px 3px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.36);
+  --shadow-lg: 0 2px 8px rgba(0, 0, 0, 0.4), 0 18px 48px rgba(0, 0, 0, 0.5);
+  --selection-bg: color-mix(in srgb, var(--focus) 30%, var(--surface-raised));
+  --control-border: #6f6f6f;
+  --control-border-hover: #9a9a9a;
   --segmented-track-bg: color-mix(in srgb, var(--text) 4%, var(--bg));
   --segmented-thumb-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 0 0 1px var(--border-strong);
+  --method-patch: #4fd1c0;
+  --protocol-graphql: #f27fb2;
+  --protocol-websocket: #56c5e0;
+  --protocol-grpc: #a3bcd6;
+  --syntax-keyword: #6ea8fe;
+  --flow-tone-control: #a3a3a3;
   --flow-tone-data: #e879f9;
   --flow-tone-output: #2dd4bf;
   --flow-tone-note: #facc15;
-  --flow-tone-mock: #818cf8;
+  --flow-tone-mock: #56c5e0;
   --label-gray: #9ca3af;
   --label-red: #f87171;
   --label-orange: #fb923c;

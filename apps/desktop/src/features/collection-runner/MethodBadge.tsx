@@ -1,34 +1,13 @@
 import { Badge } from '../../shared/ui/Badge'
 
-type Tone = 'success' | 'accent' | 'warning' | 'error' | 'neutral'
+const PROTOCOL_LABEL: Record<string, string> = { graphql: 'GQL', grpc: 'gRPC', websocket: 'WS' }
 
-const METHOD_TONE: Record<string, Tone> = {
-  get: 'success',
-  post: 'accent',
-  put: 'warning',
-  patch: 'warning',
-  delete: 'error',
-}
-
-/** Método REST (com a cor da sidebar) ou `GQL` para GraphQL. */
+/** REST method or protocol tag, with the same colors as the sidebar. */
 export function MethodBadge({ protocol, method }: { protocol: string | null; method: string }) {
-  if (protocol === 'graphql') {
-    return (
-      <Badge tone="accent" className="runner-method">
-        GQL
-      </Badge>
-    )
-  }
-  if (protocol === 'grpc' || protocol === 'websocket') {
-    return (
-      <Badge tone="info" className="runner-method">
-        {protocol === 'grpc' ? 'gRPC' : 'WS'}
-      </Badge>
-    )
-  }
+  const protocolLabel = protocol === null ? undefined : PROTOCOL_LABEL[protocol]
   return (
-    <Badge tone={METHOD_TONE[method] ?? 'neutral'} className="runner-method">
-      {method ? method.toUpperCase() : '—'}
+    <Badge method={protocolLabel ? (protocol ?? undefined) : method || undefined} className="runner-method">
+      {protocolLabel ?? (method ? method.toUpperCase() : '—')}
     </Badge>
   )
 }

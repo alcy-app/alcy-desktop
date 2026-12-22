@@ -52,7 +52,7 @@
 }
 
 .markdown-view a {
-  color: var(--accent);
+  color: var(--link);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;

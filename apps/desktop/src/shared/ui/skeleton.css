@@ -1,0 +1,23 @@
+/* The delay keeps it invisible for loads that finish quickly. */
+.ui-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3);
+  animation: ui-fade-in var(--duration-base) var(--ease-out) 150ms both;
+}
+
+.ui-skeleton-bar {
+  width: var(--skeleton-width);
+  height: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--control-active-bg);
+  animation: ui-skeleton-pulse 1.4s var(--ease-in-out) infinite alternate;
+}
+
+@keyframes ui-skeleton-pulse {
+  to {
+    opacity: 0.45;
+  }
+}

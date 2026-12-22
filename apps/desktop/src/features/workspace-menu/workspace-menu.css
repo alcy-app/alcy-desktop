@@ -175,7 +175,7 @@
 }
 
 .ws-menu-item-button:focus-visible::after {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: -1px;
 }
 
@@ -236,7 +236,7 @@
 }
 
 .ws-menu-item-name {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   font-size: var(--font-size-md);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -290,7 +290,7 @@
 }
 
 .ws-menu-confirm-option-label {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   font-size: var(--font-size-md);
 }
 

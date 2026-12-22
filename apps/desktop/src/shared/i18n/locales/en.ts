@@ -447,6 +447,7 @@ const en: Record<TranslationKey, string> = {
   'common.deprecated': 'deprecated',
   'common.deprecatedTitle': 'Deprecated',
   'common.empty': '(empty)',
+  'common.noMatches': 'No matches.',
   'common.technicalDetails': 'Technical details:',
   'common.executionTimedOut': 'Execution timed out.',
   'common.dismiss': 'Dismiss',

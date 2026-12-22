@@ -15,8 +15,7 @@
   transition:
     background-color var(--duration-fast) var(--ease-out),
     border-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out),
-    filter var(--duration-fast) var(--ease-out);
+    color var(--duration-fast) var(--ease-out);
 }
 
 .ui-button > svg {
@@ -54,18 +53,22 @@
 }
 
 .ui-button--primary:hover:not(:disabled) {
-  background: var(--accent-strong);
+  background: var(--accent-hover);
+}
+
+.ui-button--primary:active:not(:disabled) {
+  background: var(--accent-pressed);
 }
 
 .ui-button--ghost {
   background: var(--control-bg);
-  border-color: var(--control-border);
+  border-color: var(--border-strong);
   color: var(--text);
 }
 
 .ui-button--ghost:hover:not(:disabled) {
   background: var(--control-hover-bg);
-  border-color: var(--control-border-hover);
+  border-color: var(--control-border);
   color: var(--text-heading);
 }
 
@@ -77,29 +80,31 @@
 .ui-button--ghost[aria-pressed='true'],
 .ui-button--ghost[aria-pressed='true']:hover:not(:disabled) {
   background: var(--accent-softer);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--control-border));
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
   color: var(--accent-strong);
 }
 
 .ui-button--danger {
-  background: var(--error);
-  color: var(--on-accent);
+  background: var(--error-solid);
+  color: var(--on-status);
 }
 
 .ui-button--success {
-  background: var(--success);
-  color: var(--on-accent);
+  background: var(--success-solid);
+  color: var(--on-status);
 }
 
-.ui-button--danger:hover:not(:disabled),
+.ui-button--danger:hover:not(:disabled) {
+  background: var(--error-solid-hover);
+}
+
 .ui-button--success:hover:not(:disabled) {
-  filter: brightness(0.92);
+  background: var(--success-solid-hover);
 }
 
-.ui-button--primary:active:not(:disabled),
 .ui-button--danger:active:not(:disabled),
 .ui-button--success:active:not(:disabled) {
-  filter: brightness(0.86);
+  filter: brightness(0.92);
 }
 
 .ui-icon-button {

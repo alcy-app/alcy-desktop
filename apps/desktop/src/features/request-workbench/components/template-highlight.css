@@ -50,7 +50,7 @@
    go to the input; the field detects hovering itself. */
 .var-token,
 .route-param-token {
-  --var-token-tone: var(--accent);
+  --var-token-tone: var(--variable);
   position: relative;
   border-radius: var(--radius-sm);
   padding: 1px 1px;
@@ -64,7 +64,7 @@
 
 .var-token--known,
 .route-param-token {
-  color: var(--accent-strong);
+  color: var(--variable);
 }
 
 /* Undefined variable: besides the color, a dotted underline that does not rely on hue alone. */
@@ -109,8 +109,8 @@
 }
 
 .gql-token--keyword {
-  color: var(--accent-strong);
-  font-weight: 600;
+  color: var(--syntax-keyword);
+  font-weight: var(--font-weight-semibold);
 }
 
 .gql-token--string {
@@ -122,7 +122,7 @@
 }
 
 .gql-token--variable {
-  color: var(--accent);
+  color: var(--variable);
 }
 
 .gql-token--punctuation {
@@ -182,7 +182,7 @@
 }
 
 .var-preview-badge {
-  --var-preview-status: var(--accent);
+  --var-preview-status: var(--info);
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -280,7 +280,7 @@
 
 .var-preview-input:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--focus);
 }
 
 .var-preview-action {
@@ -289,7 +289,7 @@
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--accent);
+  color: var(--link);
   font: inherit;
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
@@ -297,7 +297,7 @@
 }
 
 .var-preview-action:hover {
-  color: var(--accent-strong);
+  color: var(--link);
   text-decoration: underline;
 }
 

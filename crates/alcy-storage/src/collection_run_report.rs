@@ -945,8 +945,8 @@ fn render_html_row(row: &Row<'_>, l: &Labels) -> String {
 }
 
 const REPORT_CSS: &str = r#"
-:root{--bg:#f7f7f9;--surface:#fff;--raised:#f1f1f4;--border:#e3e3e8;--text:#1f1f24;--muted:#6b6b76;--accent:#5b4bd6;--success:#1f8a4c;--error:#d1344b;--warning:#b7791f;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#141418;--surface:#1b1b21;--raised:#24242c;--border:#2e2e38;--text:#e8e8ee;--muted:#9a9aa6;--accent:#8b7ff0;--success:#4cc38a;--error:#f16a7e;--warning:#e6b450;color-scheme:dark}}
+:root{--bg:#f3f3f3;--surface:#fff;--raised:#f8f8f8;--border:#e0e0e0;--text:#2a2a2a;--muted:#626262;--accent:#1d5fd1;--success:#15763a;--error:#cc2222;--warning:#a34a08;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#111;--surface:#181818;--raised:#1f1f1f;--border:#2e2e2e;--text:#dadada;--muted:#9c9c9c;--accent:#6ea8fe;--success:#4cc97f;--error:#f47c7c;--warning:#eba13a;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:13px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 .top{padding:16px 24px;border-bottom:1px solid var(--border);background:var(--surface)}

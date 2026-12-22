@@ -3,7 +3,7 @@
   height: 2px;
   flex-shrink: 0;
   overflow: hidden;
-  background: var(--accent-soft);
+  background: var(--info-soft);
 }
 
 .ui-loading-bar-fill {
@@ -13,7 +13,7 @@
   left: 0;
   width: 40%;
   border-radius: var(--radius-full);
-  background: var(--accent);
+  background: var(--info);
   animation: ui-loading-bar-slide 1.2s var(--ease-in-out) infinite;
 }
 

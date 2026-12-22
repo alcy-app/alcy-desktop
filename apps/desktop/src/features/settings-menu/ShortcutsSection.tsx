@@ -22,7 +22,7 @@ import { ShortcutCaptureModal, type CaptureEvaluation } from './ShortcutCaptureM
 import { ShortcutKeys } from './ShortcutKeys'
 import { formatComboForDisplay } from './shortcut-display'
 import { SHORTCUT_GROUPS } from './shortcut-groups'
-import { normalizeSearch } from './settings-navigation'
+import { normalizeSearch } from '../../shared/search-text'
 
 interface SlotRef {
   action: ShortcutAction

@@ -5,7 +5,6 @@
   align-items: center;
   justify-content: center;
   background: var(--backdrop);
-  backdrop-filter: blur(2px);
   z-index: var(--z-overlay);
   animation: ui-modal-fade-in var(--duration-base) var(--ease-out);
 }
@@ -16,7 +15,7 @@
   max-height: calc(100vh - 64px);
   overflow-x: hidden;
   overflow-y: auto;
-  /* Textos longos sem espaços (ex.: nomes) quebram em vez de gerar rolagem horizontal. */
+  /* Long text without spaces (such as names) wraps instead of scrolling sideways. */
   overflow-wrap: anywhere;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -26,20 +25,19 @@
   animation: ui-modal-pop-in var(--duration-base) var(--ease-out);
 }
 
-/* O painel recebe foco ao abrir (para Enter/Esc/Tab) sem ser um alvo visível. */
+/* The panel takes focus on opening (for Enter/Esc/Tab) without being a visible target. */
 .ui-modal:focus {
   outline: none;
 }
 
-/* Modais de formulário empilham o conteúdo com espaçamento uniforme. */
+/* Form modals stack their content with even spacing. */
 .ui-modal--form {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
-/* Modais com mais conteúdo horizontal (ex.: abas) que não cabem nos 320px
-   padrão. */
+/* For wider content, such as tabs, that does not fit the default 320px. */
 .ui-modal--md {
   width: 440px;
 }
@@ -48,20 +46,18 @@
   width: 680px;
 }
 
-/* Modais que devem ficar mais próximos do topo da janela em vez de
-   centralizados verticalmente (ex.: modal de importar, com abas cujo
-   conteúdo muda de altura). */
+/* Anchored near the top of the window, for content that changes height (such as the import tabs). */
 .ui-modal--top {
   align-self: flex-start;
   margin-top: 8vh;
 }
 
 .ui-modal-backdrop--closing {
-  animation: ui-modal-fade-out var(--duration-fast) var(--ease-out) forwards;
+  animation: ui-modal-fade-out var(--duration-fast) var(--ease-in) forwards;
 }
 
 .ui-modal-backdrop--closing .ui-modal {
-  animation: ui-modal-pop-out var(--duration-fast) var(--ease-out) forwards;
+  animation: ui-modal-pop-out var(--duration-fast) var(--ease-in) forwards;
 }
 
 .ui-modal-header {
@@ -73,8 +69,8 @@
 
 .ui-modal-title {
   margin: 0;
-  font-size: var(--font-size-base);
-  font-weight: 600;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
   color: var(--text-heading);
 }
 
@@ -106,13 +102,13 @@
 @keyframes ui-modal-pop-in {
   from {
     opacity: 0;
-    transform: scale(0.96) translateY(4px);
+    transform: translateY(6px);
   }
 }
 
 @keyframes ui-modal-pop-out {
   to {
     opacity: 0;
-    transform: scale(0.97);
+    transform: translateY(3px);
   }
 }

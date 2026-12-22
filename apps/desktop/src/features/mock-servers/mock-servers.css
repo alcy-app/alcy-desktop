@@ -88,14 +88,20 @@
 .mock-route-item__dot { flex: none; width: 5px; height: 5px; border-radius: var(--radius-full); background: var(--success); }
 .mock-route-item__dot--disabled { background: var(--text-muted); opacity: .5; }
 .mock-method { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; padding: 4px 5px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent); font-size: var(--font-size-xs); font-family: var(--font-mono); font-weight: var(--font-weight-semibold); }
-.mock-method--get { background: var(--success-soft); color: var(--success); }
-.mock-method--post { background: var(--warning-soft); color: var(--warning); }
-.mock-method--put, .mock-method--patch { background: color-mix(in srgb, var(--info) 13%, transparent); color: var(--info); }
-.mock-method--delete { background: var(--error-soft); color: var(--error); }
-.mock-method-select--get { color: var(--success); }
-.mock-method-select--post { color: var(--warning); }
-.mock-method-select--put, .mock-method-select--patch { color: var(--info); }
-.mock-method-select--delete { color: var(--error); }
+.mock-method--get { background: color-mix(in srgb, var(--method-get) 12%, transparent); color: var(--method-get); }
+.mock-method-select--get { color: var(--method-get); }
+.mock-method--post { background: color-mix(in srgb, var(--method-post) 12%, transparent); color: var(--method-post); }
+.mock-method-select--post { color: var(--method-post); }
+.mock-method--put { background: color-mix(in srgb, var(--method-put) 12%, transparent); color: var(--method-put); }
+.mock-method-select--put { color: var(--method-put); }
+.mock-method--patch { background: color-mix(in srgb, var(--method-patch) 12%, transparent); color: var(--method-patch); }
+.mock-method-select--patch { color: var(--method-patch); }
+.mock-method--delete { background: color-mix(in srgb, var(--method-delete) 12%, transparent); color: var(--method-delete); }
+.mock-method-select--delete { color: var(--method-delete); }
+.mock-method--head { background: color-mix(in srgb, var(--method-head) 12%, transparent); color: var(--method-head); }
+.mock-method-select--head { color: var(--method-head); }
+.mock-method--options { background: color-mix(in srgb, var(--method-options) 12%, transparent); color: var(--method-options); }
+.mock-method-select--options { color: var(--method-options); }
 
 .mock-route-editor { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; }
 .mock-route-editor__heading { display: flex; align-items: center; gap: 14px; padding: 20px 24px 14px; }
@@ -142,7 +148,7 @@
 .mock-rule-card .ui-input { padding-left: 9px; padding-right: 9px; }
 .mock-rule-card .ui-select { padding-left: 9px; }
 .mock-rule-card .ui-input:hover:not(:disabled), .mock-rule-card .ui-select:hover:not(:disabled) { border-color: var(--border); background: var(--bg); }
-.mock-rule-card .ui-input:focus:not(:disabled), .mock-rule-card .ui-select:focus:not(:disabled) { border-color: var(--accent-strong); background: var(--bg); }
+.mock-rule-card .ui-input:focus:not(:disabled), .mock-rule-card .ui-select:focus:not(:disabled) { border-color: var(--focus); background: var(--bg); }
 .mock-rule-line__connector .ui-select { color: var(--accent); font-weight: var(--font-weight-medium); }
 .mock-rule-fields__none { padding: 0 9px; color: var(--text-muted); font-size: var(--font-size-xs); }
 .mock-rule-fields__remove { opacity: 0; }

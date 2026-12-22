@@ -1,5 +1,6 @@
-/* Base comum às duas formas de SegmentedControl. */
+/* Shared by both SegmentedControl layouts. */
 .ui-segmented-option {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -25,7 +26,7 @@
   min-width: 0;
 }
 
-/* ── stacked: lista vertical de opções, para formulários e configurações ── */
+/* ── stacked: vertical list of options, for forms and settings ── */
 
 .ui-segmented--stacked {
   display: flex;
@@ -38,7 +39,7 @@
   text-align: left;
   padding: var(--space-2) var(--space-3);
   background: var(--control-bg);
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   color: var(--text);
   font-size: var(--font-size-md);
@@ -46,7 +47,7 @@
 }
 
 .ui-segmented--stacked .ui-segmented-option:hover:not(:disabled) {
-  border-color: var(--control-border-hover);
+  border-color: var(--control-border);
 }
 
 .ui-segmented--stacked .ui-segmented-option--active,
@@ -57,7 +58,7 @@
   font-weight: var(--font-weight-medium);
 }
 
-/* ── inline: trilho horizontal compacto, para barras de ferramentas ── */
+/* ── inline: compact horizontal track, for toolbars ── */
 
 .ui-segmented--inline {
   display: inline-flex;
@@ -66,6 +67,8 @@
   gap: 2px;
   padding: 2px;
   background: var(--segmented-track-bg);
+  /* Keeps the thumb (z-index: -1) above the track. */
+  isolation: isolate;
   border-radius: var(--radius-md);
 }
 
@@ -90,13 +93,22 @@
   color: var(--text);
 }
 
-/* Sem mudança de font-weight na seleção: alteraria a largura do texto e
-   faria as opções vizinhas "pularem". */
+/* Same font weight when selected: a change would alter the text width and make the neighbors jump. */
 .ui-segmented--inline .ui-segmented-option--active,
 .ui-segmented--inline .ui-segmented-option--active:hover:not(:disabled) {
+  background: transparent;
+  color: var(--text-heading);
+}
+
+/* The thumb is a pseudo-element so useSlidingIndicator can move it without moving the label. */
+.ui-segmented--inline .ui-segmented-option--active::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
   background: var(--segmented-thumb-bg);
   box-shadow: var(--segmented-thumb-shadow);
-  color: var(--text-heading);
 }
 
 .ui-segmented--inline .ui-segmented-option:focus-visible {

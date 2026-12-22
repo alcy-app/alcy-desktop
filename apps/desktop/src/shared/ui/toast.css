@@ -20,13 +20,13 @@
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
   color: var(--text);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
   pointer-events: auto;
   animation: ui-toast-in var(--duration-base) var(--ease-out);
 }
 
 .ui-toast--leaving {
-  animation: ui-toast-out var(--duration-fast) var(--ease-out) forwards;
+  animation: ui-toast-out var(--duration-fast) var(--ease-in) forwards;
 }
 
 .ui-toast--success .ui-toast-icon {
@@ -34,7 +34,7 @@
 }
 
 .ui-toast--error {
-  border-color: var(--error);
+  border-color: color-mix(in srgb, var(--error) 45%, var(--border));
 }
 
 .ui-toast--error .ui-toast-icon {

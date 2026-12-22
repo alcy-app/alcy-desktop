@@ -65,7 +65,7 @@
 }
 
 .rw-editor-search-field:focus-within {
-  border-color: var(--accent);
+  border-color: var(--focus);
 }
 
 .rw-editor-search-actions {
@@ -165,7 +165,7 @@
 .cm-editor-search-match--active {
   border-radius: var(--radius-xs);
   background: var(--selection-bg);
-  outline: 1px solid var(--accent-strong);
+  outline: 1px solid var(--focus);
 }
 
 @container editor-search (max-width: 400px) {

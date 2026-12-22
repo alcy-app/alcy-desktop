@@ -36,6 +36,7 @@ import type { MonitorHighlight } from '../use-value-monitor-findings'
 import { EditorSearch } from './EditorSearch'
 import { useEditorSearch } from './use-editor-search'
 import { editorSelectionExtension, useEditorAgentBridge } from './use-editor-agent-bridge'
+import { useExitMotionRef } from '../../../shared/ui/motion/exit-motion'
 import type { EditorSlot } from '../editor-bridge'
 import { LineCount } from './LineCount'
 import { MonitorNavigator } from './MonitorNavigator'
@@ -238,7 +239,8 @@ export function ResponseCodeView({
 }: ResponseCodeViewProps) {
   const { t } = useLanguage()
   const containerRef = useRef<HTMLDivElement | null>(null)
-  const contextMenuRef = useRef<HTMLDivElement | null>(null)
+  const contextMenuRef = useRef<HTMLDivElement>(null)
+  const contextMenuExitRef = useExitMotionRef(contextMenuRef)
   const viewRef = useRef<EditorView | null>(null)
   const languageCompartmentRef = useRef<Compartment | null>(null)
   const ariaLabelCompartmentRef = useRef<Compartment | null>(null)
@@ -503,7 +505,7 @@ export function ResponseCodeView({
       </div>
       {contextMenu && (
         <div
-          ref={contextMenuRef}
+          ref={contextMenuExitRef}
           className="ui-menu rw-response-code-context-menu"
           role="menu"
           aria-label={t('response.bodyContextMenuLabel')}

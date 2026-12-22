@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLanguage } from '../../../shared/i18n/use-language'
+import { useExitMotionRef } from '../../../shared/ui/motion/exit-motion'
 import { IconButton } from '../../../shared/ui/IconButton'
 import { ChevronDownIcon, RefreshIcon, Spinner } from '../../../shared/ui/icons'
 import type { GrpcCallState } from '../collection-tree'
@@ -21,6 +22,7 @@ export function GrpcSchemaControls({ grpc, onChange, schema, onLoad, rootPath, d
   const { t } = useLanguage()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const popupRef = useRef<HTMLDivElement>(null)
+  const exitRef = useExitMotionRef(popupRef)
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null)
   const isOpen = position !== null
   const width = Math.min(440, window.innerWidth - 16)
@@ -79,7 +81,7 @@ export function GrpcSchemaControls({ grpc, onChange, schema, onLoad, rootPath, d
         onClick={() => onLoad(true)}
       />
       {position && createPortal(
-        <div ref={popupRef} className="rw-grpc-popup rw-grpc-source-popup" role="dialog" aria-label={t('grpc.schemaSource')}
+        <div ref={exitRef} className="rw-grpc-popup rw-grpc-source-popup" role="dialog" aria-label={t('grpc.schemaSource')}
           style={{ ...position, width }}>
           <GrpcSchemaSource grpc={grpc} onChange={onChange} rootPath={rootPath} />
         </div>,

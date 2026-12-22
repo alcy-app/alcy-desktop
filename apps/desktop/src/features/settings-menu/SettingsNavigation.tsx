@@ -3,7 +3,8 @@ import { useLanguage } from '../../shared/i18n/use-language'
 import { Input } from '../../shared/ui/Input'
 import { IconButton } from '../../shared/ui/IconButton'
 import { CloseIcon, SearchIcon } from '../../shared/ui/icons'
-import { normalizeSearch, pageAvailable, SETTINGS_INDEX, SETTINGS_PAGES, type SettingsPage } from './settings-navigation'
+import { normalizeSearch } from '../../shared/search-text'
+import { pageAvailable, SETTINGS_INDEX, SETTINGS_PAGES, type SettingsPage } from './settings-navigation'
 
 interface Props {
   page: SettingsPage

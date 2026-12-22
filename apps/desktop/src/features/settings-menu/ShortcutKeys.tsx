@@ -1,10 +1,10 @@
 import { Fragment } from 'react'
 import { useLanguage } from '../../shared/i18n/use-language'
 import type { KeyCombo } from '../../shared/shortcuts/shortcuts'
+import { Kbd } from '../../shared/ui/Kbd'
 import { comboDisplayParts } from './shortcut-display'
 
-/** Desenha a combinação como teclas separadas: `Ctrl` + `S`, ou `Ctrl` +
- * `Botão direito`. */
+/** Draws the combination as separate keys: `Ctrl` + `S`, or `Ctrl` + `Right click`. */
 export function ShortcutKeys({ combo }: { combo: KeyCombo }) {
   const { t } = useLanguage()
   return (
@@ -16,7 +16,7 @@ export function ShortcutKeys({ combo }: { combo: KeyCombo }) {
               +
             </span>
           )}
-          <kbd>{part}</kbd>
+          <Kbd>{part}</Kbd>
         </Fragment>
       ))}
     </span>

@@ -69,7 +69,3 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { page: 'about', target: 'release-notes', label: 'settings.releaseNotesLabel', keywords: 'version versão novidades changelog release notes' },
   { page: 'about', target: 'updates', label: 'settings.category.updates', keywords: 'updates atualizações download preview prévias inicialização startup', available: () => FEATURE_FLAGS.updates },
 ]
-
-export function normalizeSearch(value: string) {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().trim()
-}

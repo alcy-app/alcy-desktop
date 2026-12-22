@@ -48,7 +48,7 @@ const reservedIdentifierPlugin = ViewPlugin.fromClass(
 
 /** Mesma cor de `tags.keyword` em `codeHighlightStyle`. */
 const reservedIdentifierTheme = EditorView.theme({
-  '.cm-script-reserved': { color: 'var(--accent)' },
+  '.cm-script-reserved': { color: 'var(--syntax-keyword)' },
 })
 
 export function scriptReservedHighlight(): Extension {

@@ -60,7 +60,12 @@
 }
 
 .ui-menu-item:hover:not(:disabled) {
-  background: var(--surface-raised);
+  background: var(--control-hover-bg);
+  color: var(--text-heading);
+}
+
+.ui-menu-item:active:not(:disabled) {
+  background: var(--control-active-bg);
 }
 
 .ui-menu-item--with-icon,
@@ -87,21 +92,22 @@
 }
 
 .ui-menu-item:disabled {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
   cursor: default;
 }
 
 .ui-menu-item--selected {
-  color: var(--accent);
-  font-weight: 600;
+  color: var(--text-heading);
+  font-weight: var(--font-weight-semibold);
 }
 
 .ui-menu-item--danger {
   color: var(--error);
 }
 
-.ui-menu-item--danger:hover {
+.ui-menu-item--danger:hover:not(:disabled) {
   background: var(--error-soft);
+  color: var(--error-on-soft);
 }
 
 .ui-menu-item--checkbox {
@@ -135,6 +141,6 @@
 @keyframes ui-menu-in {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.98);
+    transform: translateY(-3px);
   }
 }

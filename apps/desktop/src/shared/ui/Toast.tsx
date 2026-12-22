@@ -4,6 +4,7 @@ import { useLanguage } from '../i18n/use-language'
 import { ToastContext, type ToastKind } from './toast-context'
 import { AlertIcon, CheckIcon, CloseIcon } from './icons'
 import { IconButton } from './IconButton'
+import { useFlip } from './motion/use-flip'
 import { logger } from '../logging/logger'
 import './toast.css'
 
@@ -14,15 +15,15 @@ interface ToastMessage {
   id: number
   kind: ToastKind
   text: string
-  /** Quantas vezes a mesma mensagem foi mostrada enquanto estava na tela. */
+  /** How many times the same message was shown while on screen. */
   count: number
   leaving: boolean
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([])
-  // Espelho síncrono de `toasts`: chamadas seguidas no mesmo tick (ex.: um
-  // lote de importação) precisam enxergar o toast que a anterior criou.
+  // Synchronous mirror of `toasts`: calls in the same tick (such as an import
+  // batch) need to see the toast the previous one created.
   const toastsRef = useRef<ToastMessage[]>([])
   const dismissTimersRef = useRef(new Map<number, number>())
   const nextIdRef = useRef(0)
@@ -46,10 +47,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const showToast = useCallback(
     (text: string, kind: ToastKind = 'success') => {
-      // Todo erro mostrado ao usuário fica no log local, para diagnóstico.
+      // Every error shown to the user goes to the local log, for diagnosis.
       if (kind === 'error') logger.warn('toast', text)
-      // A mesma mensagem ainda na tela se junta à existente (com contador)
-      // em vez de empilhar um toast idêntico por ocorrência.
+      // A message still on screen joins the existing toast (with a count)
+      // instead of stacking an identical one per occurrence.
       const existing = toastsRef.current.find((toast) => !toast.leaving && toast.kind === kind && toast.text === text)
       let id: number
       if (existing) {
@@ -83,12 +84,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 function ToastViewport({ toasts, onDismiss }: { toasts: ToastMessage[]; onDismiss: (id: number) => void }) {
   const { t } = useLanguage()
+  const viewportRef = useRef<HTMLDivElement>(null)
+  useFlip(viewportRef, toasts.map((toast) => toast.id).join(), 'bottom')
 
   return createPortal(
-    <div className="ui-toasts" aria-live="polite">
+    <div ref={viewportRef} className="ui-toasts" aria-live="polite">
       {toasts.map((toast) => (
         <div
           key={toast.id}
+          data-flip-id={toast.id}
           className={`ui-toast ui-toast--${toast.kind}${toast.leaving ? ' ui-toast--leaving' : ''}`}
           role={toast.kind === 'error' ? 'alert' : 'status'}
         >

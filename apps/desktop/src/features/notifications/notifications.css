@@ -46,7 +46,7 @@
   border-bottom: 1px solid var(--border);
   color: var(--text);
   font-size: var(--font-size-sm);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .notifications-empty {
@@ -98,8 +98,8 @@
 }
 
 .notifications-card[data-unread='true'] {
-  border-left-color: var(--accent);
-  background: var(--accent-softer);
+  border-left-color: var(--info);
+  background: var(--info-soft);
 }
 
 .notifications-card[data-kind='alert'] {
@@ -123,7 +123,7 @@
 
 .notifications-card-kind {
   color: var(--accent);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .notifications-card[data-kind='alert'] .notifications-card-kind {
@@ -141,7 +141,7 @@
   width: 6px;
   height: 6px;
   border-radius: var(--radius-full);
-  background: var(--accent);
+  background: var(--info);
 }
 
 .notifications-card-chevron {
@@ -225,7 +225,7 @@
 .notifications-card-title {
   color: var(--text);
   font-size: var(--font-size-sm);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .notifications-card-message {
@@ -247,14 +247,14 @@
 }
 
 .notifications-card-link {
-  color: var(--accent);
+  color: var(--link);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
 }
 
 .notifications-card-link:hover {
-  color: var(--accent-strong);
+  color: var(--link);
 }
 
 .notifications-card-details {
@@ -263,10 +263,10 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--accent);
+  color: var(--link);
   font: inherit;
   font-size: var(--font-size-xs);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
 }
 

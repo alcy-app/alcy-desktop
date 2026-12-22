@@ -10,6 +10,9 @@ import { AssignmentFields, ConditionFields, SleepFields } from './NodeInspectorP
 
 type QuickConfig = SimpleNodeKindState | { kind: 'if'; condition: ConditionState }
 
+/** Lists opened from the fields here, in portals of their own: they handle their clicks and Escape first. */
+const OWN_POPUPS = '[data-flow-reference-options], .ui-select-popup'
+
 export function QuickNodeEdit({ config, onChange, nodeId }: { config: QuickConfig; onChange: (config: QuickConfig) => void; nodeId?: string }) {
   const { t } = useLanguage()
   const [anchor, setAnchor] = useState<DOMRect | null>(null)
@@ -19,8 +22,8 @@ export function QuickNodeEdit({ config, onChange, nodeId }: { config: QuickConfi
   useEffect(() => {
     if (!anchor) return
     popover.current?.querySelector<HTMLElement>('input, textarea, select')?.focus()
-    const outside = (event: PointerEvent) => { if (event.target instanceof Element && event.target.closest('[data-flow-reference-options]')) return; if (event.target instanceof Node && !popover.current?.contains(event.target) && !trigger.current?.contains(event.target)) setAnchor(null) }
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !document.querySelector('[data-flow-reference-options]')) { event.preventDefault(); event.stopPropagation(); setAnchor(null); trigger.current?.querySelector('button')?.focus() } }
+    const outside = (event: PointerEvent) => { if (event.target instanceof Element && event.target.closest(OWN_POPUPS)) return; if (event.target instanceof Node && !popover.current?.contains(event.target) && !trigger.current?.contains(event.target)) setAnchor(null) }
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !document.querySelector(OWN_POPUPS)) { event.preventDefault(); event.stopPropagation(); setAnchor(null); trigger.current?.querySelector('button')?.focus() } }
     document.addEventListener('pointerdown', outside)
     document.addEventListener('keydown', escape, true)
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape, true) }

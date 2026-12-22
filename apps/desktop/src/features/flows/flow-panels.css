@@ -7,7 +7,7 @@
 .flow-panels-board { position: relative; }
 .flow-panels-empty { color: var(--text-muted); padding: 40px 24px; font-size: var(--font-size-base); }
 .flow-panel-card { position: absolute; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; box-sizing: border-box; }
-.flow-panel-card--arranging { border-style: dashed; border-color: var(--accent); }
+.flow-panel-card--arranging { border-style: dashed; border-color: var(--focus); }
 .flow-panel-header { min-height: 44px; padding: 10px 14px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); font-size: var(--font-size-base); }
 .flow-panel-header > strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-heading); }
 .flow-panel-header > .ui-input { min-width: 0; flex: 1; }

@@ -52,8 +52,8 @@
 
 .collections-search-input:focus {
   outline: none;
-  border-color: var(--accent-strong);
-  box-shadow: 0 0 0 2px var(--accent-softer);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 2px var(--focus-soft);
 }
 
 .collections-search-close {
@@ -181,7 +181,7 @@
 }
 
 .collections-row:focus-visible {
-  box-shadow: inset 0 0 0 1px var(--accent-strong);
+  box-shadow: inset 0 0 0 1px var(--focus);
 }
 
 .collections-row:focus:where(:not(.collections-row--open)),
@@ -234,18 +234,18 @@
 }
 
 .collections-row--drop-into {
-  --collections-row-background: color-mix(in srgb, var(--accent) 28%, var(--surface));
-  box-shadow: inset 0 0 0 2px var(--accent-strong);
+  --collections-row-background: color-mix(in srgb, var(--focus) 28%, var(--surface));
+  box-shadow: inset 0 0 0 2px var(--focus);
   border-radius: var(--radius-md);
 }
 
 /* Highlight the insertion side when reordering siblings; .collections-row--drop-into indicates moving into the target. */
 .collections-row--drop-before {
-  box-shadow: inset 0 2px 0 0 var(--accent-strong);
+  box-shadow: inset 0 2px 0 0 var(--focus);
 }
 
 .collections-row--drop-after {
-  box-shadow: inset 0 -2px 0 0 var(--accent-strong);
+  box-shadow: inset 0 -2px 0 0 var(--focus);
 }
 
 .collections-row--dragging {

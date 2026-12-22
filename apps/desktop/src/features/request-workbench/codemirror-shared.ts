@@ -12,11 +12,11 @@ export type CodeLanguage = 'json' | 'xml' | 'javascript' | 'html' | 'none'
 
 /** Matches JSON/XML token colors in request-workbench.css. CSS variables injected through EditorView.theme follow theme changes for both request and response editors. */
 export const codeHighlightStyle = HighlightStyle.define([
-  { tag: [tags.propertyName, tags.tagName], color: 'var(--accent-strong)', fontWeight: 600 },
-  { tag: [tags.string, tags.attributeValue], color: 'var(--success)' },
-  { tag: tags.number, color: 'var(--warning)' },
-  { tag: [tags.bool, tags.null, tags.keyword, tags.atom], color: 'var(--accent)' },
-  { tag: tags.attributeName, color: 'var(--accent)' },
+  { tag: [tags.propertyName, tags.tagName], color: 'var(--syntax-key)', fontWeight: 500 },
+  { tag: [tags.string, tags.attributeValue], color: 'var(--syntax-string)' },
+  { tag: tags.number, color: 'var(--syntax-number)' },
+  { tag: [tags.bool, tags.null, tags.keyword, tags.atom], color: 'var(--syntax-keyword)' },
+  { tag: tags.attributeName, color: 'var(--syntax-keyword)' },
   { tag: tags.comment, color: 'var(--text-muted)', fontStyle: 'italic' },
   { tag: [tags.punctuation, tags.separator, tags.bracket, tags.angleBracket, tags.meta, tags.processingInstruction], color: 'var(--text-muted)' },
 ])

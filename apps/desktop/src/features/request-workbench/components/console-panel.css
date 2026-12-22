@@ -491,10 +491,30 @@
 }
 
 .har-method {
-  color: var(--accent-strong);
+  color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
+}
+
+.har-method[data-method='get'] {
+  color: var(--method-get);
+}
+
+.har-method[data-method='post'] {
+  color: var(--method-post);
+}
+
+.har-method[data-method='put'] {
+  color: var(--method-put);
+}
+
+.har-method[data-method='patch'] {
+  color: var(--method-patch);
+}
+
+.har-method[data-method='delete'] {
+  color: var(--method-delete);
 }
 
 .har-url {
@@ -695,11 +715,11 @@
   gap: var(--space-2);
   max-width: 380px;
   padding: var(--space-4) var(--space-5);
-  border: 2px dashed var(--accent);
+  border: 2px dashed var(--focus);
   border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow-lg);
-  color: var(--accent-strong);
+  color: var(--focus);
   text-align: center;
 }
 

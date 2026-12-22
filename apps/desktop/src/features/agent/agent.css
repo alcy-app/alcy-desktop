@@ -47,7 +47,7 @@
 }
 
 :root:not([data-theme='dark']) .agent-composer:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 65%, var(--border-strong));
+  border-color: color-mix(in srgb, var(--focus) 65%, var(--border-strong));
   box-shadow: none;
 }
 
@@ -372,7 +372,7 @@
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   background: var(--accent-softer);
-  color: var(--accent-strong);
+  color: var(--link);
   font: inherit;
   font-weight: var(--font-weight-semibold);
   line-height: inherit;
@@ -390,7 +390,7 @@
 }
 
 .agent-reference:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -446,7 +446,7 @@
 
 /* Same groupings and colors as the request and response editors. */
 .agent-code-token--key {
-  color: var(--accent-strong);
+  color: var(--syntax-keyword);
   font-weight: var(--font-weight-semibold);
 }
 
@@ -459,7 +459,7 @@
 }
 
 .agent-code-token--keyword {
-  color: var(--accent);
+  color: var(--syntax-keyword);
 }
 
 .agent-code-token--comment {
@@ -487,7 +487,7 @@
   align-items: center;
   gap: var(--space-1);
   min-height: var(--control-height-sm);
-  color: var(--accent);
+  color: var(--info);
 }
 
 .agent-streaming > span {
@@ -516,7 +516,7 @@
   flex-shrink: 0;
   width: calc(18px * var(--icon-scale));
   height: calc(18px * var(--icon-scale));
-  background: var(--accent-strong);
+  background: var(--info);
   -webkit-mask-repeat: no-repeat;
   -webkit-mask-position: center;
   -webkit-mask-size: contain;
@@ -578,7 +578,7 @@
   gap: var(--space-2);
   width: 90%;
   padding: var(--space-2);
-  border: 1px solid var(--accent);
+  border: 1px solid var(--focus);
   border-radius: var(--radius-lg);
   background: var(--surface-raised);
 }
@@ -670,7 +670,7 @@
 
 .agent-tool-group-toggle:focus-visible {
   border-radius: var(--radius-sm);
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -809,8 +809,8 @@
 }
 
 .agent-composer:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
 }
 
 .agent-composer[data-disabled='true'] { opacity: var(--disabled-opacity); }
@@ -1362,7 +1362,7 @@
   color: var(--text-muted);
 }
 
-.agent-history-search:focus-within { border-color: var(--accent); }
+.agent-history-search:focus-within { border-color: var(--focus); }
 
 .agent-history-search input {
   flex: 1;

@@ -8,7 +8,7 @@ interface EmptyStateProps {
   action?: ReactNode
 }
 
-/** Estado vazio consistente: ícone discreto + título (+ descrição e ação opcionais). */
+/** Consistent empty state: quiet icon and title, with optional description and action. */
 export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
   return (
     <div className="ui-empty-state">

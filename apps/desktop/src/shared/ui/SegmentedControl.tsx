@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
+import { useSlidingIndicator } from './motion/use-sliding-indicator'
 import './segmented-control.css'
 
 interface SegmentedOption<T extends string> {
@@ -7,7 +8,7 @@ interface SegmentedOption<T extends string> {
   label: ReactNode
   trailing?: ReactNode
   disabled?: boolean
-  /** Classe extra da opção (ex.: cor de um contador em `trailing`). */
+  /** Extra class for the option, such as the color of a count in `trailing`. */
   className?: string
 }
 
@@ -16,17 +17,17 @@ interface SegmentedControlProps<T extends string> {
   value: T
   onChange: (value: T) => void
   ariaLabel: string
-  /** `stacked`: lista vertical de opções (formulários); `inline`: trilho horizontal compacto (barras de ferramentas). */
+  /** `stacked`: vertical list of options (forms); `inline`: compact horizontal track (toolbars). */
   layout?: 'stacked' | 'inline'
-  /** Altura das opções no layout `inline`. */
+  /** Option height in the `inline` layout. */
   size?: 'sm' | 'md'
   className?: string
 }
 
 /**
- * Grupo de opções mutuamente exclusivas (`role="radiogroup"`). Segue o padrão
- * WAI-ARIA de radiogroup: só a opção marcada entra na ordem de Tab e as setas
- * (e Home/End) movem foco e seleção juntos, pulando opções desabilitadas.
+ * Group of mutually exclusive options (`role="radiogroup"`). Follows the WAI-ARIA
+ * radiogroup pattern: only the checked option is in the Tab order, and arrows
+ * (plus Home/End) move focus and selection together, skipping disabled options.
  */
 export function SegmentedControl<T extends string>({
   options,
@@ -37,10 +38,13 @@ export function SegmentedControl<T extends string>({
   size = 'md',
   className,
 }: SegmentedControlProps<T>) {
+  const groupRef = useRef<HTMLDivElement>(null)
+  // Only the inline track has a thumb to move.
+  useSlidingIndicator(groupRef, layout === 'inline' ? value : null, { activeSelector: '.ui-segmented-option--active', pseudoElement: '::before' })
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([])
   const enabledIndexes = options.flatMap((option, index) => (option.disabled ? [] : [index]))
   const checkedIndex = options.findIndex((option) => option.value === value)
-  // Sem opção marcada (ou marcada desabilitada), a primeira habilitada recebe o Tab.
+  // With no checked option (or a disabled one), the first enabled option takes the Tab stop.
   const tabStop = checkedIndex >= 0 && !options[checkedIndex].disabled ? checkedIndex : enabledIndexes[0]
 
   const select = (index: number) => {
@@ -87,7 +91,7 @@ export function SegmentedControl<T extends string>({
     .join(' ')
 
   return (
-    <div className={groupClass} role="radiogroup" aria-label={ariaLabel}>
+    <div ref={groupRef} className={groupClass} role="radiogroup" aria-label={ariaLabel}>
       {options.map((option, index) => {
         const isActive = option.value === value
         const optionClass = ['ui-segmented-option', isActive ? 'ui-segmented-option--active' : null, option.className]
@@ -109,7 +113,7 @@ export function SegmentedControl<T extends string>({
             onKeyDown={(event) => handleKeyDown(event, index)}
           >
             <span className="ui-segmented-label">{option.label}</span>
-            {/* Espaço só para o nome acessível ("Falhas 2"); no flex não ocupa largura. */}
+            {/* Space for the accessible name ("Failures 2") only; it takes no width in the flex row. */}
             {option.trailing != null && ' '}
             {option.trailing}
           </button>

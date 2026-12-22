@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
+import { useSlidingIndicator } from './motion/use-sliding-indicator'
 import './tabs.css'
 
 interface TabDefinition<T extends string> {
@@ -31,6 +32,8 @@ export function Tabs<T extends string>({
   variant = 'default',
   className,
 }: TabsProps<T>) {
+  const listRef = useRef<HTMLDivElement>(null)
+  useSlidingIndicator(listRef, activeTab, { activeSelector: '.ui-tab[aria-selected="true"]', pseudoElement: '::after' })
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
 
   const focusTab = (index: number) => {
@@ -65,7 +68,7 @@ export function Tabs<T extends string>({
   const listClass = ['ui-tabs', variant === 'compact' ? 'ui-tabs--compact' : null, className].filter(Boolean).join(' ')
 
   return (
-    <div className={listClass} role="tablist" aria-label={ariaLabel}>
+    <div ref={listRef} className={listClass} role="tablist" aria-label={ariaLabel}>
       {tabs.map((tab, index) => {
         const isActive = tab.id === activeTab
         return (

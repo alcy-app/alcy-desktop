@@ -441,6 +441,7 @@ const ptBR = {
   'common.deprecated': 'descontinuado',
   'common.deprecatedTitle': 'Descontinuado',
   'common.empty': '(vazio)',
+  'common.noMatches': 'Nenhum resultado.',
   'common.technicalDetails': 'Detalhes técnicos:',
   'common.executionTimedOut': 'Tempo de execução esgotado.',
   'common.dismiss': 'Dispensar',

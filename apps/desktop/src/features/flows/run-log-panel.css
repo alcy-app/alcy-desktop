@@ -83,7 +83,7 @@
 }
 
 .flow-run-log-row--running {
-  border-left-color: var(--accent-strong);
+  border-left-color: var(--info);
 }
 
 .flow-run-log-icon {
@@ -100,7 +100,7 @@
 }
 
 .flow-run-log-icon--running {
-  color: var(--accent-strong);
+  color: var(--info);
 }
 
 .flow-run-log-name {
@@ -251,7 +251,7 @@
 }
 
 .flow-output-value--number {
-  color: var(--accent-strong);
+  color: var(--syntax-keyword);
 }
 
 .flow-output-value--boolean {

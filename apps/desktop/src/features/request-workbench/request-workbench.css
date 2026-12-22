@@ -224,6 +224,8 @@
 
 /* Toolbar-style text and chevron; mouse focus keeps the resting appearance. */
 .rw-environment-select {
+  --field-halo: none;
+
   display: flex;
   align-items: center;
   flex: 0 1 160px;
@@ -332,11 +334,11 @@
 }
 
 .rw-request-breadcrumb-icon--graphql {
-  color: var(--accent-strong);
+  color: var(--protocol-graphql);
 }
 
 .rw-request-breadcrumb-icon--rest {
-  color: var(--info);
+  color: var(--text-muted);
 }
 
 .rw-request-breadcrumb-list {
@@ -410,7 +412,7 @@
 
 .rw-request-breadcrumb-rename:focus-visible {
   outline: none;
-  border-color: var(--accent-strong);
+  border-color: var(--focus);
 }
 
 /* While editing, the field fits the space left and long names scroll inside it, keeping the border visible. */
@@ -467,23 +469,28 @@
 }
 
 .rw-endpoint-field {
+  --field-halo: none;
+
   display: flex;
   align-items: stretch;
   flex: 1;
   min-width: 0;
   min-height: var(--control-height-md);
   background: var(--surface-raised);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-md);
-  transition: border-color var(--duration-fast) var(--ease-out);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
 }
 
 .rw-endpoint-field:hover {
-  border-color: var(--border-strong);
+  border-color: var(--control-border-hover);
 }
 
 .rw-endpoint-field:focus-within {
-  border-color: var(--accent-strong);
+  border-color: var(--focus);
+  box-shadow: var(--focus-halo);
 }
 
 .rw-endpoint-method {
@@ -577,30 +584,39 @@
 }
 
 .rw-endpoint-method--get {
-  color: var(--success);
+  color: var(--method-get);
 }
 
 .rw-endpoint-method--post {
-  color: var(--warning);
+  color: var(--method-post);
 }
 
-.rw-endpoint-method--put,
-.rw-endpoint-method--patch,
-.rw-endpoint-method--head,
-.rw-endpoint-method--options {
-  color: var(--info);
+.rw-endpoint-method--put {
+  color: var(--method-put);
+}
+
+.rw-endpoint-method--patch {
+  color: var(--method-patch);
 }
 
 .rw-endpoint-method--delete {
-  color: var(--error);
+  color: var(--method-delete);
+}
+
+.rw-endpoint-method--head {
+  color: var(--method-head);
+}
+
+.rw-endpoint-method--options {
+  color: var(--method-options);
 }
 
 .rw-endpoint-method--graphql {
-  color: var(--accent-strong);
+  color: var(--protocol-graphql);
 }
 
 .rw-endpoint-method--websocket {
-  color: var(--info);
+  color: var(--protocol-websocket);
 }
 
 .rw-endpoint-action {
@@ -644,13 +660,6 @@
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
   border-left-color: color-mix(in srgb, var(--on-accent) 25%, transparent);
-}
-
-/* Portaled into body; the component supplies top/right coordinates. */
-.rw-send-menu {
-  position: fixed;
-  z-index: var(--z-overlay);
-  min-width: 160px;
 }
 
 .rw-request-pane {
@@ -975,7 +984,7 @@
 }
 
 .rw-generated-headers-toggle:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -1017,8 +1026,12 @@
 
 .rw-header-row--duplicate .ui-input:focus {
   box-shadow:
-    inset 3px 0 0 color-mix(in srgb, var(--warning) 75%, var(--accent)),
-    inset 0 0 0 1px var(--accent);
+    inset 3px 0 0 color-mix(in srgb, var(--warning) 75%, var(--focus)),
+    inset 0 0 0 1px var(--focus);
+}
+
+.rw-headers-table--grid {
+  --field-halo: inset 0 0 0 1px var(--focus);
 }
 
 .rw-headers-table--grid .ui-input {
@@ -1029,7 +1042,6 @@
 
 .rw-headers-table--grid .ui-input:focus {
   background: var(--bg);
-  box-shadow: inset 0 0 0 1px var(--accent);
   border-radius: var(--radius-sm);
 }
 
@@ -1046,7 +1058,7 @@
 .rw-link-button {
   background: transparent;
   border: none;
-  color: var(--accent-strong);
+  color: var(--link);
   text-decoration: underline;
   font-size: var(--font-size-sm);
   padding: 4px;
@@ -1092,6 +1104,10 @@
   color: var(--text-muted);
 }
 
+.rw-auth-control {
+  --field-halo: inset 0 0 0 1px var(--focus);
+}
+
 .rw-auth-control .ui-input,
 .rw-auth-control .ui-option-select {
   background: transparent;
@@ -1108,13 +1124,12 @@
 .rw-auth-control .ui-option-select[aria-expanded='true'] {
   border-color: transparent;
   background: var(--bg);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  box-shadow: inset 0 0 0 1px var(--focus);
 }
 
 .rw-auth-control .ui-input:focus:not(:disabled) {
   background: var(--bg);
   border-color: transparent;
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .rw-auth-hint {
@@ -1417,7 +1432,7 @@
 .rw-raw-section-label {
   margin: 0;
   font-size: var(--font-size-sm);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.03em;

@@ -28,7 +28,7 @@
   place-items: center;
   width: 16px;
   height: 16px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--on-accent);
@@ -39,7 +39,7 @@
 }
 
 .ui-checkbox-input:hover:not(:disabled) + .ui-checkbox-control {
-  border-color: var(--accent-strong);
+  border-color: var(--control-border-hover);
   background: var(--surface-raised);
 }
 
@@ -97,7 +97,7 @@
 }
 
 .ui-checkbox-input:disabled + .ui-checkbox-control {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
   background: var(--surface-raised);
 }
 

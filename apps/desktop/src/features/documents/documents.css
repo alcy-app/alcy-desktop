@@ -316,7 +316,7 @@
 
 .document-status--unsaved { color: var(--text); }
 .document-status--unsaved .document-status-dot { background: var(--warning); }
-.document-status--saving .document-status-dot { background: var(--accent); }
+.document-status--saving .document-status-dot { background: var(--info); }
 
 .document-actions {
   display: flex;
