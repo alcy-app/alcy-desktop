@@ -35,10 +35,11 @@ import { hasOpenModal } from '../../shared/ui/open-modals'
 import { useShortcuts } from '../../shared/shortcuts/use-shortcuts'
 import { Tooltip } from '../../shared/ui/Tooltip'
 import { useTooltip } from '../../shared/ui/use-tooltip'
-import { ChevronLeftIcon, ChevronRightIcon, LockIcon, PanelLeftIcon, ProxyIcon, RobotIcon, RunnerIcon, Spinner } from '../../shared/ui/icons'
+import { ChevronLeftIcon, ChevronRightIcon, LockIcon, PanelLeftIcon, ProxyIcon, RobotIcon, RunnerIcon } from '../../shared/ui/icons'
 import { Button } from '../../shared/ui/Button'
 import { ImportLoadTestModal } from './components/ImportLoadTestModal'
 import { IconButton } from '../../shared/ui/IconButton'
+import { Skeleton } from '../../shared/ui/Skeleton'
 import { TitleBar } from '../../shared/ui/TitleBar'
 import { useToast } from '../../shared/ui/use-toast'
 import { useResizablePanel } from '../../shared/use-resizable-panel'
@@ -2256,8 +2257,14 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
           <h1 className="app-titlebar-brand">Alcy</h1>
         </TitleBar>
         <div className="rw-workspace-loading" role="status" aria-live="polite">
-          <Spinner size={20} />
-          <span>{t('workbench.loadingWorkspace', { name: workspace.name })}</span>
+          <div className="rw-workspace-loading-rail" />
+          <div className="rw-workspace-loading-sidebar">
+            <span>{t('workbench.loadingWorkspace', { name: workspace.name })}</span>
+            <Skeleton rows={[58, 72, 44, 66, 38, 61]} />
+          </div>
+          <div className="rw-workspace-loading-main">
+            <Skeleton rows={[96, 32, 48, 27]} />
+          </div>
         </div>
       </div>
     )
@@ -2275,6 +2282,11 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
       )}
       <div className="rw-shell">
         <TitleBar>
+          <IconButton
+            icon={<PanelLeftIcon size={14} />}
+            label={sidebarCollapsed ? t('workbench.sidebarToggle.showAria') : t('workbench.sidebarToggle.hideAria')}
+            onClick={onToggleSidebarCollapsed}
+          />
           <WorkspaceMenu
             currentWorkspace={workspace}
             remoteLinked={versionControl.linkLoaded ? versionControl.link !== null : null}
@@ -2282,14 +2294,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
             onExitToStartScreen={onExitToStartScreen}
             onLocalChange={notifyLocalChange}
           />
-          <h1 className="app-titlebar-brand">Alcy</h1>
-          <div className="rw-header-actions">
-            <IconButton
-              icon={<PanelLeftIcon size={14} />}
-              label={sidebarCollapsed ? t('workbench.sidebarToggle.showAria') : t('workbench.sidebarToggle.hideAria')}
-              onClick={onToggleSidebarCollapsed}
-            />
-          </div>
+          <h1 className="rw-visually-hidden">Alcy</h1>
         </TitleBar>
 
         <div ref={bodyRef} className={`rw-body rw-body--agent-${agentDock}`}>
@@ -3027,7 +3032,6 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
             )}
             {FEATURE_FLAGS.agent && (mcpBridge.status?.running || mcpBridge.calls.length > 0) && (
               <>
-                <span className="rw-statusbar-divider" aria-hidden="true" />
                 <McpActivityButton
                   calls={mcpBridge.calls}
                   pendingApprovals={mcpBridge.pendingApprovals}
@@ -3043,7 +3047,6 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
             )}
             {agentEnabled && (
               <>
-                <span className="rw-statusbar-divider" aria-hidden="true" />
                 <IconButton
                   icon={<RobotIcon size={14} />}
                   className="rw-statusbar-agent"

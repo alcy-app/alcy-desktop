@@ -7,155 +7,182 @@
 
 .start-screen {
   display: flex;
-  align-items: center;
-  justify-content: center;
   flex: 1;
   min-height: 0;
-  padding: 32px;
+  padding: var(--space-8);
   overflow-y: auto;
+  background: var(--bg);
 }
 
-.start-screen-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+/* Auto margins center it and still let a short window scroll from the top. */
+.start-screen-content {
+  display: grid;
+  gap: var(--space-6);
   width: 100%;
-  max-width: 520px;
-  padding: 36px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  text-align: center;
-  box-shadow: var(--shadow-sm);
-  animation: start-screen-card-in var(--duration-slow) var(--ease-out);
+  max-width: 320px;
+  margin: auto;
 }
 
-@keyframes start-screen-card-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.99);
-  }
+/* Recent workspaces first: opening one of them is what most visits are for. */
+.start-screen-content--recent {
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: var(--space-6) var(--space-8);
+  align-items: start;
+  max-width: 800px;
+}
+
+.start-screen-content--recent > .start-screen-header,
+.start-screen-content--recent > .start-screen-error {
+  grid-column: 1 / -1;
+}
+
+.start-screen-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .start-screen-logo {
-  width: 44px;
-  height: 44px;
-  margin-bottom: 12px;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
 }
 
 .start-screen-brand {
   margin: 0;
+  color: var(--text-heading);
   font-size: var(--font-size-2xl);
   font-weight: var(--font-weight-semibold);
-  color: var(--text-heading);
-}
-
-.start-screen-kicker {
-  margin: 4px 0 0;
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+  line-height: var(--leading-tight);
 }
 
 .start-screen-tagline {
-  max-width: 400px;
-  margin: 16px 0 0;
+  margin: 2px 0 0;
   color: var(--text-muted);
+  font-size: var(--font-size-md);
 }
 
 .start-screen-actions {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  margin-top: 28px;
+  gap: var(--space-2);
 }
 
-.start-screen-action {
-  width: 100%;
+/* In line with the first recent workspace, below the title of the list. */
+.start-screen-content--recent > .start-screen-actions {
+  padding-top: calc(var(--font-size-sm) * 1.4 + var(--space-2));
 }
 
-.start-screen-error {
-  width: 100%;
-  margin: 16px 0 0;
+.start-screen-actions .ui-button {
+  min-height: var(--control-height-lg);
+}
+
+.start-screen-note {
+  margin: var(--space-1) 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--leading-normal);
+  text-wrap: pretty;
 }
 
 .start-screen-recent {
-  width: 100%;
-  margin-top: 24px;
-  text-align: left;
+  min-width: 0;
 }
 
 .start-screen-recent-title {
-  margin: 0 0 8px;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
+  margin: 0 0 var(--space-2);
   color: var(--text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-normal);
 }
 
 .start-screen-recent-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
   margin: 0;
-  padding: 0;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
   list-style: none;
 }
 
 .start-screen-recent-item {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
   width: 100%;
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-  background: var(--surface-raised);
+  background: transparent;
   color: var(--text);
-  text-align: left;
   font: inherit;
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
 
-.start-screen-recent-item:not(:disabled):hover {
-  border-color: var(--border-strong);
-  background: var(--surface-overlay);
-  box-shadow: var(--shadow-sm);
-  transform: translateY(-1px);
+.start-screen-recent-item:hover:not(:disabled) {
+  background: var(--control-hover-bg);
+}
+
+.start-screen-recent-item:active:not(:disabled) {
+  background: var(--control-active-bg);
 }
 
 .start-screen-recent-item:disabled {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
   cursor: default;
 }
 
+.start-screen-recent-icon,
+.start-screen-recent-arrow {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.start-screen-recent-arrow {
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.start-screen-recent-item:hover:not(:disabled) .start-screen-recent-arrow,
+.start-screen-recent-item:focus-visible .start-screen-recent-arrow {
+  opacity: 1;
+}
+
+.start-screen-recent-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.start-screen-recent-name,
+.start-screen-recent-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .start-screen-recent-name {
+  color: var(--text-heading);
+  font-size: var(--font-size-md);
   font-weight: var(--font-weight-medium);
 }
 
 .start-screen-recent-path {
-  font-size: var(--font-size-sm);
   color: var(--text-muted);
+  font-size: var(--font-size-sm);
 }
 
-.start-screen-footer {
-  margin: 32px 0 0;
-  font-size: var(--font-size-sm);
-  color: var(--text-muted);
-}
-
-@media (max-height: 700px) {
-  .start-screen {
-    align-items: flex-start;
+@media (max-width: 720px) {
+  .start-screen-content--recent {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .start-screen-card {
-    padding: 24px;
+  .start-screen-content--recent > .start-screen-actions {
+    padding-top: 0;
   }
 }
 

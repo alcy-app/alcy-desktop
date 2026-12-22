@@ -7,9 +7,9 @@ interface TitleBarProps {
   className?: string
 }
 
-/** Barra única, arrastável, que funde a titlebar da janela (sem decoração nativa,
- * `decorations: false`) com o cabeçalho do app. `children` é o conteúdo específico da
- * tela (marca, menus, ações); os controles de janela ficam fixos à direita. */
+/** Single draggable bar that merges the window title bar (no native decoration,
+ * `decorations: false`) with the app header. `children` is what each screen puts
+ * there (brand, menus, actions); the window controls stay fixed on the right. */
 export function TitleBar({ children, className }: TitleBarProps) {
   const classes = ['app-titlebar', className].filter(Boolean).join(' ')
   return (

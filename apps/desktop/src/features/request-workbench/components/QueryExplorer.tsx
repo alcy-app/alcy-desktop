@@ -7,7 +7,8 @@ import { Button } from '../../../shared/ui/Button'
 import { Checkbox } from '../../../shared/ui/Checkbox'
 import { EmptyState } from '../../../shared/ui/EmptyState'
 import { IconButton } from '../../../shared/ui/IconButton'
-import { ChevronRightIcon, CloseIcon, RefreshIcon, SearchIcon, Spinner } from '../../../shared/ui/icons'
+import { Skeleton } from '../../../shared/ui/Skeleton'
+import { ChevronRightIcon, CloseIcon, RefreshIcon, SearchIcon } from '../../../shared/ui/icons'
 import { useTooltip } from '../../../shared/ui/use-tooltip'
 import { createEmptyQuery, getArgValue, isFieldSelected, parseQuery } from '../graphql-query-tree'
 import type { ParsedQuery } from '../graphql-query-tree'
@@ -94,10 +95,7 @@ export function QueryExplorer({ query, schema, onToggleField, onSetArgument, onL
   if (schema.status === 'loading') {
     return (
       <div className="query-explorer">
-        <p className="rw-status-message rw-status-message--row">
-          <Spinner size={12} />
-          {t('schema.loading')}
-        </p>
+        <Skeleton label={t('schema.loading')} rows={[46, 64, 38, 55, 42]} />
         <button type="button" className="rw-link-button" onClick={onCancel}>
           {t('common.cancel')}
         </button>

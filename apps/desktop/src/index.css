@@ -57,6 +57,8 @@ code,
   min-height: 100vh;
   color: var(--text-muted);
   font-size: var(--font-size-md);
+  /* Usually over in an instant: only shows when it is not. */
+  animation: ui-fade-in var(--duration-base) var(--ease-out) 150ms both;
 }
 
 h1 {

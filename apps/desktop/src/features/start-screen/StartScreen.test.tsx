@@ -52,7 +52,8 @@ describe('StartScreen', () => {
     expect(screen.getByRole('heading', { name: 'Alcy' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Criar workspace local' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Abrir workspace existente' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Importar OpenAPI ou Collection' })).toBeDisabled()
+    // Nothing on this screen is offered and permanently disabled.
+    for (const button of screen.getAllByRole('button')) expect(button).toBeEnabled()
 
     await waitFor(() => expect(listRecentWorkspaces).toHaveBeenCalled())
   })

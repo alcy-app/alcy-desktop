@@ -3,6 +3,7 @@ import { useLanguage } from '../../../shared/i18n/use-language'
 import { Badge } from '../../../shared/ui/Badge'
 import { MenuItem, OptionsMenu } from '../../../shared/ui/Menu'
 import { EmptyState } from '../../../shared/ui/EmptyState'
+import { Skeleton } from '../../../shared/ui/Skeleton'
 import { useTooltip } from '../../../shared/ui/use-tooltip'
 import { ClockIcon, FilterIcon, FlowIcon, FolderIcon, RunnerIcon } from '../../../shared/ui/icons'
 import { filterHistory, groupHistoryByDate } from '../history'
@@ -91,7 +92,7 @@ export function HistoryPanel({ entries, loaded, activeComponentKind, onRestore, 
   )
   const groups = useMemo(() => groupHistoryByDate(filtered), [filtered])
 
-  // Runs de flow e do runner gravam entradas sem passar pelo workbench: recarrega ao abrir a aba.
+  // Flow and runner runs record entries without going through the workbench: reload when the tab opens.
   useEffect(() => {
     onRefresh()
   }, [onRefresh])
@@ -140,6 +141,7 @@ export function HistoryPanel({ entries, loaded, activeComponentKind, onRestore, 
         </OptionsMenu>
       </div>
       <div className="sidebar-panel-scroll">
+        {!loaded && <Skeleton label={t('history.loading')} rows={[52, 74, 61, 80, 47]} />}
         {loaded && filtered.length === 0 && (
           <EmptyState icon={<ClockIcon size={22} />} title={t('history.emptyFiltered')} />
         )}

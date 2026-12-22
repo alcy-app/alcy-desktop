@@ -5,8 +5,8 @@ import { Button } from '../../shared/ui/Button'
 import { InlineAlert } from '../../shared/ui/InlineAlert'
 import { Input } from '../../shared/ui/Input'
 import { Modal } from '../../shared/ui/Modal'
-import { ShortcutKeys } from './ShortcutKeys'
-import { formatComboForDisplay } from './shortcut-display'
+import { ShortcutKeys } from '../../shared/shortcuts/ShortcutKeys'
+import { formatComboForDisplay } from '../../shared/shortcuts/shortcut-display'
 
 export type CaptureEvaluation =
   | { kind: 'ok' }

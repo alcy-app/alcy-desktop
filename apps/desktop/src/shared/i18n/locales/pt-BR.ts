@@ -1449,6 +1449,9 @@ const ptBR = {
   'response.notStored': 'Resposta não armazenada',
   'response.notStoredChangeSetting': 'Alterar configuração',
   'response.none': 'Nenhuma requisição enviada',
+  'response.sendHint': 'Envie com',
+  'response.timingAria': 'Tempo total {total}: {firstByte} até o primeiro byte e {download} de download',
+  'response.timingHint': 'O tempo até o 1º byte inclui a conexão, o envio e o processamento no servidor.',
   'response.loadingBody': 'Carregando resposta…',
   'response.noGraphqlErrors': 'Nenhum erro GraphQL nesta resposta.',
   'response.errorPath': 'Caminho: {path}',
@@ -2459,6 +2462,7 @@ const ptBR = {
   'collections.importFailureFiles': 'Arquivos afetados',
 
   // request history
+  'history.loading': 'Carregando histórico…',
   'history.emptyState': 'Nenhuma requisição executada ainda.',
   'history.restoreAria': 'Restaurar requisição de {name}',
   'history.failureNetwork': 'Rede',
@@ -2502,13 +2506,11 @@ const ptBR = {
   'variablePreview.valueLabel': 'Valor da variável {name}',
 
   // start screen (create/open workspace)
-  'startScreen.kicker': 'GraphQL Client',
   'startScreen.tagline': 'Trabalhe com APIs sem contas, nuvem ou distrações.',
   'startScreen.createButton': 'Criar workspace local',
   'startScreen.creating': 'Criando…',
   'startScreen.openButton': 'Abrir workspace existente',
   'startScreen.opening': 'Abrindo…',
-  'startScreen.importButton': 'Importar OpenAPI ou Collection',
   'startScreen.recentTitle': 'Workspaces recentes',
   'startScreen.openRecentAria': 'Abrir workspace {name}',
   'startScreen.footerNote': 'Nenhuma conta necessária. Seus dados permanecem nesta máquina.',

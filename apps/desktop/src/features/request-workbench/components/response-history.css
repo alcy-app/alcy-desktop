@@ -5,7 +5,7 @@
   min-width: 0;
 }
 
-/* Botão "Histórico" e o menu ancorado a ele. */
+/* History button and the menu anchored to its right edge. */
 .rw-history-host {
   flex-shrink: 0;
 }
@@ -41,7 +41,7 @@
 .rw-history-menu {
   position: absolute;
   top: 100%;
-  left: 0;
+  right: 0;
   z-index: var(--z-overlay);
   margin-top: 4px;
   width: 320px;

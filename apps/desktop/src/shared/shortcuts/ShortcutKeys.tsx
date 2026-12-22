@@ -1,18 +1,18 @@
 import { Fragment } from 'react'
-import { useLanguage } from '../../shared/i18n/use-language'
-import type { KeyCombo } from '../../shared/shortcuts/shortcuts'
-import { Kbd } from '../../shared/ui/Kbd'
+import { useLanguage } from '../i18n/use-language'
+import type { KeyCombo } from './shortcuts'
+import { Kbd } from '../ui/Kbd'
 import { comboDisplayParts } from './shortcut-display'
 
 /** Draws the combination as separate keys: `Ctrl` + `S`, or `Ctrl` + `Right click`. */
 export function ShortcutKeys({ combo }: { combo: KeyCombo }) {
   const { t } = useLanguage()
   return (
-    <span className="settings-keys">
+    <span className="ui-keys">
       {comboDisplayParts(combo, t).map((part, index) => (
         <Fragment key={part}>
           {index > 0 && (
-            <span className="settings-keys-plus" aria-hidden="true">
+            <span className="ui-keys-plus" aria-hidden="true">
               +
             </span>
           )}

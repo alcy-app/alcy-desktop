@@ -815,17 +815,6 @@
   opacity: 1;
 }
 
-.settings-keys {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.settings-keys-plus {
-  color: var(--text-muted);
-  font-size: var(--font-size-xs);
-}
-
 .settings-shortcut-capture {
   display: flex;
   flex-direction: column;

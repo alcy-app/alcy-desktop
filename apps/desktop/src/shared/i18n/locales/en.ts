@@ -1454,6 +1454,9 @@ const en: Record<TranslationKey, string> = {
   'response.sending': 'Sending request…',
   'response.notStored': 'Response not stored',
   'response.notStoredChangeSetting': 'Change setting',
+  'response.sendHint': 'Send with',
+  'response.timingAria': 'Total time {total}: {firstByte} to the first byte and {download} downloading',
+  'response.timingHint': 'Time to the first byte includes the connection, sending and server processing.',
   'response.none': 'No request sent',
   'response.loadingBody': 'Loading response…',
   'response.noGraphqlErrors': 'No GraphQL errors in this response.',
@@ -2465,6 +2468,7 @@ const en: Record<TranslationKey, string> = {
   'collections.importFailureFiles': 'Affected files',
 
   // request history
+  'history.loading': 'Loading history…',
   'history.emptyState': 'No request executed yet.',
   'history.restoreAria': 'Restore request to {name}',
   'history.failureNetwork': 'Network',
@@ -2508,13 +2512,11 @@ const en: Record<TranslationKey, string> = {
   'variablePreview.valueLabel': 'Value of variable {name}',
 
   // start screen (create/open workspace)
-  'startScreen.kicker': 'GraphQL Client',
   'startScreen.tagline': 'Work with APIs without accounts, cloud or distractions.',
   'startScreen.createButton': 'Create local workspace',
   'startScreen.creating': 'Creating…',
   'startScreen.openButton': 'Open existing workspace',
   'startScreen.opening': 'Opening…',
-  'startScreen.importButton': 'Import OpenAPI or collection',
   'startScreen.recentTitle': 'Recent workspaces',
   'startScreen.openRecentAria': 'Open workspace {name}',
   'startScreen.footerNote': 'No account required. Your data stays on this machine.',

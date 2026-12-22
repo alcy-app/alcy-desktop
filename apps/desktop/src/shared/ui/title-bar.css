@@ -4,7 +4,8 @@
   gap: 8px;
   height: 40px;
   flex-shrink: 0;
-  padding: 0 8px 0 16px;
+  /* Lines the first control up with the module rail below. */
+  padding: 0 8px 0 11px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   user-select: none;
@@ -16,7 +17,7 @@
   height: 100%;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-2);
 }
 
 .app-titlebar-brand {
@@ -24,7 +25,6 @@
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
   color: var(--text-heading);
-  letter-spacing: 0.02em;
 }
 
 .app-titlebar-controls {

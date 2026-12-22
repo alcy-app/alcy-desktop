@@ -140,11 +140,11 @@ export function EndpointBar({
         {protocol === 'grpc' && grpcSchemaControls}
       </div>
       {isSending && protocol === 'websocket' && websocketOpen ? (
-        <Button className="rw-endpoint-action" variant="danger" size="sm" onClick={onDisconnect ?? onCancel}>
+        <Button className="rw-endpoint-action" variant="ghost" size="sm" onClick={onDisconnect ?? onCancel}>
           {t('websocket.disconnect')}
         </Button>
       ) : isSending ? (
-        <Button className="rw-endpoint-action" variant="danger" size="sm" onClick={onCancel} aria-busy>
+        <Button className="rw-endpoint-action" variant="ghost" size="sm" onClick={onCancel} aria-busy>
           <span className="rw-endpoint-action-content">
             <Spinner size={13} />
             <span className="rw-endpoint-action-label">{t('common.cancel')}</span>
