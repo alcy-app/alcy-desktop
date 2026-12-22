@@ -322,6 +322,30 @@ is unavailable. Existing files in the former `Documents/Alcy/` location remain
 untouched; new writes use the selected location. Workspace locations and other
 application settings keep their existing paths.
 
+### Recovery from interface crashes
+
+Three layers keep a failure in the interface from leaving an empty window:
+
+- `ErrorBoundary` (`shared/crash-recovery/`) contains render errors. Each tab of
+  the bottom panel has its own, so an error there leaves the rest of the app
+  working. The one around the app reloads the interface by itself once; if it
+  fails again within a minute, it offers a button instead.
+- `webview_watchdog.rs` covers what React cannot: a WebView process that died or
+  hung. A thread asks the page, through a script, whether the interface is on
+  screen. After several bad answers in a row it reloads the page; if the page does
+  not come back, or keeps failing, it restarts the app, at most once every ten
+  minutes. Hidden and minimized windows are not checked. Code that blocks the
+  page's main thread for half a minute counts as a hang, so native
+  `confirm`/`alert` dialogs must not be used.
+- What was open comes back from disk: the tab session and the HAR recording.
+
+The HAR recording is copied, call by call, to `har-sessions/` in app data, sealed
+with the local key because recorded calls carry real credentials. A normal exit
+deletes the copy, so finding one when a workspace opens means the app closed
+unexpectedly: it is set aside and the recorder panel asks whether to restore or
+discard it. The copy holds up to 256 KiB per body and is read back in pages of
+about 1 MiB. Calls opened from a `.har` are not copied.
+
 The release publisher provides signed Windows EXE/MSI installers, raw Linux
 AppImages and, for macOS, a universal DMG for first installs plus the signed
 `.app.tar.gz` updater archive. The native updater retains TLS and system proxy

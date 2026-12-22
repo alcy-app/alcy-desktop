@@ -1,6 +1,7 @@
 mod commands;
 mod logging;
 mod mock_runtime;
+mod webview_watchdog;
 mod window_state;
 
 use alcy_agent::AgentHttpClient;
@@ -9,9 +10,10 @@ use alcy_graphql::ReqwestGraphqlExecutor;
 use alcy_platform::KeyringCredentialStore;
 use alcy_rest::ReqwestRestExecutor;
 use alcy_storage::{
-    ApiDocsStore, CustomCaCertificateStore, GeneralSettingsStore, GitIdentityStore, LocalSecrets,
-    ProxySettingsStore, RecentWorkspacesStore, SchemaStore, ScriptTrustStore,
-    SecuritySettingsStore, TlsSettingsStore, UpdateSettingsStore, UsagePreferencesStore,
+    ApiDocsStore, CustomCaCertificateStore, GeneralSettingsStore, GitIdentityStore,
+    HarSessionStore, LocalSecrets, ProxySettingsStore, RecentWorkspacesStore, SchemaStore,
+    ScriptTrustStore, SecuritySettingsStore, TlsSettingsStore, UpdateSettingsStore,
+    UsagePreferencesStore,
 };
 use commands::agent::{
     AgentPaths, AgentRuns, cancel_agent_turn, clear_agent_api_key, compact_agent_session,
@@ -66,6 +68,10 @@ use commands::get_load_run_history::{get_load_run_history, get_load_run_samples}
 use commands::grpc::{
     GrpcCalls, GrpcSchemaCache, close_grpc_send, execute_grpc_request, load_grpc_schema,
     send_grpc_message,
+};
+use commands::har_session::{
+    clear_har_session, open_har_session, read_interrupted_har_session,
+    resolve_interrupted_har_session, write_har_session,
 };
 use commands::history::{
     get_collection_run_history, get_flow_run_history, get_history_entry, list_history,
@@ -373,6 +379,10 @@ pub fn run_with(extensions: Vec<Extension>) {
                 local_secrets.clone(),
                 SecuritySettingsStore::new(app_data_dir.join("security-settings.json")),
             ));
+            app.manage(HarSessionStore::new(
+                app_data_dir.join("har-sessions"),
+                local_secrets.clone(),
+            ));
             app.manage(local_secrets);
             app.manage(ProxyApplyState::default());
 
@@ -409,6 +419,7 @@ pub fn run_with(extensions: Vec<Extension>) {
             for setup in extension_setups {
                 setup(app)?;
             }
+            webview_watchdog::spawn(app.handle(), app_data_dir);
 
             Ok(())
         })
@@ -565,6 +576,11 @@ pub fn run_with(extensions: Vec<Extension>) {
                 export_collections,
                 export_har,
                 read_har_archive,
+                open_har_session,
+                write_har_session,
+                clear_har_session,
+                read_interrupted_har_session,
+                resolve_interrupted_har_session,
                 export_png,
                 documentation,
                 cancel_documentation_job,

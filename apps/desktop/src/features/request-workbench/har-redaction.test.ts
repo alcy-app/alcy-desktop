@@ -111,6 +111,28 @@ describe('redactRecordedEntry', () => {
     expect(entry.endpointUrl).toBe('https://api.test/?a={{short}}&b={{long}}')
   })
 
+  it('replaces in one pass, without matching the names just written or special characters', () => {
+    const entry = redactRecordedEntry(
+      recorded({
+        endpointUrl: 'https://api.test/?a=1&b=e&c=$x.(',
+        redaction: {
+          sensitiveValues: [
+            { name: 'one', value: '1' },
+            { name: 'secret', value: 'e' },
+            { name: 'symbols', value: '$x.(' },
+          ],
+          secretHeaderNames: [],
+        },
+      }),
+    )
+    expect(entry.endpointUrl).toBe('https://api.t{{secret}}st/?a={{one}}&b={{secret}}&c={{symbols}}')
+  })
+
+  it('redacts each entry only once', () => {
+    const entry = recorded({})
+    expect(redactRecordedEntry(entry)).toBe(redactRecordedEntry(entry))
+  })
+
   it('mascara os valores de cookies e preserva os atributos do Set-Cookie', () => {
     const entry = redactRecordedEntry(
       recorded({

@@ -491,7 +491,32 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     }
   }, [workspace.rootPath])
   const consoleLog = useConsoleState()
-  const recorder = useRecorderState()
+  const [consoleOpen, setConsoleOpen] = useState(false)
+  const [consoleTab, setConsoleTab] = useState<ConsolePanelTab>('console')
+  const showInterruptedRecording = useCallback(() => {
+    setConsoleOpen(true)
+    setConsoleTab('recording')
+  }, [])
+  const recorder = useRecorderState(workspace.rootPath, showInterruptedRecording)
+  const { clear: endRecording, restoreInterrupted, discardInterrupted } = recorder
+  const handleRestoreRecording = async () => {
+    if (!(await restoreInterrupted())) showToast(t('devConsole.recorderRestoreError'), 'error')
+  }
+  const handleDiscardRecording = async () => {
+    if (!(await discardInterrupted())) showToast(t('devConsole.recorderDiscardError'), 'error')
+  }
+  // Leaving the workspace on purpose ends its recording; there is nothing to recover later.
+  const handleWorkspaceChange = useCallback(
+    (next: WorkspaceDto) => {
+      if (next.rootPath !== workspace.rootPath) endRecording()
+      onWorkspaceChange(next)
+    },
+    [endRecording, onWorkspaceChange, workspace.rootPath],
+  )
+  const handleExitToStartScreen = useCallback(() => {
+    endRecording()
+    onExitToStartScreen()
+  }, [endRecording, onExitToStartScreen])
   const harImport = useHarArchiveImport(recorder.importEntries)
   const { redactHarSensitiveData } = useSecurityPreferences()
   // Recorder display and export share a list so saved HAR files match visible entries.
@@ -536,8 +561,6 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     [],
   )
   const closeNewRequestPopover = useCallback(() => setNewRequestPopover(null), [])
-  const [consoleOpen, setConsoleOpen] = useState(false)
-  const [consoleTab, setConsoleTab] = useState<ConsolePanelTab>('console')
   const [consoleFloating, setConsoleFloatingState] = useState(readConsoleFloating)
   const setConsoleFloating = (floating: boolean) => {
     setConsoleFloatingState(floating)
@@ -1286,6 +1309,9 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
       } else {
         showToast(t('devConsole.harExportError', { message: result.error.message }), 'error')
       }
+    } catch (error) {
+      // A recording too large to become a single text.
+      showToast(t('devConsole.harExportError', { message: error instanceof Error ? error.message : String(error) }), 'error')
     } finally {
       harExportingRef.current = false
       setHarExporting(false)
@@ -2290,8 +2316,8 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
           <WorkspaceMenu
             currentWorkspace={workspace}
             remoteLinked={versionControl.linkLoaded ? versionControl.link !== null : null}
-            onWorkspaceChange={onWorkspaceChange}
-            onExitToStartScreen={onExitToStartScreen}
+            onWorkspaceChange={handleWorkspaceChange}
+            onExitToStartScreen={handleExitToStartScreen}
             onLocalChange={notifyLocalChange}
           />
           <h1 className="rw-visually-hidden">Alcy</h1>
@@ -2932,6 +2958,10 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
                   onSave: () => void handleSaveHar(),
                   onImport: () => void harImport.pickAndImport(),
                   onImportPaths: (paths) => void harImport.importPaths(paths),
+                  interrupted: recorder.interrupted,
+                  restoring: recorder.restoring,
+                  onRestoreInterrupted: () => void handleRestoreRecording(),
+                  onDiscardInterrupted: () => void handleDiscardRecording(),
                 }}
                 findReplace={
                   <FindReplacePanel

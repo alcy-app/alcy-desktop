@@ -10,6 +10,7 @@ import { useLanguage } from '../../shared/i18n/use-language'
 import type { TranslationKey, TranslationParams } from '../../shared/i18n/translations'
 import { Button } from '../../shared/ui/Button'
 import { Checkbox } from '../../shared/ui/Checkbox'
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
 import { IconButton } from '../../shared/ui/IconButton'
 import { Input } from '../../shared/ui/Input'
 import { SegmentedControl } from '../../shared/ui/SegmentedControl'
@@ -67,6 +68,7 @@ export function MockServerEditor({ agentBridge, rootPath, serverId, active = tru
   const [calls, setCalls] = useState<MockCallLogDto[]>([])
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [confirmingRemoval, setConfirmingRemoval] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   // Translate during rendering; including t in the load effect would discard drafts on language changes.
   const [loadError, setLoadError] = useState<MockServersError | null>(null)
@@ -191,7 +193,7 @@ export function MockServerEditor({ agentBridge, rootPath, serverId, active = tru
     window.dispatchEvent(new CustomEvent(MOCK_SERVERS_CHANGED_EVENT, { detail: { origin: changeOrigin } }))
   }
   const remove = async () => {
-    if (!confirm(t('mockServers.editor.confirmDelete', { name: server.name }))) return
+    setConfirmingRemoval(false)
     const result = await deleteMockServer(rootPath, server.id)
     if (result.ok) { window.dispatchEvent(new CustomEvent(MOCK_SERVERS_CHANGED_EVENT, { detail: { origin: changeOrigin } })); onDeleted() }
     else setMessage(mockErrorMessage(result.error, t))
@@ -255,6 +257,17 @@ export function MockServerEditor({ agentBridge, rootPath, serverId, active = tru
     />
     {isInline && <div className="mock-server-editor__notice" role="note">{t('mockServers.editor.inlineNotice')}</div>}
     {message && <div className="mock-server-editor__notice" role="status">{message}</div>}
+    {confirmingRemoval && (
+      <ConfirmDialog
+        title={t('mockServers.editor.deleteServer')}
+        description={t('mockServers.editor.confirmDelete', { name: server.name })}
+        confirmLabel={t('mockServers.editor.deleteServer')}
+        cancelLabel={t('common.cancel')}
+        closeAriaLabel={t('common.close')}
+        onConfirm={() => void remove()}
+        onCancel={() => setConfirmingRemoval(false)}
+      />
+    )}
     {hasInvalidRules && <div className="mock-server-editor__notice mock-server-editor__notice--error" role="alert">{t('mockServers.editor.invalidRulesJson')}</div>}
 
     <div className="mock-server-editor__page" role="tabpanel" id={'tabpanel-' + prefix + section} aria-labelledby={'tab-' + prefix + section}>
@@ -297,7 +310,7 @@ export function MockServerEditor({ agentBridge, rootPath, serverId, active = tru
           <label>{t('mockServers.editor.address')}<div className="mock-server-settings__url"><span>http://</span><Input aria-label={t('mockServers.editor.serverHost')} value="127.0.0.1" mono readOnly /><span>:</span><Input aria-label={t('mockServers.editor.serverPort')} type="number" min="1" max="65535" value={server.port} disabled={summary?.running} onChange={(event) => update((value) => ({ ...value, port: Number(event.target.value) }))} /></div><small>{summary?.running ? t('mockServers.editor.stopToChangePort') : t('mockServers.editor.localOnly')}</small></label>
           <label className="mock-checkbox-row"><Checkbox checked={server.corsEnabled} onChange={(event) => update((value) => ({ ...value, corsEnabled: event.target.checked }))} />{t('mockServers.editor.enableCors')}</label>
         </section>
-        {!isInline && <section className="mock-settings-card mock-settings-card--danger"><div><h4>{t('mockServers.editor.deleteServer')}</h4><p>{t('mockServers.editor.deleteServerHint')}</p></div><Button variant="danger" onClick={() => void remove()}><TrashIcon size={14} />{t('mockServers.editor.deleteServer')}</Button></section>}
+        {!isInline && <section className="mock-settings-card mock-settings-card--danger"><div><h4>{t('mockServers.editor.deleteServer')}</h4><p>{t('mockServers.editor.deleteServerHint')}</p></div><Button variant="danger" onClick={() => setConfirmingRemoval(true)}><TrashIcon size={14} />{t('mockServers.editor.deleteServer')}</Button></section>}
       </div> : <div className="mock-calls">
         <div className="mock-page-heading"><ClockIcon size={20} /><div><h3>{t('mockServers.editor.receivedCalls')}</h3></div><div className="mock-calls__actions"><Button variant="ghost" onClick={() => void refreshCalls()}><RefreshIcon size={14} />{t('mockServers.editor.refresh')}</Button><Button variant="ghost" disabled={calls.length === 0} onClick={() => { void clearMockCalls(rootPath, server.id).then((result) => { if (result.ok) setCalls([]); else setMessage(mockErrorMessage(result.error, t)) }) }}>{t('mockServers.editor.clear')}</Button></div></div>
         {calls.length === 0 ? <div className="mock-server-empty"><ClockIcon size={30} /><h3>{t('mockServers.editor.noCalls')}</h3></div> : <>

@@ -174,6 +174,8 @@ const getHistoryEntry = vi.fn()
 const getFlowRunHistory = vi.fn()
 const loadTabSession = vi.fn()
 const saveTabSession = vi.fn()
+const openHarSession = vi.fn()
+const readInterruptedHarSession = vi.fn()
 const getProxySettings = vi.fn()
 const onFileDrop = vi.fn()
 let persistedTabSession: unknown = null
@@ -335,6 +337,14 @@ vi.mock('../../bindings/export-har', () => ({
   exportHar: (...args: unknown[]) => exportHar(...args),
 }))
 
+vi.mock('../../bindings/har-session', () => ({
+  openHarSession: (...args: unknown[]) => openHarSession(...args),
+  writeHarSession: async () => ({ ok: true, value: null }),
+  clearHarSession: async () => ({ ok: true, value: null }),
+  readInterruptedHarSession: (...args: unknown[]) => readInterruptedHarSession(...args),
+  resolveInterruptedHarSession: async () => ({ ok: true, value: null }),
+}))
+
 vi.mock('../../bindings/save-response-body', () => ({
   saveResponseBody: (...args: unknown[]) => saveResponseBody(...args),
 }))
@@ -438,6 +448,8 @@ beforeEach(() => {
   getFlowRunHistory.mockReset()
   loadTabSession.mockReset()
   saveTabSession.mockReset()
+  openHarSession.mockReset().mockResolvedValue({ ok: true, value: null })
+  readInterruptedHarSession.mockReset()
   persistedTabSession = null
   onFileDrop.mockReset()
   listEnvironments.mockResolvedValue({ ok: true, value: defaultSnapshot })
@@ -1613,6 +1625,27 @@ describe('RequestWorkbench', () => {
 
       expect(await screen.findByText('A resposta não está mais disponível para download. Envie de novo.')).toBeInTheDocument()
     })
+  })
+
+  it('opens the recorder with the recording an unexpected close left behind and restores it', async () => {
+    openHarSession.mockResolvedValue({ ok: true, value: { entries: 1, lastRecordedAtMs: 1000 } })
+    readInterruptedHarSession.mockResolvedValue({
+      ok: true,
+      value: {
+        entries: [{
+          id: 'old', kind: 'request', endpointUrl: 'https://api.test/before-crash', executedAtMs: 1000, durationMs: null, outcome: 'error',
+          statusCode: null, hasGraphqlErrors: false, errorKind: 'network', scriptMessage: null, detail: null,
+          redaction: { sensitiveValues: [], secretHeaderNames: [] },
+        }],
+        nextOffset: null,
+      },
+    })
+    render()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Recuperar' }))
+
+    expect(await screen.findByText('https://api.test/before-crash')).toBeInTheDocument()
+    expect(screen.queryByText('Gravação anterior interrompida')).not.toBeInTheDocument()
   })
 
   describe('dados sensíveis no gravador HAR', () => {

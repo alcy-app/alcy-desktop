@@ -34,6 +34,10 @@ function recorder(overrides: Partial<React.ComponentProps<typeof ConsolePanel>['
     onSave: vi.fn(),
     onImport: vi.fn(),
     onImportPaths: vi.fn(),
+    interrupted: null,
+    restoring: false,
+    onRestoreInterrupted: vi.fn(),
+    onDiscardInterrupted: vi.fn(),
     ...overrides,
   }
 }

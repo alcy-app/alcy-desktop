@@ -25,6 +25,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - **Abrir HAR no gravador**: abra ou arraste um arquivo `.har` para o painel do Gravador HAR e inspecione as chamadas ali mesmo, sem criar collection.
 - O Gravador HAR ganhou uma linha do tempo e a aba "Tempo", que mostram onde cada chamada gastou tempo, da conexão ao download.
 - **Painéis flutuantes**: o chat do agente e o painel inferior podem ser destacados e ficar flutuando sobre a janela, no lugar e no tamanho que você quiser. Use o botão no cabeçalho do painel ou arraste-o pelo cabeçalho; para encaixar de volta, arraste até a borda.
+- **Recuperação da gravação HAR**: se o Alcy fechar inesperadamente durante uma gravação, o Gravador HAR pergunta ao reabrir se você quer recuperar as chamadas ou descartá-las.
 
 ### Changed
 
@@ -53,6 +54,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Nomes de variáveis, URLs e outros valores técnicos não recebem mais sublinhados do corretor ortográfico nos flows e nos editores de requisições, variáveis e mocks.
 - Descartar alterações no Git atualiza na hora as requisições que estão abertas em abas, sem precisar fechá-las e abri-las de novo; edições ainda não salvas são mantidas.
 - A aba de revisão do Git fecha sozinha depois de um commit, de um descarte, de restaurar uma versão do histórico ou de concluir ou cancelar uma mesclagem.
+- Uma falha na interface não deixa mais a janela escura e travada: o Alcy percebe que ela parou de funcionar e a reinicia sozinho.
+- Gravações HAR longas ou com respostas grandes não esgotam mais a memória nem deixam o app cada vez mais lento.
 
 ### Security
 

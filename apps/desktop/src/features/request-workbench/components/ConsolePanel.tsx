@@ -1,5 +1,8 @@
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
+import { ErrorBoundary } from '../../../shared/crash-recovery/ErrorBoundary'
 import { useLanguage } from '../../../shared/i18n/use-language'
+import { Button } from '../../../shared/ui/Button'
+import { EmptyState } from '../../../shared/ui/EmptyState'
 import { IconButton } from '../../../shared/ui/IconButton'
 import { CloseIcon, DetachPanelIcon, DockPanelIcon } from '../../../shared/ui/icons'
 import { Tabs } from '../../../shared/ui/Tabs'
@@ -46,6 +49,14 @@ export function ConsolePanel({
   findReplace,
 }: ConsolePanelProps) {
   const { t } = useLanguage()
+  /** An error in one tab stays in it: the rest of the app keeps working. */
+  const panelError = (retry: () => void) => (
+    <EmptyState
+      title={t('devConsole.panelErrorTitle')}
+      description={t('devConsole.panelErrorDescription')}
+      action={<Button variant="ghost" size="sm" onClick={retry}>{t('common.retry')}</Button>}
+    />
+  )
 
   return (
     <div className="console-panel">
@@ -88,7 +99,9 @@ export function ConsolePanel({
         className="console-panel-content ui-tabpanel-motion"
         hidden={tab !== 'recording'}
       >
-        <HarRecorderView recorder={recorder} />
+        <ErrorBoundary area="har recorder" fallback={panelError}>
+          <HarRecorderView recorder={recorder} />
+        </ErrorBoundary>
       </div>
       <div
         id="tabpanel-console-panel-console"
@@ -97,7 +110,9 @@ export function ConsolePanel({
         className="console-panel-content ui-tabpanel-motion"
         hidden={tab !== 'console'}
       >
-        <ConsoleLogView entries={entries} onClear={onClear} onRemove={onRemove} />
+        <ErrorBoundary area="console" fallback={panelError}>
+          <ConsoleLogView entries={entries} onClear={onClear} onRemove={onRemove} />
+        </ErrorBoundary>
       </div>
       <div
         id="tabpanel-console-panel-findReplace"
@@ -106,7 +121,9 @@ export function ConsolePanel({
         className="console-panel-content ui-tabpanel-motion"
         hidden={tab !== 'findReplace'}
       >
-        {findReplace}
+        <ErrorBoundary area="find and replace" fallback={panelError}>
+          {findReplace}
+        </ErrorBoundary>
       </div>
     </div>
   )

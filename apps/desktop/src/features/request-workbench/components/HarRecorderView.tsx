@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import type { InterruptedHarSession } from '../../../bindings/har-session'
 import { useLanguage } from '../../../shared/i18n/use-language'
 import { Badge } from '../../../shared/ui/Badge'
 import { Button } from '../../../shared/ui/Button'
@@ -13,7 +14,7 @@ import type { ConsoleEntry } from '../use-console-state'
 import { responseSizeBytes, timingSegments, waterfallParts, waterfallRange, type TimingPhase, type WaterfallRange } from '../har-timing'
 import { formatSize } from '../response-summary'
 import { HAR_RECORDER_DROP_TARGET, useHarFileDrop } from '../use-har-file-drop'
-import { MAX_RECORDER_ENTRIES } from '../use-recorder-state'
+import { MAX_RECORDER_ENTRIES } from '../recorder-entries'
 import { CookiesList } from './CookiesList'
 import { ERROR_LABEL_KEY, entryLevel, timeColumnStyle } from './console-entry-presentation'
 import { RawExchangeView } from './RawExchangeView'
@@ -42,6 +43,11 @@ export interface HarRecorderControls {
   onImport: () => void
   /** Opens `.har` files dropped on the panel. */
   onImportPaths: (paths: string[]) => void
+  /** Recording left behind by an unexpected close, waiting for a decision. */
+  interrupted: InterruptedHarSession | null
+  restoring: boolean
+  onRestoreInterrupted: () => void
+  onDiscardInterrupted: () => void
 }
 
 interface HarRecorderViewProps {
@@ -112,6 +118,14 @@ export function HarRecorderView({ recorder }: HarRecorderViewProps) {
             {!recorder.importing && <span>{t('devConsole.recorderDropHint')}</span>}
           </div>
         </div>
+      )}
+      {recorder.interrupted && (
+        <InterruptedRecordingAlert
+          session={recorder.interrupted}
+          restoring={recorder.restoring}
+          onRestore={recorder.onRestoreInterrupted}
+          onDiscard={recorder.onDiscardInterrupted}
+        />
       )}
       <div className="har-command-bar">
         <div className={`har-state har-state--${state}`} role="status">
@@ -243,6 +257,35 @@ export function HarRecorderView({ recorder }: HarRecorderViewProps) {
         </div>
       )}
     </section>
+  )
+}
+
+interface InterruptedRecordingAlertProps {
+  session: InterruptedHarSession
+  restoring: boolean
+  onRestore: () => void
+  onDiscard: () => void
+}
+
+function InterruptedRecordingAlert({ session, restoring, onRestore, onDiscard }: InterruptedRecordingAlertProps) {
+  const { t, language } = useLanguage()
+  const time =
+    session.lastRecordedAtMs === null
+      ? '—'
+      : new Intl.DateTimeFormat(language, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(session.lastRecordedAtMs))
+  return (
+    <div className="har-interrupted" role="alert">
+      <div className="har-interrupted-text">
+        <strong>{t('devConsole.recorderInterruptedTitle')}</strong>
+        <span>{t('devConsole.recorderInterruptedDescription', { count: session.entries, time })}</span>
+      </div>
+      <Button variant="ghost" size="sm" onClick={onDiscard} disabled={restoring}>
+        {t('devConsole.recorderInterruptedDiscard')}
+      </Button>
+      <Button variant="primary" size="sm" onClick={onRestore} isLoading={restoring} disabled={restoring}>
+        {t('devConsole.recorderInterruptedRestore')}
+      </Button>
+    </div>
   )
 }
 

@@ -32,6 +32,7 @@ pub mod get_load_run_history;
 pub mod grpc;
 #[cfg(test)]
 pub(crate) mod grpc_test_server;
+pub mod har_session;
 pub mod history;
 pub mod import_fetcher;
 pub mod import_flow;
