@@ -54,6 +54,7 @@ import { usePointerDrag } from '../../../shared/use-pointer-drag'
 import './workbench-modules.css'
 import './workbench-rail.css'
 import type { WorkspaceScriptTrust } from '../../../bindings/script-trust'
+import type { BatchScriptChange } from '../batch-scripts'
 
 export type SidebarTab = SidebarModuleId
 
@@ -108,6 +109,7 @@ interface CollectionsPanelSlice {
   onRemoveLabel: (name: string) => void
   onRemove: (id: string) => void
   onRemoveMany: (ids: string[]) => void
+  onAddBatchScript: (requestIds: string[], change: BatchScriptChange) => Promise<boolean>
   onMoveMany: (ids: string[], targetParentId: string) => void
   onCopyItems: (ids: string[]) => void
   onPasteItems: (targetParentId: string) => boolean

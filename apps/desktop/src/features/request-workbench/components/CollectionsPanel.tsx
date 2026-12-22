@@ -23,6 +23,7 @@ import { EmptyState } from '../../../shared/ui/EmptyState'
 import {
   ChevronRightIcon,
   CheckIcon,
+  CodeIcon,
   AlertIcon,
   CloseIcon,
   CollapseAllIcon,
@@ -65,6 +66,7 @@ import type { AlphabeticalSortDirection, NodeScripts } from '../collection-tree'
 import type { ImportOutcome } from '../use-collections-state'
 import type { WorkspaceScriptTrust } from '../../../bindings/script-trust'
 import { nodeHasScripts } from '../script-trust'
+import { batchScriptTargets, type BatchScriptChange } from '../batch-scripts'
 import {
   filterCollections,
   hasCollectionFilters,
@@ -92,6 +94,12 @@ import './collection-labels.css'
 const ImportCollectionModal = lazy(() => import('./ImportCollectionModal').then((module) => ({ default: module.ImportCollectionModal })))
 
 const ImportNotesModal = lazy(() => import('./ImportNotesModal').then((module) => ({ default: module.ImportNotesModal })))
+
+// The script editor is only needed once the modal opens.
+const BatchScriptModal = lazy(() => import('./BatchScriptModal').then((module) => ({ default: module.BatchScriptModal })))
+
+const EMPTY_BATCH_SCRIPT: BatchScriptChange = { phase: 'pre', script: '', mode: 'after' }
+
 /** A collection is a root folder; dragging onto it reorders collections rather than nesting a folder. */
 type NodeKind = 'request' | 'folder' | 'collection' | 'example'
 
@@ -158,6 +166,8 @@ interface CollectionsPanelProps {
   onRemove: (id: string) => void
   /** Remove the normalized selection together (spec 0104). */
   onRemoveMany: (ids: string[]) => void
+  /** Add one script to many requests; resolves to whether it was saved. */
+  onAddBatchScript: (requestIds: string[], change: BatchScriptChange) => Promise<boolean>
   /** Move selected folders and requests to targetParentId together (spec 0104). */
   onMoveMany: (ids: string[], targetParentId: string) => void
   /** Ctrl+C: keep these items to paste later. */
@@ -709,6 +719,7 @@ interface FolderRowProps {
   onRun: (id: string) => void
   onGenerateFlow: (id: string) => void
   onOpenSettings: (id: string) => void
+  onAddScript: (id: string) => void
   nextSortDirectionFor: (id: string) => AlphabeticalSortDirection
   onSort: (id: string) => void
   onToggleMenu: (id: string) => void
@@ -790,6 +801,7 @@ function FolderRow({
   onRun,
   onGenerateFlow,
   onOpenSettings,
+  onAddScript,
   nextSortDirectionFor,
   onSort,
   onToggleMenu,
@@ -1045,6 +1057,14 @@ function FolderRow({
                 onCloseMenu()
               }}
             />
+            <MenuItem
+              label={t('batchScript.menuItem')}
+              disabled={!containsRequest(node)}
+              onSelect={() => {
+                onAddScript(node.id)
+                onCloseMenu()
+              }}
+            />
             {FEATURE_FLAGS.webclientExport ? (
               <MenuItem
                 label={t('collections.exportMenuItem')}
@@ -1122,6 +1142,7 @@ function FolderRow({
               onRun={onRun}
               onGenerateFlow={onGenerateFlow}
               onOpenSettings={onOpenSettings}
+              onAddScript={onAddScript}
               nextSortDirectionFor={nextSortDirectionFor}
               onSort={onSort}
               onToggleMenu={onToggleMenu}
@@ -1206,6 +1227,7 @@ export function CollectionsPanel({
   onRemoveLabel,
   onRemove,
   onRemoveMany,
+  onAddBatchScript,
   onMoveMany,
   onCopyItems,
   onPasteItems,
@@ -1298,6 +1320,15 @@ export function CollectionsPanel({
   const [selectionMode, setSelectionMode] = useState(false)
   const [pendingBatchRemove, setPendingBatchRemove] = useState(false)
   const [batchMoveOpen, setBatchMoveOpen] = useState(false)
+  /** Items whose requests receive a script; `null` keeps the modal closed. */
+  const [batchScriptIds, setBatchScriptIds] = useState<string[] | null>(null)
+  /** Survives closing the modal, so a stray Esc or outside click does not lose the script. */
+  const [batchScriptDraft, setBatchScriptDraft] = useState(EMPTY_BATCH_SCRIPT)
+  const batchTargets = useMemo(
+    () => (batchScriptIds === null ? [] : batchScriptTargets(collections, batchScriptIds, workspaceScriptTrust)),
+    [collections, batchScriptIds, workspaceScriptTrust],
+  )
+  const lockedCollectionIds = [...new Set(batchTargets.filter((target) => target.locked).map((target) => target.collectionId))]
   const selection = useMemo(() => topLevelSelection(collections, selectedIds), [collections, selectedIds])
   const isCollectionId = (id: string) => collections.some((collection) => collection.id === id)
   const selectionHasCollection = selection.some(isCollectionId)
@@ -1890,6 +1921,12 @@ export function CollectionsPanel({
               onClick={() => onExportCollections(selection)}
             />
             <IconButton
+              icon={<CodeIcon size={13} />}
+              label={t('batchScript.selectionAction')}
+              disabled={selectionRemovalCounts.requests === 0}
+              onClick={() => setBatchScriptIds(selection)}
+            />
+            <IconButton
               icon={<StarIcon size={13} filled={selectionAllFavorite} />}
               label={t(selectionAllFavorite ? 'collections.selectionUnfavorite' : 'collections.selectionFavorite')}
               aria-pressed={selectionAllFavorite}
@@ -1986,6 +2023,7 @@ export function CollectionsPanel({
                 onRun={onRunCollection}
                 onGenerateFlow={onGenerateFlow}
                 onOpenSettings={setSettingsNodeId}
+                onAddScript={(id) => setBatchScriptIds([id])}
                 nextSortDirectionFor={nextSortDirection}
                 onSort={sortChildren}
                 onToggleMenu={toggleMenu}
@@ -2161,6 +2199,32 @@ export function CollectionsPanel({
             onImportPrepared={(items) => { discardFailedImports(); void runPreparedImports(items) }}
             existingEnvironments={importEnvironmentTargets}
             scriptsCanBeTrusted={workspaceScriptTrust === 'trusted'}
+          />
+        </Suspense>
+      )}
+
+      {batchScriptIds !== null && (
+        <Suspense fallback={null}>
+          <BatchScriptModal
+            targets={batchTargets}
+            initialChange={batchScriptDraft}
+            onChange={setBatchScriptDraft}
+            onTrustScripts={
+              workspaceScriptTrust !== 'trusted'
+                ? onTrustWorkspaceScripts
+                : lockedCollectionIds.length === 1
+                  ? () => onTrustCollectionScripts(lockedCollectionIds[0])
+                  : undefined
+            }
+            onApply={async (requestIds, change) => {
+              const applied = await onAddBatchScript(requestIds, change)
+              if (applied) {
+                setBatchScriptDraft(EMPTY_BATCH_SCRIPT)
+                clearSelection()
+              }
+              return applied
+            }}
+            onClose={() => setBatchScriptIds(null)}
           />
         </Suspense>
       )}

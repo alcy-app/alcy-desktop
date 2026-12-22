@@ -137,6 +137,7 @@ import type { MockServerDto } from '../../bindings/mock-servers'
 import type { FlowState } from '../flows/flows.types'
 import { useCollectionsState, type ImportOutcome } from './use-collections-state'
 import { useCollectionFavorites } from './use-collection-favorites'
+import { useBatchScripts } from './use-batch-scripts'
 import { useWorkspaceScriptTrust } from './use-workspace-script-trust'
 import { collectionOfRequest, collectionScriptsLock, scriptedItems } from './script-trust'
 import { ScriptTrustDialog } from './components/ScriptTrustDialog'
@@ -450,6 +451,12 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     tabs: workbench.tabs,
     replaceTabDraft: workbench.replaceTabDraft,
     followSavedContent: workbench.followSavedContent,
+  })
+  const addBatchScript = useBatchScripts({
+    rootPath: workspace.rootPath,
+    commitCollections: collections.commitCollections,
+    tabs: workbench.tabs,
+    replaceTabDraft: workbench.replaceTabDraft,
   })
   // Collection/folder variables override environment values for highlighting, suggestions, sharing and HAR.
   const effectiveVariables = workbench.effectiveVariables
@@ -1821,6 +1828,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
       onRemoveLabel: collections.removeLabel,
       onRemove: collections.remove,
       onRemoveMany: collections.removeMany,
+      onAddBatchScript: addBatchScript,
       onMoveMany: collections.moveMany,
       onCopyItems: collections.copyItems,
       onPasteItems: collections.pasteItems,
@@ -1882,6 +1890,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
       collections.removeLabel,
       collections.remove,
       collections.removeMany,
+      addBatchScript,
       collections.moveMany,
       collections.copyItems,
       collections.pasteItems,

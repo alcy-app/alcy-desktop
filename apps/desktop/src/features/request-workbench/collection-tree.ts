@@ -330,7 +330,7 @@ export function findExample(nodes: TreeNode[], id: string): { request: RequestSu
   return null
 }
 
-function mapRequests(nodes: TreeNode[], fn: (request: RequestSummary) => RequestSummary): TreeNode[] {
+export function mapRequests(nodes: TreeNode[], fn: (request: RequestSummary) => RequestSummary): TreeNode[] {
   return nodes.map((node) => ({ ...node, folders: mapRequests(node.folders, fn), requests: node.requests.map(fn) }))
 }
 
