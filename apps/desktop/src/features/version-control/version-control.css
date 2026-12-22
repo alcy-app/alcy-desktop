@@ -272,7 +272,7 @@
 .vc-tree-items { padding: 0 0 var(--space-1) 42px; }
 .vc-tree-items li { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; border-radius: var(--radius-sm); content-visibility: auto; contain-intrinsic-size: 34px; }
 .vc-tree-items li > .ui-checkbox { justify-self: center; }
-.vc-change-tree .ui-checkbox-input:focus-visible + .ui-checkbox-control { outline: 0; box-shadow: inset 0 0 0 1px var(--text-muted); }
+.vc-change-tree .ui-checkbox-input:focus-visible:not(:where([data-quiet-focus])) + .ui-checkbox-control { outline: 0; box-shadow: inset 0 0 0 1px var(--text-muted); }
 .vc-tree-items li:hover { background: var(--surface-overlay); }
 .vc-review { display: flex; min-width: 0; min-height: 0; flex: 1; flex-direction: column; overflow: hidden; background: var(--surface); }
 .vc-review-header { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); padding: var(--space-4); border-bottom: 1px solid var(--border); }

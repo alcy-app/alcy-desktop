@@ -45,6 +45,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Fixed
 
+- Clicar em um botão com o Shift pressionado não deixa mais uma borda de seleção em volta dele. A borda continua aparecendo ao navegar pelo teclado.
 - Segurar o campo de nome de uma requisição, pasta ou collection não inicia mais o arraste do item, então dá para selecionar o texto normalmente.
 - Fazer pull com mesclagem num workspace git que não versiona ambientes não apaga mais os ambientes de quem os versiona.
 - Trocar o ambiente ativo, abrir um flow sem editá-lo ou renomear o apelido do workspace não marca mais alterações para commit no Git.

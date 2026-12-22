@@ -126,8 +126,9 @@
   outline: none;
 }
 
-.documents-row:has(.documents-row-main:focus-visible) {
-  box-shadow: inset 0 0 0 2px var(--focus-ring);
+.documents-row:has(.documents-row-main:focus-visible:not(:where([data-quiet-focus]))) {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
 }
 
 .documents-row-main:disabled {

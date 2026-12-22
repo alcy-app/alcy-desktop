@@ -390,7 +390,7 @@
 }
 
 .agent-reference:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-ring);
   outline-offset: 1px;
 }
 
@@ -670,7 +670,7 @@
 
 .agent-tool-group-toggle:focus-visible {
   border-radius: var(--radius-sm);
-  outline: 2px solid var(--focus);
+  outline: var(--focus-ring);
   outline-offset: 2px;
 }
 

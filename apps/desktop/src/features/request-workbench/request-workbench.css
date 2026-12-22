@@ -446,7 +446,7 @@
   background: var(--surface-raised);
 }
 
-.rw-request-breadcrumb-rename:focus-visible {
+.rw-request-breadcrumb-rename:focus-visible:not(:where([data-quiet-focus])) {
   outline: none;
   border-color: var(--focus);
 }
@@ -1030,7 +1030,7 @@
 }
 
 .rw-generated-headers-toggle:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-ring);
   outline-offset: 1px;
 }
 
@@ -1166,7 +1166,7 @@
   background: var(--bg);
 }
 
-.rw-auth-control .ui-option-select:focus-visible,
+.rw-auth-control .ui-option-select:focus-visible:not(:where([data-quiet-focus])),
 .rw-auth-control .ui-option-select[aria-expanded='true'] {
   border-color: transparent;
   background: var(--bg);

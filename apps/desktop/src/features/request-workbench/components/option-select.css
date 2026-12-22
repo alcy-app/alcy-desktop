@@ -23,7 +23,7 @@
   border-color: var(--control-border-hover);
 }
 
-.ui-option-select:focus-visible,
+.ui-option-select:focus-visible:not(:where([data-quiet-focus])),
 .ui-option-select[aria-expanded='true'] {
   outline: none;
   border-color: var(--focus);

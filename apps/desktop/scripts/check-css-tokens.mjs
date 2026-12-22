@@ -20,6 +20,7 @@ const DECLARATIONS = [
   [/font-size:\s*([^;}]+)/, isRaw, 'raw font-size'],
   [/font-weight:\s*([^;}]+)/, isRaw, 'raw font-weight'],
   [/border-radius:\s*([^;}]+)/, (value) => value.split(/\s+/).some((part) => /^\d/.test(part) && part !== '0'), 'raw border-radius'],
+  [/outline:\s*([^;}]+)/, (value) => /^2px solid var\(--focus\)/.test(value), 'raw focus ring (use --focus-ring, which pointer focus turns off)'],
   [/transition(?:-property)?:\s*([^;}]+)/, (value) => /\ball\b/.test(value), 'transition on every property'],
 ]
 

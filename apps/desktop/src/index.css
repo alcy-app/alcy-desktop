@@ -103,6 +103,16 @@ button:active,
 }
 
 /*
+ * Focused with the pointer (see shared/pointer-focus.ts): no ring, not even when
+ * Shift is pressed. The sibling covers controls drawn next to a hidden input.
+ * Rings made with a border or shadow exclude the attribute in their own rule.
+ */
+[data-quiet-focus],
+[data-quiet-focus] + * {
+  --focus-ring: none;
+}
+
+/*
  * Scrollbars: somente ::-webkit-scrollbar — `scrollbar-width`/`scrollbar-color`
  * desativam esses pseudo-elementos no Chromium (WebView2) e só existem em
  * WebKitGTK recente; este é o único caminho que cobre os dois alvos.

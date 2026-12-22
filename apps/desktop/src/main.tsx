@@ -9,9 +9,11 @@ import { LanguageProvider } from './shared/i18n/LanguageProvider'
 import { installButtonMousedownWorkaround } from './shared/button-mousedown-workaround'
 import { installGlobalLogHandlers } from './shared/logging/logger'
 import { installNativeTextUndo, isLinuxWebView } from './shared/native-text-undo'
+import { installPointerFocus } from './shared/pointer-focus'
 import { installBrowserFindSuppression } from './shared/suppress-browser-find'
 import { startUsageEvents } from './shared/usage-events/track-usage'
 
+installPointerFocus()
 installButtonMousedownWorkaround()
 installGlobalLogHandlers()
 installBrowserFindSuppression()
