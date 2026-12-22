@@ -16,8 +16,8 @@ export function systemTheme(): Theme {
   return typeof window.matchMedia === 'function' && window.matchMedia(SYSTEM_DARK_QUERY).matches ? 'dark' : 'light'
 }
 
-const LIGHT_PREVIEW = ['#f3f3f3', '#ffffff', '#2a2a2a', '#1f1f1f', '#15763a', '#a34a08', '#cc2222']
-const DARK_PREVIEW = ['#111111', '#181818', '#dadada', '#ededed', '#4cc97f', '#eba13a', '#f47c7c']
+const LIGHT_PREVIEW = ['#f4f5f8', '#ffffff', '#2b2f3a', '#5b4bd6', '#15763a', '#a34a08', '#cc2222']
+const DARK_PREVIEW = ['#111216', '#181a20', '#d9dbe2', '#6c5ce4', '#34d399', '#f5a524', '#f87171']
 
 /** Literal colors of each theme for the preview in Settings. They are kept apart
  * from the CSS tokens so the card shows its theme whatever the active one is;

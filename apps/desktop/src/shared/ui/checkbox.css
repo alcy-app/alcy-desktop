@@ -39,7 +39,7 @@
 }
 
 .ui-checkbox-input:hover:not(:disabled) + .ui-checkbox-control {
-  border-color: var(--control-border-hover);
+  border-color: var(--accent-strong);
   background: var(--surface-raised);
 }
 

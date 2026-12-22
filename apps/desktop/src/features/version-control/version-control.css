@@ -357,7 +357,7 @@
 .vc-resolver-items > button[aria-selected='true'] { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); box-shadow: inset 2px 0 var(--accent); }
 .vc-resolver-items small { color: var(--warning); font-size: var(--font-size-xs); }
 .vc-resolver-items small[data-side='local'] { color: var(--success); }
-.vc-resolver-items small[data-side='remote'] { color: var(--accent); }
+.vc-resolver-items small[data-side='remote'] { color: var(--accent-strong); }
 .vc-resolver-detail { min-width: 0; overflow-y: auto; padding: var(--space-4); }
 .vc-resolver-entity-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
 .vc-resolver-entity-header > div { display: flex; align-items: center; gap: var(--space-2); }
@@ -485,7 +485,7 @@
 .vc-graph-cell { flex: none; }
 .vc-graph-cell path { fill: none; stroke: currentColor; stroke-width: 1.5; }
 .vc-graph-cell circle { fill: currentColor; }
-.vc-graph-lane-0 { color: var(--accent); }
+.vc-graph-lane-0 { color: var(--accent-strong); }
 .vc-graph-lane-1 { color: var(--warning); }
 .vc-graph-lane-2 { color: var(--success); }
 .vc-graph-lane-3 { color: var(--info); }

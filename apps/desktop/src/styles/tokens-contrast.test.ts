@@ -88,6 +88,16 @@ describe.each(Object.entries(THEMES))('%s theme contrast', (_, tokens) => {
     }
   })
 
+  it.each(['--accent-soft', '--accent-softer'])('selected text reads on %s', (tint) => {
+    for (const surface of SURFACES) {
+      expect(contrast(color('--accent-strong'), color(tint, color(surface))), surface).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('text reads on the selection background', () => {
+    for (const name of ['--text', '--text-heading']) expect(contrast(color(name), color('--selection-bg')), name).toBeGreaterThanOrEqual(4.5)
+  })
+
   it.each(['--control-border', '--focus'])('%s stands out from every surface', (name) => {
     for (const surface of SURFACES) expect(contrast(color(name), color(surface)), surface).toBeGreaterThanOrEqual(3)
   })

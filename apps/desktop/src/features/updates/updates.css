@@ -39,7 +39,7 @@
 
 .updates-status-icon[data-tone='accent'] {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 .updates-status-icon[data-tone='error'] {
@@ -259,7 +259,7 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: var(--accent-softer);
-  color: var(--accent);
+  color: var(--accent-strong);
   font: inherit;
   font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;

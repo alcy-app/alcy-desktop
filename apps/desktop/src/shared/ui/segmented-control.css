@@ -54,7 +54,7 @@
 .ui-segmented--stacked .ui-segmented-option--active:hover:not(:disabled) {
   border-color: var(--accent);
   background: var(--accent-softer);
-  color: var(--text-heading);
+  color: var(--accent-strong);
   font-weight: var(--font-weight-medium);
 }
 
@@ -97,7 +97,7 @@
 .ui-segmented--inline .ui-segmented-option--active,
 .ui-segmented--inline .ui-segmented-option--active:hover:not(:disabled) {
   background: transparent;
-  color: var(--text-heading);
+  color: var(--accent-strong);
 }
 
 /* The thumb is a pseudo-element so useSlidingIndicator can move it without moving the label. */

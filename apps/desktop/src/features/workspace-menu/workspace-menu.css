@@ -60,7 +60,7 @@
 
 .ws-menu-scope[data-scope='remote'] {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 /* Cartão e itens de menu vêm de shared/ui/menu.css; aqui só o posicionamento
@@ -204,7 +204,7 @@
 
 .ws-menu-item-folder:not(:disabled):hover,
 .ws-menu-item-folder:not(:disabled):focus-visible {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 .ws-menu-item-folder:not(:disabled):hover .ws-menu-item-folder-name {
@@ -232,7 +232,7 @@
 .ws-menu-item-git {
   display: inline-flex;
   flex-shrink: 0;
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 .ws-menu-item-name {
@@ -320,7 +320,7 @@
 }
 
 .ws-menu-rename-option:not(:disabled):hover .ws-menu-rename-option-icon {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 .ws-menu-rename-option-text {

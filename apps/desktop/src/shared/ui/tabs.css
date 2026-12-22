@@ -50,7 +50,7 @@
 
 /* Keep font weight stable on selection so adjacent tabs do not shift. */
 .ui-tab[aria-selected='true'] {
-  color: var(--text-heading);
+  color: var(--accent-strong);
 }
 
 .ui-tab[aria-selected='true']::after {

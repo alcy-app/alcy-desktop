@@ -1,35 +1,35 @@
 /* Semantic app tokens. Themes (data-theme on <html>, set by shared/appearance/) override colors and shadows only. Light is the default. Soft colors derive from the palette through color-mix (WebKitGTK >= 2.40, Chromium >= 111).
  *
- * Color carries meaning: actions and selection use ink (--accent), everything colored says something (method, protocol, status, variable, label, focus). When changing a palette, update THEME_PREVIEW in shared/appearance/theme.ts and the share image palette; tokens-contrast.test.ts checks the WCAG AA pairs. */
+ * Purple (--accent) is the brand: main action, selection, active item, focus and links. Method, protocol, status, variables and labels have their own colors, so purple never stands for them. When changing a palette, update THEME_PREVIEW in shared/appearance/theme.ts and the share image palette; tokens-contrast.test.ts checks the WCAG AA pairs. */
 :root {
-  /* Colors: base (default light theme). Pure neutrals, matching the logo. */
-  --bg: #f3f3f3;
+  /* Colors: base (default light theme). Cool neutrals. */
+  --bg: #f4f5f8;
   --surface: #ffffff;
-  --surface-raised: #f8f8f8;
+  --surface-raised: #f8f9fb;
   --surface-overlay: #ffffff;
   /* Decorative dividers and container outlines; low contrast on purpose. */
-  --border: #e0e0e0;
-  --border-subtle: #ebebeb;
-  --border-strong: #c4c4c4;
-  --text: #2a2a2a;
-  --text-muted: #626262;
-  --text-heading: #111111;
+  --border: #dfe2e8;
+  --border-subtle: #eceef2;
+  --border-strong: #c6cad3;
+  --text: #2b2f3a;
+  --text-muted: #626777;
+  --text-heading: #14171f;
   --text-body: var(--text);
-  /* Ink: --accent is the solid fill of the main action, behind --on-accent; --accent-strong is ink used as text or indicator. */
-  --accent: #1f1f1f;
-  --accent-hover: #3a3a3a;
-  --accent-pressed: #000000;
-  --accent-strong: #111111;
+  /* --accent is a solid fill behind --on-accent; use --accent-strong for text and icons, since --accent is too dark for them on the dark theme. */
+  --accent: #5b4bd6;
+  --accent-hover: #4d3ec6;
+  --accent-pressed: #3f31ab;
+  --accent-strong: #4a3bc0;
   --on-accent: #ffffff;
-  --caret: #111111;
-  --backdrop: rgba(0, 0, 0, 0.32);
+  --caret: #14171f;
+  --backdrop: rgba(20, 23, 31, 0.32);
   --preview-bg: #fff;
   /* Status tones work as text and icons on every surface. */
   --success: #15763a;
   --warning: #a34a08;
   --error: #cc2222;
   --info: #1d5fd1;
-  /* Solid status fills and the text on them. These do not flip with the theme, unlike --on-accent. */
+  /* Solid status fills and the text on them. The same in both themes. */
   --success-solid: #15803d;
   --warning-solid: #b45309;
   --error-solid: #cc2222;
@@ -37,22 +37,22 @@
   --success-solid-hover: #116932;
   --on-status: #ffffff;
   /* Interaction: focus, drop targets and links. */
-  --focus: #1d5fd1;
-  --link: #1d5fd1;
+  --focus: var(--accent);
+  --link: var(--accent-strong);
   /* {{variables}} and route parameters. */
   --variable: #0f6e67;
   /* Contact shadow plus a soft ambient one. */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
-  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 14px rgba(0, 0, 0, 0.09);
-  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.07), 0 14px 40px rgba(0, 0, 0, 0.15);
+  --shadow-sm: 0 1px 2px rgba(20, 23, 31, 0.07);
+  --shadow-md: 0 1px 2px rgba(20, 23, 31, 0.07), 0 4px 14px rgba(20, 23, 31, 0.1);
+  --shadow-lg: 0 2px 6px rgba(20, 23, 31, 0.08), 0 14px 40px rgba(20, 23, 31, 0.16);
 
   /* Colors: derived. */
-  --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
-  --accent-softer: color-mix(in srgb, var(--accent) 6%, transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-softer: color-mix(in srgb, var(--accent) 10%, transparent);
   --focus-soft: color-mix(in srgb, var(--focus) 12%, transparent);
   --variable-soft: color-mix(in srgb, var(--variable) 12%, transparent);
   /* Selected text and rows: tinted, so it never reads as a hover. */
-  --selection-bg: color-mix(in srgb, var(--focus) 20%, var(--surface-raised));
+  --selection-bg: color-mix(in srgb, var(--accent) 24%, var(--surface-raised));
   --error-soft: color-mix(in srgb, var(--error) 11%, transparent);
   --success-soft: color-mix(in srgb, var(--success) 11%, transparent);
   --warning-soft: color-mix(in srgb, var(--warning) 11%, transparent);
@@ -81,16 +81,16 @@
   --status-4xx: var(--warning);
   --status-5xx: var(--error);
 
-  /* Colors: code. Keys stay in ink so values stand out. */
-  --syntax-key: var(--text-heading);
+  /* Colors: code. Keys carry the brand color; keywords stay blue to tell them apart. */
+  --syntax-key: var(--accent-strong);
   --syntax-string: var(--success);
   --syntax-number: var(--warning);
-  --syntax-keyword: #1d5fd1;
+  --syntax-keyword: var(--info);
   --syntax-variable: var(--variable);
 
   /* Colors: flow canvas blocks (spec 0087). */
   --flow-tone-start: var(--success);
-  --flow-tone-control: #525252;
+  --flow-tone-control: var(--accent-strong);
   --flow-tone-request: var(--info);
   --flow-tone-data: #a21caf;
   --flow-tone-time: var(--warning);
@@ -159,8 +159,8 @@
   /* Control surfaces derive from text/surface colors through color-mix so hover darkens light themes and lightens dark themes. */
   --control-bg: var(--surface);
   /* Outline of fields, selects and checkboxes: at least 3:1 against their surface (WCAG 1.4.11). */
-  --control-border: #8a8a8a;
-  --control-border-hover: #5f5f5f;
+  --control-border: #858a98;
+  --control-border-hover: #5b6070;
   --control-hover-bg: color-mix(in srgb, var(--text) 6%, transparent);
   --control-active-bg: color-mix(in srgb, var(--text) 10%, transparent);
   --segmented-track-bg: color-mix(in srgb, var(--text) 5%, var(--surface));
@@ -204,46 +204,42 @@
 
 [data-theme='dark'] {
   /* Colors: base (dark theme). */
-  --bg: #111111;
-  --surface: #181818;
-  --surface-raised: #1f1f1f;
-  --surface-overlay: #252525;
-  --border: #2e2e2e;
-  --border-subtle: #242424;
-  --border-strong: #454545;
-  --text: #dadada;
-  --text-muted: #9c9c9c;
-  --text-heading: #f5f5f5;
-  /* Ink flips: the main action is near white with dark text. */
-  --accent: #ededed;
-  --accent-hover: #ffffff;
-  --accent-pressed: #cfcfcf;
-  --accent-strong: #f5f5f5;
-  --on-accent: #141414;
+  --bg: #111216;
+  --surface: #181a20;
+  --surface-raised: #1d2027;
+  --surface-overlay: #22252d;
+  --border: #2a2d35;
+  --border-subtle: #22252c;
+  --border-strong: #3a3e48;
+  --text: #d9dbe2;
+  --text-muted: #9296a2;
+  --text-heading: #f3f4f7;
+  --accent: #6c5ce4;
+  --accent-hover: #7061e6;
+  --accent-pressed: #5a49d2;
+  --accent-strong: #a59bf7;
+  --on-accent: #ffffff;
   --preview-bg: #fff;
-  --success: #4cc97f;
-  --warning: #eba13a;
-  --error: #f47c7c;
-  --info: #6ea8fe;
-  --focus: #6ea8fe;
-  --link: #6ea8fe;
+  --success: #34d399;
+  --warning: #f5a524;
+  --error: #f87171;
+  --info: #60a5fa;
+  --focus: var(--accent-strong);
   --variable: #4fd1c0;
   --caret: #fff;
-  --backdrop: rgba(0, 0, 0, 0.6);
+  --backdrop: rgba(5, 6, 9, 0.68);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 1px 3px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.36);
   --shadow-lg: 0 2px 8px rgba(0, 0, 0, 0.4), 0 18px 48px rgba(0, 0, 0, 0.5);
-  --selection-bg: color-mix(in srgb, var(--focus) 30%, var(--surface-raised));
-  --control-border: #6f6f6f;
-  --control-border-hover: #9a9a9a;
+  --selection-bg: color-mix(in srgb, var(--accent) 38%, var(--surface-raised));
+  --control-border: #70758a;
+  --control-border-hover: #9a9fae;
   --segmented-track-bg: color-mix(in srgb, var(--text) 4%, var(--bg));
   --segmented-thumb-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 0 0 1px var(--border-strong);
   --method-patch: #4fd1c0;
   --protocol-graphql: #f27fb2;
   --protocol-websocket: #56c5e0;
   --protocol-grpc: #a3bcd6;
-  --syntax-keyword: #6ea8fe;
-  --flow-tone-control: #a3a3a3;
   --flow-tone-data: #e879f9;
   --flow-tone-output: #2dd4bf;
   --flow-tone-note: #facc15;

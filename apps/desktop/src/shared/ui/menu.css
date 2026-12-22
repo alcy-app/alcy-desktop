@@ -97,7 +97,7 @@
 }
 
 .ui-menu-item--selected {
-  color: var(--text-heading);
+  color: var(--accent-strong);
   font-weight: var(--font-weight-semibold);
 }
 
@@ -120,7 +120,7 @@
   display: inline-flex;
   flex-shrink: 0;
   width: 12px;
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 .ui-menu-item-label {

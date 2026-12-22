@@ -547,7 +547,7 @@
 
 .collections-filter-button[data-state='active'] {
   background: var(--accent-softer);
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 /* The filter sits beside search on the left; its menu opens right. */

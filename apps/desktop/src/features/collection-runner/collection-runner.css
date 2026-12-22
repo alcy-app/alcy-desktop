@@ -226,7 +226,7 @@
   padding: 2px var(--space-2);
   border-radius: var(--radius-full);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-strong);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
   font-variant-numeric: tabular-nums;
@@ -435,7 +435,7 @@
 .runner-data-pick:hover {
   border-color: var(--accent);
   background: var(--accent-softer);
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 .runner-data-pick:focus-visible {

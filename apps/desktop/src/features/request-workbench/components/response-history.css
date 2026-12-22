@@ -89,7 +89,7 @@
 }
 
 .rw-history-row--active {
-  background: var(--surface-raised);
+  background: var(--accent-softer);
 }
 
 .rw-history-row-main {

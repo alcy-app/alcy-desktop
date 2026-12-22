@@ -231,7 +231,7 @@
 
 .rw-open-tab-pin {
   flex-shrink: 0;
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 .rw-open-tab--preview .rw-open-tab-label {

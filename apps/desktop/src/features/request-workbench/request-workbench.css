@@ -192,7 +192,7 @@
 .rw-statusbar-console[aria-expanded='true'],
 .rw-statusbar-recorder[aria-pressed='true'] {
   background: var(--accent-soft);
-  color: var(--text-heading);
+  color: var(--accent-strong);
 }
 
 .rw-statusbar-recorder[data-recording='true'] {
@@ -1479,7 +1479,7 @@
 }
 
 :is(.rw-code-view, .rw-request-body-editor, .rw-variables-editor) .cm-foldGutter .cm-gutterElement:hover {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 :is(.rw-code-view, .rw-request-body-editor, .rw-variables-editor) .cm-foldPlaceholder {
@@ -1786,5 +1786,5 @@
 
 .rw-statusbar-agent.ui-icon-button[aria-pressed='true'] {
   background: var(--accent-soft);
-  color: var(--text-heading);
+  color: var(--accent-strong);
 }

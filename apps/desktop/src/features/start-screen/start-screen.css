@@ -141,6 +141,10 @@
   color: var(--text-muted);
 }
 
+.start-screen-recent-icon {
+  color: var(--accent-strong);
+}
+
 .start-screen-recent-arrow {
   opacity: 0;
   transition: opacity var(--duration-fast) var(--ease-out);

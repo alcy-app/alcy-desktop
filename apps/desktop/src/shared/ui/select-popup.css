@@ -75,7 +75,7 @@
 }
 
 .ui-select-popup-option[aria-selected='true'] {
-  color: var(--text-heading);
+  color: var(--accent-strong);
   font-weight: var(--font-weight-medium);
 }
 
