@@ -6059,6 +6059,71 @@ describe('RequestWorkbench — painel do agente', () => {
     expect(screen.getByRole('complementary', { name: 'Agente' })).toBe(panel)
     expect(panel.closest('.agent-panel-wrapper')).not.toHaveAttribute('hidden')
   })
+
+  it('detaches the panel to float and docks it back where it was, with the same chat', async () => {
+    featureFlags.agent = true
+    onTestFinished(() => {
+      featureFlags.agent = false
+    })
+    window.localStorage.setItem('alcy:agent:dock', 'bottom')
+    render()
+    fireEvent.click(await screen.findByRole('button', { name: 'Mostrar painel do agente' }))
+    const panel = await screen.findByRole('complementary', { name: 'Agente' })
+    const wrapper = panel.closest('.agent-panel-wrapper')
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Destacar painel' }))
+    expect(wrapper).toHaveClass('floating-panel')
+    expect(screen.getByRole('complementary', { name: 'Agente' })).toBe(panel)
+    expect(screen.queryByRole('separator', { name: 'Redimensionar painel do agente' })).not.toBeInTheDocument()
+    expect(window.localStorage.getItem('alcy:agent:dock')).toBe('floating')
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Encaixar painel' }))
+    expect(wrapper).not.toHaveClass('floating-panel')
+    expect(screen.getByRole('complementary', { name: 'Agente' })).toBe(panel)
+    expect(window.localStorage.getItem('alcy:agent:dock')).toBe('bottom')
+  })
+})
+
+describe('RequestWorkbench — detached bottom panel', () => {
+  it('floats without losing its content and remembers it', async () => {
+    const { unmount } = render()
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir console de requisições' }))
+    const filter = within(screen.getByRole('tabpanel', { name: 'Console' })).getByLabelText('Filtrar chamadas')
+    fireEvent.change(filter, { target: { value: 'users' } })
+    const wrapper = filter.closest('.rw-console-wrapper')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Destacar painel' }))
+    expect(wrapper).toHaveClass('floating-panel')
+    expect(screen.queryByRole('separator', { name: 'Redimensionar console de requisições' })).not.toBeInTheDocument()
+    expect(filter).toBeInTheDocument()
+    expect(filter).toHaveValue('users')
+
+    unmount()
+    render()
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir console de requisições' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Encaixar painel' }))
+    expect(document.querySelector('.rw-console-wrapper')).not.toHaveClass('floating-panel')
+    expect(screen.getByRole('separator', { name: 'Redimensionar console de requisições' })).toBeInTheDocument()
+  })
+
+  it('keeps the floating panel used last in front', async () => {
+    featureFlags.agent = true
+    onTestFinished(() => {
+      featureFlags.agent = false
+    })
+    window.localStorage.setItem('alcy:agent:dock', 'floating')
+    window.localStorage.setItem('alcy:panel:console-floating', 'on')
+    render()
+    fireEvent.click(await screen.findByRole('button', { name: 'Mostrar painel do agente' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir console de requisições' }))
+    const agentWrapper = (await screen.findByRole('complementary', { name: 'Agente' })).closest('.agent-panel-wrapper')
+    const consoleWrapper = document.querySelector('.rw-console-wrapper')
+    expect(consoleWrapper).toHaveClass('floating-panel--front')
+
+    fireEvent.pointerDown(screen.getByRole('complementary', { name: 'Agente' }))
+    expect(agentWrapper).toHaveClass('floating-panel--front')
+    expect(consoleWrapper).not.toHaveClass('floating-panel--front')
+  })
 })
 
 describe('RequestWorkbench — feature flag do monitor de valores', () => {

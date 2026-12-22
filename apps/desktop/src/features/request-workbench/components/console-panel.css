@@ -18,6 +18,13 @@
   background: var(--surface);
 }
 
+.console-panel-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .console-panel-tabs {
   align-self: stretch;
   gap: var(--space-1);

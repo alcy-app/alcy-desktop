@@ -42,15 +42,18 @@ import { IconButton } from '../../shared/ui/IconButton'
 import { TitleBar } from '../../shared/ui/TitleBar'
 import { useToast } from '../../shared/ui/use-toast'
 import { useResizablePanel } from '../../shared/use-resizable-panel'
+import { FloatingPanelHandles } from '../../shared/panel-dock/FloatingPanelHandles'
+import { PanelDockOverlay } from '../../shared/panel-dock/PanelDockOverlay'
+import { dockPreviewRect, unionRect, type PanelRect, type PanelSide } from '../../shared/panel-dock/panel-geometry'
+import { useFloatingBounds, useFloatingPanel } from '../../shared/panel-dock/use-floating-panel'
+import { usePanelDockDrag } from '../../shared/panel-dock/use-panel-dock-drag'
 import { useAgentHost } from './use-agent-host'
 import { AgentResourceBridge } from '../agent/agent-resource-bridge'
 import { useAgentResources } from '../agent/use-agent-resources'
 import { AgentPanel } from '../agent/AgentPanel'
-import { AgentDockOverlay } from '../agent/AgentDockOverlay'
-import { dockPreviewRect, unionRect, useAgentDockDrag, type DockRect } from '../agent/use-agent-dock-drag'
 import { useAgentPanelHost } from '../agent/use-agent-panel-host'
 import type { AgentDock } from '../agent/use-agent-preferences'
-import { useAgentPreferences } from '../agent/use-agent-preferences'
+import { AGENT_SIDES, useAgentPreferences } from '../agent/use-agent-preferences'
 import { useMcpBridge } from '../agent/use-mcp-bridge'
 import { McpActivityButton } from '../agent/McpActivityButton'
 import { subscribeMentionRequests } from '../agent/agent-mention-bridge'
@@ -240,6 +243,31 @@ interface PendingLoadTestImport {
 /** Response value monitor preference, shared across all requests. */
 const VALUE_MONITOR_STORAGE_KEY = 'alcy:panel:value-monitor'
 const AGENT_OPEN_STORAGE_KEY = 'alcy:panel:agent-open'
+const CONSOLE_FLOATING_STORAGE_KEY = 'alcy:panel:console-floating'
+const CONSOLE_SIDES = ['bottom'] as const satisfies readonly PanelSide[]
+
+const AGENT_FLOATING_MIN_SIZE = { width: 300, height: 320 }
+const CONSOLE_FLOATING_MIN_SIZE = { width: 420, height: 200 }
+const FLOATING_MARGIN_PX = 24
+
+/** First time detached: the chat in the top right corner, the bottom panel centered above the status bar. */
+function initialAgentRect(bounds: PanelRect): PanelRect {
+  const width = 400
+  return { left: bounds.left + bounds.width - width - FLOATING_MARGIN_PX, top: bounds.top + FLOATING_MARGIN_PX, width, height: 600 }
+}
+function initialConsoleRect(bounds: PanelRect): PanelRect {
+  const width = Math.min(900, bounds.width - 2 * FLOATING_MARGIN_PX)
+  const height = 360
+  return { left: bounds.left + (bounds.width - width) / 2, top: bounds.top + bounds.height - height - FLOATING_MARGIN_PX, width, height }
+}
+
+function readConsoleFloating(): boolean {
+  try {
+    return window.localStorage.getItem(CONSOLE_FLOATING_STORAGE_KEY) === 'on'
+  } catch {
+    return false
+  }
+}
 
 function readAgentOpen(): boolean {
   try {
@@ -509,14 +537,25 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
   const closeNewRequestPopover = useCallback(() => setNewRequestPopover(null), [])
   const [consoleOpen, setConsoleOpen] = useState(false)
   const [consoleTab, setConsoleTab] = useState<ConsolePanelTab>('console')
+  const [consoleFloating, setConsoleFloatingState] = useState(readConsoleFloating)
+  const setConsoleFloating = (floating: boolean) => {
+    setConsoleFloatingState(floating)
+    try {
+      window.localStorage.setItem(CONSOLE_FLOATING_STORAGE_KEY, floating ? 'on' : 'off')
+    } catch {
+      // Storage unavailable; the panel starts docked next time.
+    }
+  }
+  /** With both panels floating, the one opened or used last is in front. */
+  const [frontPanel, setFrontPanel] = useState<'agent' | 'console'>('agent')
   const [harExporting, setHarExporting] = useState(false)
   const harExportingRef = useRef(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const { chatEnabled, contextOptionsEnabled, dock: agentDock, setDock: setAgentDock } = useAgentPreferences()
+  const { chatEnabled, contextOptionsEnabled, dock: agentDock, setDock: setAgentDock, toggleFloating: toggleAgentFloating } = useAgentPreferences()
   const agentEnabled = FEATURE_FLAGS.agent && chatEnabled
   // The agent panel keeps its place across restarts and workspaces; once shown it
   // stays mounted while hidden, so closing it keeps the chat (and a reply in flight).
-  // `agentOpen` is the panel beside or below the main area; docked on the left the chat is a
+  // `agentOpen` is the panel beside or below the main area, or floating; docked on the left the chat is a
   // sidebar module instead, shown while that module is (spec 0143).
   const [agentOpen, setAgentOpen] = useState(readAgentOpen)
   useEffect(() => {
@@ -527,6 +566,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     }
   }, [agentOpen])
   const agentInSidebar = agentDock === 'left'
+  const agentFloating = agentDock === 'floating'
   const agentShown = agentInSidebar ? !sidebarCollapsed && sidebarTab === 'agent' : agentOpen
   const [agentMounted, setAgentMounted] = useState(agentOpen)
   if (agentShown && !agentMounted) setAgentMounted(true)
@@ -553,6 +593,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     const { shown, inSidebar, sidebarTab: tab } = agentLayoutRef.current
     const open = typeof next === 'function' ? next(shown) : next
     setAgentMounted(true)
+    if (open) setFrontPanel('agent')
     if (!inSidebar) {
       setAgentOpen(open)
     } else if (open) {
@@ -716,16 +757,52 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
   const sidebarWrapperRef = useRef<HTMLDivElement | null>(null)
   const mainRef = useRef<HTMLElement | null>(null)
   const [agentWrapper, setAgentWrapper] = useState<HTMLDivElement | null>(null)
+  const agentWrapperRef = useRef<HTMLDivElement | null>(null)
+  const attachAgentWrapper = useCallback((element: HTMLDivElement | null) => {
+    agentWrapperRef.current = element
+    setAgentWrapper(element)
+  }, [])
   // Set by the agent sidebar module while it is shown (docked on the left).
   const [agentSidebarSlot, setAgentSidebarSlot] = useState<HTMLDivElement | null>(null)
   const agentPanelHost = useAgentPanelHost(agentInSidebar && agentSidebarSlot ? agentSidebarSlot : agentWrapper)
+  // The agent and bottom panels can also be detached and float over the workbench (spec 0173).
+  const bodyRef = useRef<HTMLDivElement | null>(null)
+  const statusbarRef = useRef<HTMLElement | null>(null)
+  const floatingBounds = useFloatingBounds(bodyRef, statusbarRef)
+  const agentFloatingPanel = useFloatingPanel({
+    elementRef: agentWrapperRef,
+    bounds: floatingBounds,
+    minSize: AGENT_FLOATING_MIN_SIZE,
+    initialRect: initialAgentRect,
+    storageKey: 'alcy:panel:agent-floating-rect',
+  })
+  const consoleWrapperRef = useRef<HTMLDivElement | null>(null)
+  const consoleFloatingPanel = useFloatingPanel({
+    elementRef: consoleWrapperRef,
+    bounds: floatingBounds,
+    minSize: CONSOLE_FLOATING_MIN_SIZE,
+    initialRect: initialConsoleRect,
+    storageKey: 'alcy:panel:console-floating-rect',
+  })
+  const consoleDockDrag = usePanelDockDrag({
+    place: consoleFloating ? 'floating' : 'bottom',
+    sides: CONSOLE_SIDES,
+    measureRegion: () => floatingBounds,
+    measurePanel: () => unionRect([consoleWrapperRef.current?.getBoundingClientRect()]),
+    previewRect: () => dockPreviewRect('bottom', floatingBounds, consolePanel.size),
+    floating: consoleFloatingPanel,
+    onPlace: (place) => setConsoleFloating(place === 'floating'),
+  })
+  // Docked beside or below the main area, the panel's space counts as part of it.
+  const agentDockedElement = agentInSidebar || agentFloating ? null : agentWrapper
   // The panel moves around the main area, the sidebar included for the left side.
   const measureAgentDockRegion = useCallback(
-    () => unionRect([sidebarWrapperRef.current, mainRef.current, agentWrapper].map((element) => element?.getBoundingClientRect())),
-    [agentWrapper],
+    () => unionRect([sidebarWrapperRef.current, mainRef.current, agentDockedElement].map((element) => element?.getBoundingClientRect())),
+    [agentDockedElement],
   )
-  const agentDockPreviewRect = (dock: AgentDock): DockRect | null => {
-    if (dock === 'left') {
+  const measureAgentPanel = useCallback(() => unionRect([agentPanelHost.getBoundingClientRect()]), [agentPanelHost])
+  const agentDockPreviewRect = (side: PanelSide): PanelRect | null => {
+    if (side === 'left') {
       // Where the sidebar panel is, or would be once expanded, right of the rail.
       const sidebar = sidebarWrapperRef.current?.getBoundingClientRect()
       const rail = sidebarWrapperRef.current?.querySelector('.workbench-rail')?.getBoundingClientRect()
@@ -733,16 +810,23 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
       const width = sidebarCollapsed ? sidebarPanel.size : sidebar.right - rail.right
       return { left: rail.right, top: sidebar.top, width, height: sidebar.height }
     }
-    const area = unionRect([mainRef.current, agentInSidebar ? null : agentWrapper].map((element) => element?.getBoundingClientRect()))
-    return area && dockPreviewRect(dock, area, dock === 'bottom' ? agentBottomPanel.size : agentPanel.size)
+    const area = unionRect([mainRef.current, agentDockedElement].map((element) => element?.getBoundingClientRect()))
+    return area && dockPreviewRect(side, area, side === 'bottom' ? agentBottomPanel.size : agentPanel.size)
   }
-  const agentDockDrag = useAgentDockDrag({
+  const agentDockDrag = usePanelDockDrag({
+    place: agentDock,
+    sides: AGENT_SIDES,
     measureRegion: measureAgentDockRegion,
+    measurePanel: measureAgentPanel,
     previewRect: agentDockPreviewRect,
-    onDock: setAgentDock,
+    floating: agentFloatingPanel,
+    onPlace: setAgentDock,
   })
+  const panelDockDrag = consoleDockDrag.moving ? consoleDockDrag : agentDockDrag
 
+  const floatingResizeCursor = agentFloatingPanel.resizeCursor ?? consoleFloatingPanel.resizeCursor
   const isResizingAny =
+    floatingResizeCursor !== null ||
     agentPanel.isResizing ||
     agentBottomPanel.isResizing ||
     sidebarPanel.isResizing ||
@@ -750,7 +834,8 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     responsePanel.isResizing ||
     responsePanelRight.isResizing ||
     consolePanel.isResizing
-  const resizeCursor = responsePanel.isResizing || consolePanel.isResizing || agentBottomPanel.isResizing ? 'row-resize' : 'col-resize'
+  const resizeCursor =
+    floatingResizeCursor ?? (responsePanel.isResizing || consolePanel.isResizing || agentBottomPanel.isResizing ? 'row-resize' : 'col-resize')
   const onToggleValueMonitor = useCallback(() => {
     setValueMonitorEnabled((current) => {
       try {
@@ -1214,6 +1299,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     }
     setConsoleOpen(true)
     setConsoleTab(tab)
+    setFrontPanel('console')
   }
 
   const handleRestoreHistoryEntry = useCallback(
@@ -2206,7 +2292,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
           </div>
         </TitleBar>
 
-        <div className={`rw-body rw-body--agent-${agentDock}`}>
+        <div ref={bodyRef} className={`rw-body rw-body--agent-${agentDock}`}>
           <div ref={sidebarWrapperRef} className="rw-sidebar-wrapper" style={{ width: sidebarCollapsed ? 'var(--workbench-rail-width)' : `calc(${sidebarPanel.size}px + var(--workbench-rail-width))` }}>
             <WorkbenchSidebar
               collapsed={sidebarCollapsed}
@@ -2762,7 +2848,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
           </main>
           {agentEnabled && agentMounted && (
             <>
-              {agentOpen && !agentInSidebar && (
+              {agentOpen && !agentInSidebar && !agentFloating && (
                 <ResizeHandle
                   className="rw-agent-resize"
                   ariaLabel={t('workbench.resize.agent')}
@@ -2770,42 +2856,62 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
                   onPointerDown={agentDock === 'bottom' ? agentBottomPanel.startResizing : agentPanel.startResizing}
                 />
               )}
-              {/* Beside or below the main area; also where the chat waits, hidden, while not shown. */}
+              {/* Beside or below the main area, or floating; also where the chat waits, hidden, while not shown. */}
               <div
-                ref={setAgentWrapper}
-                className={`agent-panel-wrapper agent-panel-wrapper--${agentDock}`}
-                style={agentDock === 'bottom' ? { height: agentBottomPanel.size } : { width: agentPanel.size }}
+                ref={attachAgentWrapper}
+                className={`agent-panel-wrapper agent-panel-wrapper--${agentDock}${agentFloating ? ` floating-panel${frontPanel === 'agent' ? ' floating-panel--front' : ''}` : ''}`}
+                style={agentFloating ? agentFloatingPanel.rect : agentDock === 'bottom' ? { height: agentBottomPanel.size } : { width: agentPanel.size }}
                 hidden={!agentOpen || agentInSidebar}
-              />
-              {/* Always rendered here, into one element moved between its places, so docking never remounts the chat. */}
-              {createPortal(
-                <AgentPanel
-                  rootPath={workspace.rootPath}
-                  host={agentHost}
-                  settingsOpen={settingsOpen}
-                  onOpenSettings={openAgentSettings}
-                  onClose={() => setAgentShown(false)}
-                  onHeaderPointerDown={agentDockDrag.startDrag}
-                />,
-                agentPanelHost,
-              )}
+                onPointerDownCapture={() => setFrontPanel('agent')}
+                onFocusCapture={() => setFrontPanel('agent')}
+              >
+                {/* Always rendered here, into one element moved between its places, so docking never remounts the chat. */}
+                {createPortal(
+                  <>
+                    <AgentPanel
+                      rootPath={workspace.rootPath}
+                      host={agentHost}
+                      settingsOpen={settingsOpen}
+                      onOpenSettings={openAgentSettings}
+                      onClose={() => setAgentShown(false)}
+                      floating={agentFloating}
+                      onToggleFloating={toggleAgentFloating}
+                      onHeaderPointerDown={agentDockDrag.startDrag}
+                    />
+                    {agentFloating && <FloatingPanelHandles onResizeStart={agentFloatingPanel.startResizing} />}
+                  </>,
+                  agentPanelHost,
+                )}
+              </div>
             </>
           )}
         </div>
 
         {consoleOpen && (
           <>
-            <ResizeHandle
-              ariaLabel={t('workbench.resize.console')}
-              orientation="horizontal"
-              onPointerDown={consolePanel.startResizing}
-            />
-            <div className="rw-console-wrapper" style={{ height: consolePanel.size }}>
+            {!consoleFloating && (
+              <ResizeHandle
+                ariaLabel={t('workbench.resize.console')}
+                orientation="horizontal"
+                onPointerDown={consolePanel.startResizing}
+              />
+            )}
+            {/* One element docked and floating, so detaching keeps the tabs' filters and results. */}
+            <div
+              ref={consoleWrapperRef}
+              className={`rw-console-wrapper${consoleFloating ? ` floating-panel${frontPanel === 'console' ? ' floating-panel--front' : ''}` : ''}`}
+              style={consoleFloating ? consoleFloatingPanel.rect : { height: consolePanel.size }}
+              onPointerDownCapture={() => setFrontPanel('console')}
+              onFocusCapture={() => setFrontPanel('console')}
+            >
               <ConsolePanel
                 entries={consoleLog.entries}
                 onClear={consoleLog.clear}
                 onRemove={consoleLog.remove}
                 onClose={() => setConsoleOpen(false)}
+                floating={consoleFloating}
+                onToggleFloating={() => setConsoleFloating(!consoleFloating)}
+                onHeaderPointerDown={consoleDockDrag.startDrag}
                 tab={consoleTab}
                 onTabChange={setConsoleTab}
                 recorder={{
@@ -2833,11 +2939,12 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
                   />
                 }
               />
+              {consoleFloating && <FloatingPanelHandles onResizeStart={consoleFloatingPanel.startResizing} />}
             </div>
           </>
         )}
 
-        <footer className="rw-statusbar">
+        <footer ref={statusbarRef} className="rw-statusbar">
           <button
             type="button"
             className="rw-statusbar-recorder"
@@ -2951,7 +3058,11 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
         </footer>
 
         {isResizingAny && <div className="resize-drag-overlay" style={{ cursor: resizeCursor }} />}
-        <AgentDockOverlay preview={agentDockDrag.preview} />
+        <PanelDockOverlay
+          moving={panelDockDrag.moving}
+          preview={panelDockDrag.preview}
+          label={panelDockDrag.preview && t(`agent.dock.${panelDockDrag.preview.place}`)}
+        />
 
         {newRequestPopover && (
           <NewRequestPopover

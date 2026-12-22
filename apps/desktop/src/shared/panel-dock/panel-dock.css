@@ -1,0 +1,97 @@
+/* A detached panel: over the workbench, under menus and modals. */
+.floating-panel {
+  position: fixed;
+  z-index: var(--z-floating-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  animation: ui-view-in var(--duration-base) var(--ease-out);
+}
+
+/* The one used last stays over the other. */
+.floating-panel--front {
+  z-index: calc(var(--z-floating-panel) + 1);
+}
+
+/* Handles straddle the border: easy to grab, clear of the scrollbars inside. */
+.floating-panel-handle {
+  position: absolute;
+  z-index: var(--z-raised);
+  touch-action: none;
+}
+
+.floating-panel-handle--n,
+.floating-panel-handle--s {
+  right: 0;
+  left: 0;
+  height: 7px;
+  cursor: ns-resize;
+}
+
+.floating-panel-handle--w,
+.floating-panel-handle--e {
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: ew-resize;
+}
+
+.floating-panel-handle--n { top: -5px; }
+.floating-panel-handle--s { bottom: -5px; }
+.floating-panel-handle--w { left: -5px; }
+.floating-panel-handle--e { right: -5px; }
+
+.floating-panel-handle--nw,
+.floating-panel-handle--ne,
+.floating-panel-handle--sw,
+.floating-panel-handle--se {
+  width: 12px;
+  height: 12px;
+}
+
+.floating-panel-handle--nw { top: -5px; left: -5px; cursor: nwse-resize; }
+.floating-panel-handle--ne { top: -5px; right: -5px; cursor: nesw-resize; }
+.floating-panel-handle--sw { bottom: -5px; left: -5px; cursor: nesw-resize; }
+.floating-panel-handle--se { right: -5px; bottom: -5px; cursor: nwse-resize; }
+
+/* A header that moves its panel when dragged. */
+.panel-drag-header {
+  cursor: grab;
+}
+
+.panel-drag-header :is(button, input, [role='dialog']) {
+  cursor: auto;
+}
+
+.panel-dock-drag-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-drag-preview);
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.panel-dock-preview {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  pointer-events: none;
+  transition:
+    left var(--duration-fast) var(--ease-out),
+    top var(--duration-fast) var(--ease-out),
+    width var(--duration-fast) var(--ease-out),
+    height var(--duration-fast) var(--ease-out);
+}
+
+/* Floating, the outline follows the pointer without lagging behind it. */
+.panel-dock-preview[data-place='floating'] {
+  transition: none;
+}

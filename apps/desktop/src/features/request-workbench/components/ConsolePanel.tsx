@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react'
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { useLanguage } from '../../../shared/i18n/use-language'
 import { IconButton } from '../../../shared/ui/IconButton'
-import { CloseIcon } from '../../../shared/ui/icons'
+import { CloseIcon, DetachPanelIcon, DockPanelIcon } from '../../../shared/ui/icons'
 import { Tabs } from '../../../shared/ui/Tabs'
 import { ConsoleLogView } from './ConsoleLogView'
 import { HarRecorderView, type HarRecorderControls } from './HarRecorderView'
@@ -11,7 +11,7 @@ import './console-panel.css'
 export type ConsolePanelTab = 'console' | 'recording' | 'findReplace'
 export type ConsoleRecorderControls = HarRecorderControls
 
-/** Mesma ordem dos botões da barra inferior; o painel sempre mostra todas as abas. */
+/** Same order as the status bar buttons; the panel always shows every tab. */
 const PANEL_TABS: ConsolePanelTab[] = ['recording', 'console', 'findReplace']
 
 interface ConsolePanelProps {
@@ -19,6 +19,12 @@ interface ConsolePanelProps {
   onClear: () => void
   onRemove: (id: string) => void
   onClose: () => void
+  /** The panel is detached, floating over the window. */
+  floating: boolean
+  /** Detaches the panel, or docks it back at the bottom. */
+  onToggleFloating: () => void
+  /** Pressing the header (outside its tabs and buttons) starts moving the panel. */
+  onHeaderPointerDown: (event: ReactPointerEvent<HTMLElement>) => void
   tab: ConsolePanelTab
   onTabChange: (tab: ConsolePanelTab) => void
   recorder: ConsoleRecorderControls
@@ -31,6 +37,9 @@ export function ConsolePanel({
   onClear,
   onRemove,
   onClose,
+  floating,
+  onToggleFloating,
+  onHeaderPointerDown,
   tab,
   onTabChange,
   recorder,
@@ -40,7 +49,7 @@ export function ConsolePanel({
 
   return (
     <div className="console-panel">
-      <header className="console-panel-header">
+      <header className="console-panel-header panel-drag-header" onPointerDown={onHeaderPointerDown}>
         <Tabs
           tabs={PANEL_TABS.map((tabId) => ({
             id: tabId,
@@ -62,7 +71,14 @@ export function ConsolePanel({
           idPrefix="console-panel-"
           className="console-panel-tabs"
         />
-        <IconButton icon={<CloseIcon size={12} />} label={t('devConsole.closeAria')} onClick={onClose} />
+        <div className="console-panel-actions">
+          <IconButton
+            icon={floating ? <DockPanelIcon size={12} /> : <DetachPanelIcon size={12} />}
+            label={floating ? t('panelDock.attach') : t('panelDock.detach')}
+            onClick={onToggleFloating}
+          />
+          <IconButton icon={<CloseIcon size={12} />} label={t('devConsole.closeAria')} onClick={onClose} />
+        </div>
       </header>
 
       <div

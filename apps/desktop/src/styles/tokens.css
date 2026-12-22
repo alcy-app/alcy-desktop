@@ -122,6 +122,8 @@
   /* Z-index */
   --z-raised: 1;
   --z-sticky: 10;
+  /* Detached panels: over the workbench, under every popup. The front one takes the next value. */
+  --z-floating-panel: 15;
   --z-overlay: 100;
   --z-toast: 200;
   --z-drag-preview: 1000;

@@ -1817,6 +1817,27 @@
   border-left: 0;
 }
 
+/* Detached panels: the floating frame draws the border, their content follows its corners. */
+.floating-panel .agent-panel-host,
+.floating-panel .agent-panel {
+  border: 0;
+  border-radius: inherit;
+}
+
+.floating-panel .agent-panel-header {
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.rw-console-wrapper.floating-panel {
+  overflow: visible;
+  border-top: 1px solid var(--border-strong);
+}
+
+.floating-panel > .console-panel {
+  overflow: hidden;
+  border-radius: inherit;
+}
+
 /* Closed, the panel stays mounted (its chat keeps going) but takes no space. */
 .agent-panel-wrapper[hidden] {
   display: none;
