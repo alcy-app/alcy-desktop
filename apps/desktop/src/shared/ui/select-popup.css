@@ -60,7 +60,9 @@
 /* Group heading, drawn above the first option of each group. */
 .ui-select-popup-option[data-group]::before {
   content: attr(data-group);
-  flex-basis: 100%;
+  /* Makes up for the negative margins: any space left on this line would pull
+     the option's label, which shrinks to nothing, up into it. */
+  flex: 0 0 calc(100% + var(--space-2) * 2);
   margin: -4px calc(var(--space-2) * -1) 4px;
   padding: 6px var(--space-2) 2px;
   background: var(--surface-overlay);
