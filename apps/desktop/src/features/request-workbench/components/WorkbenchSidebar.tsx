@@ -11,7 +11,7 @@ import { SettingsMenu, type SettingsCategory } from '../../settings-menu/Setting
 import type { BulkRow } from '../../../shared/bulk-edit'
 import { useLanguage } from '../../../shared/i18n/use-language'
 import { EXTENSION_SIDEBAR_MODULES } from '../../../extensions/registry'
-import { CheckIcon, DocumentIcon, ClockIcon, ComponentsIcon, GitIcon, MonitorIcon, RobotIcon, VariablesIcon } from '../../../shared/ui/icons'
+import { CheckIcon } from '../../../shared/ui/icons'
 import { MockServersPanel } from '../../mock-servers/MockServersPanel'
 import '../../mock-servers/mock-servers.css'
 import { MenuItem } from '../../../shared/ui/Menu'
@@ -45,6 +45,7 @@ import {
   persistSidebarModuleOrder,
   type SidebarModuleId,
 } from '../sidebar-modules'
+import { useSidebarNavigation, type SidebarModuleNavigationItem } from '../use-sidebar-navigation'
 import { moveMenuFocus } from '../../../shared/ui/menu-keys'
 import { useExitMotionRef } from '../../../shared/ui/motion/exit-motion'
 import { useSlidingIndicator } from '../../../shared/ui/motion/use-sliding-indicator'
@@ -211,12 +212,6 @@ interface WorkbenchSidebarProps {
   agentSlotRef?: RefCallback<HTMLDivElement>
 }
 
-interface SidebarModuleNavigationItem {
-  id: SidebarTab
-  label: string
-  icon: ReactNode
-}
-
 interface SidebarContextMenuState {
   module: SidebarTab | null
   x: number
@@ -353,7 +348,7 @@ export const WorkbenchSidebar = memo(function WorkbenchSidebar({
   agentSlotRef,
   documentsPanel,
 }: WorkbenchSidebarProps) {
-  const { t, language } = useLanguage()
+  const { t } = useLanguage()
   const [internalActiveTab, setInternalActiveTab] = useState<SidebarTab>('components')
   const [hiddenModules, setHiddenModules] = useState(loadHiddenSidebarModules)
   const [moduleOrder, setModuleOrder] = useState(loadSidebarModuleOrder)
@@ -373,20 +368,7 @@ export const WorkbenchSidebar = memo(function WorkbenchSidebar({
   }
   const navigationRefs = useRef<Array<HTMLButtonElement | null>>([])
 
-  const availableNavigation = useMemo(
-    () =>
-      [
-        { id: 'components', label: t('components.tabLabel'), icon: <ComponentsIcon size={19} /> },
-        { id: 'environments', label: t('environments.ariaLabel'), icon: <VariablesIcon size={19} /> },
-        ...(FEATURE_FLAGS.valueMonitors ? [{ id: 'monitors' as const, label: t('monitors.title'), icon: <MonitorIcon size={19} /> }] : []),
-        ...(FEATURE_FLAGS.documents ? [{ id: 'documents' as const, label: t('documents.label'), icon: <DocumentIcon size={19} /> }] : []),
-        { id: 'history', label: t('environments.historyTab'), icon: <ClockIcon size={19} /> },
-        ...(isVersionControlEnabled() ? [{ id: 'git' as const, label: t('vc.panel.title'), icon: <GitIcon size={19} /> }] : []),
-        ...EXTENSION_SIDEBAR_MODULES.map((module) => ({ id: module.id, label: module.label[language], icon: module.icon })),
-        ...(agentModuleLabel !== null ? [{ id: 'agent' as const, label: agentModuleLabel, icon: <RobotIcon size={19} /> }] : []),
-      ] satisfies SidebarModuleNavigationItem[],
-    [t, language, agentModuleLabel],
-  )
+  const availableNavigation = useSidebarNavigation(agentModuleLabel)
   const allNavigation = useMemo(
     () => [...availableNavigation].sort((a, b) => moduleOrder.indexOf(a.id) - moduleOrder.indexOf(b.id)),
     [availableNavigation, moduleOrder],

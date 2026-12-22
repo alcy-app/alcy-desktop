@@ -2,7 +2,7 @@ import { useDocuments } from '../documents/use-documents'
 import { useFlowImport } from '../flows/use-flow-import'
 import { DocumentsPanel } from '../documents/DocumentsPanel'
 import type { SettingsCategory } from '../settings-menu/SettingsMenu'
-import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import { createPortal } from 'react-dom'
 import type { WorkspaceDto } from '../../bindings/create-workspace'
 import type { ExecuteGraphqlRequestOutput } from '../../bindings/execute-graphql-request'
@@ -30,7 +30,7 @@ import { ResizeHandle } from '../../shared/ResizeHandle'
 import { useProxy } from '../../shared/proxy/use-proxy'
 import { useSchemaAutocomplete } from '../../shared/schema-autocomplete/use-schema-autocomplete'
 import { useSecurityPreferences } from '../../shared/security/use-security-preferences'
-import { findShortcutAction, isLocalAction, isShortcutEventConsumed, type ShortcutAction } from '../../shared/shortcuts/shortcuts'
+import { findShortcutAction, isLocalAction, isShortcutEventConsumed, SHORTCUT_ACTIONS, type ShortcutAction } from '../../shared/shortcuts/shortcuts'
 import { hasOpenModal } from '../../shared/ui/open-modals'
 import { useShortcuts } from '../../shared/shortcuts/use-shortcuts'
 import { Tooltip } from '../../shared/ui/Tooltip'
@@ -60,6 +60,9 @@ import { McpActivityButton } from '../agent/McpActivityButton'
 import { subscribeMentionRequests } from '../agent/agent-mention-bridge'
 import { AuthorizationPanel } from './components/AuthorizationPanel'
 import { ConsolePanel, type ConsolePanelTab } from './components/ConsolePanel'
+import { CommandPalette } from '../command-palette/CommandPalette'
+import { CommandPaletteTrigger } from '../command-palette/CommandPaletteTrigger'
+import type { PaletteTarget } from '../command-palette/palette-items'
 import { FindReplacePanel } from '../find-replace/FindReplacePanel'
 import { useWorkspaceFindReplace } from '../find-replace/use-workspace-find-replace'
 import type { EntityRef } from '../find-replace/workspace-search'
@@ -156,6 +159,8 @@ import { useRecorderState } from './use-recorder-state'
 import type { ActiveComponentKind } from './history'
 import { useHistoryState } from './use-history-state'
 import { useOpenTabs } from './use-open-tabs'
+import { loadHiddenSidebarModules } from './sidebar-modules'
+import { useSidebarNavigation } from './use-sidebar-navigation'
 import type { OpenTabDescriptor } from './use-open-tabs'
 import { contentOf, isTabDirty, isTriedExampleTab, sameRequestContent, useWorkbenchState } from './use-workbench-state'
 import { useTabSession } from './use-tab-session'
@@ -560,6 +565,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     (anchor: DOMRect) => setNewRequestPopover({ id: crypto.randomUUID(), anchor, fromSidebar: true }),
     [],
   )
+  const [commandPalette, setCommandPalette] = useState<Pick<ComponentProps<typeof CommandPalette>, 'actions' | 'modules'> | null>(null)
   const closeNewRequestPopover = useCallback(() => setNewRequestPopover(null), [])
   const [consoleFloating, setConsoleFloatingState] = useState(readConsoleFloating)
   const setConsoleFloating = (floating: boolean) => {
@@ -591,6 +597,8 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
   }, [agentOpen])
   const agentInSidebar = agentDock === 'left'
   const agentFloating = agentDock === 'floating'
+  const agentModuleLabel = agentEnabled && agentInSidebar ? t('agent.title') : null
+  const sidebarNavigation = useSidebarNavigation(agentModuleLabel)
   const agentShown = agentInSidebar ? !sidebarCollapsed && sidebarTab === 'agent' : agentOpen
   const [agentMounted, setAgentMounted] = useState(agentOpen)
   if (agentShown && !agentMounted) setAgentMounted(true)
@@ -2179,6 +2187,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
         if (!agentEnabled) return false
         return !hasOpenModal()
       case 'findReplace':
+      case 'openCommandPalette':
         return !hasOpenModal()
       case 'closeTab':
       case 'groupTabs':
@@ -2204,6 +2213,51 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     const button = document.querySelector<HTMLElement>('.rw-open-tab-new')
     const main = document.querySelector<HTMLElement>('.rw-main')?.getBoundingClientRect()
     openNewRequestPopover(button?.getBoundingClientRect() ?? new DOMRect(main ? main.left + main.width / 2 : 0, main?.top ?? 0, 0, 0))
+  }
+  /** Lists only what works right now: actions available at this moment and visible modules. */
+  const openCommandPalette = () => {
+    const hiddenModules = loadHiddenSidebarModules()
+    setCommandPalette({
+      actions: SHORTCUT_ACTIONS.filter((action) => action !== 'openCommandPalette' && !isLocalAction(action) && shortcutAvailable(action)),
+      modules: sidebarNavigation.filter((module) => module.id === 'agent' || !hiddenModules.has(module.id)),
+    })
+  }
+  const runPaletteTarget = (target: PaletteTarget) => {
+    if (target.kind === 'request' || target.kind === 'flow' || target.kind === 'mockServer') {
+      // The item may already be the open tab, behind a review or a document.
+      for (const tab of pseudoTabs) tab.deactivate()
+    }
+    switch (target.kind) {
+      case 'action':
+        // Choosing it by name always means showing it; only the shortcut toggles.
+        if (target.action === 'findReplace' && consoleOpen && consoleTab === 'findReplace') return
+        runShortcut(target.action)
+        return
+      case 'module':
+        selectSidebarTab(target.module)
+        setSidebarCollapsed(false)
+        return
+      case 'settings':
+        setSettingsCategory(target.page)
+        setSettingsOpen(true)
+        return
+      case 'request': {
+        const request = findRequest(collections.collections, target.requestId)
+        if (request) handleOpenRequest(request.id, request.content, request.name)
+        return
+      }
+      case 'flow':
+        closeRunLogPreview()
+        openFlow(target.flowId)
+        return
+      case 'environment':
+        environments.setActiveEnvironmentId(target.environmentId)
+        showToast(t('commandPalette.environmentActivated', { name: environments.environments.find((environment) => environment.id === target.environmentId)?.name ?? '' }))
+        return
+      case 'mockServer':
+        openMockServer(target.serverId, target.name)
+        return
+    }
   }
   const runShortcut = (action: ShortcutAction) => {
     switch (action) {
@@ -2239,6 +2293,9 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
         return
       case 'findReplace':
         openConsoleTab('findReplace')
+        return
+      case 'openCommandPalette':
+        openCommandPalette()
         return
       case 'openSettings':
         setSettingsCategory('general')
@@ -2321,6 +2378,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
             onLocalChange={notifyLocalChange}
           />
           <h1 className="rw-visually-hidden">Alcy</h1>
+          <CommandPaletteTrigger open={commandPalette !== null} onOpen={openCommandPalette} />
         </TitleBar>
 
         <div ref={bodyRef} className={`rw-body rw-body--agent-${agentDock}`}>
@@ -2340,7 +2398,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
               settingsCategory={settingsCategory}
               activeTab={sidebarTab}
               onActiveTabChange={selectSidebarTab}
-              agentModuleLabel={agentEnabled && agentInSidebar ? t('agent.title') : null}
+              agentModuleLabel={agentModuleLabel}
               agentSlotRef={setAgentSidebarSlot}
               versionControl={sidebarVersionControl}
               onOpenReleaseNotes={openReleaseNotes}
@@ -3096,6 +3154,21 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
           preview={panelDockDrag.preview}
           label={panelDockDrag.preview && t(`agent.dock.${panelDockDrag.preview.place}`)}
         />
+
+        {commandPalette && (
+          <CommandPalette
+            rootPath={workspace.rootPath}
+            actions={commandPalette.actions}
+            modules={commandPalette.modules}
+            collections={collections.collections}
+            flows={flowsSlice.flows}
+            flowFolders={flows.folders}
+            environments={environments.environments}
+            activeEnvironmentId={environments.activeEnvironmentId}
+            onRun={runPaletteTarget}
+            onClose={() => setCommandPalette(null)}
+          />
+        )}
 
         {newRequestPopover && (
           <NewRequestPopover

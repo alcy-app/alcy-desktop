@@ -11,8 +11,10 @@ import {
 } from 'react'
 
 export interface VirtualizedListHandle {
+  scrollToTop: () => void
   scrollToEnd: () => void
-  scrollToKey: (key: string) => void
+  /** `nearest` scrolls just enough to show the item; the default brings it to the top. */
+  scrollToKey: (key: string, align?: 'start' | 'nearest') => void
   isAtEnd: () => boolean
 }
 
@@ -23,13 +25,16 @@ interface VirtualizedListProps<T> {
   renderItem: (item: T) => ReactNode
   className?: string
   ariaLabel: string
-  /** Row groups let data tables reuse measured virtualization and table semantics. */
-  role?: 'list' | 'rowgroup'
+  id?: string
+  /** Row groups let data tables reuse measured virtualization and table semantics. In a `listbox`, `renderItem` provides the options. */
+  role?: 'list' | 'rowgroup' | 'listbox'
   onScrollStateChange?: (atEnd: boolean) => void
 }
 
 const OVERSCAN_PX = 240
 const END_THRESHOLD_PX = 20
+
+const ROW_ROLES = { list: 'listitem', rowgroup: 'row', listbox: 'presentation' } as const
 
 function atEnd(element: HTMLDivElement): boolean {
   return element.scrollHeight - element.scrollTop - element.clientHeight <= END_THRESHOLD_PX
@@ -40,7 +45,7 @@ interface MeasuredRowProps {
   top: number
   onMeasure: (key: string, height: number) => void
   children: ReactNode
-  role: 'listitem' | 'row'
+  role: 'listitem' | 'row' | 'presentation'
   index: number
   total: number
 }
@@ -75,6 +80,7 @@ function VirtualizedListInner<T>(
     renderItem,
     className,
     ariaLabel,
+    id,
     role = 'list',
     onScrollStateChange,
   }: VirtualizedListProps<T>,
@@ -137,14 +143,21 @@ function VirtualizedListInner<T>(
   useImperativeHandle(
     ref,
     () => ({
-      scrollToKey(key: string) {
+      scrollToTop() {
+        if (viewportRef.current) viewportRef.current.scrollTop = 0
+        setScrollTop(0)
+      },
+      scrollToKey(key: string, align = 'start') {
         const element = viewportRef.current
         const index = items.findIndex((item) => getKey(item) === key)
         if (!element || index < 0) return
         const top = layout.offsets[index]
-        if (top < element.scrollTop || top + estimatedRowHeight > element.scrollTop + element.clientHeight) {
-          element.scrollTop = top
-          setScrollTop(top)
+        const height = heights.get(key) ?? estimatedRowHeight
+        const below = top + height > element.scrollTop + element.clientHeight
+        if (top < element.scrollTop || below) {
+          const next = below && align === 'nearest' ? top + height - element.clientHeight : top
+          element.scrollTop = next
+          setScrollTop(next)
         }
       },
       scrollToEnd() {
@@ -158,23 +171,24 @@ function VirtualizedListInner<T>(
         return viewportRef.current ? atEnd(viewportRef.current) : true
       },
     }),
-    [onScrollStateChange, items, getKey, layout, estimatedRowHeight],
+    [onScrollStateChange, items, getKey, layout, heights, estimatedRowHeight],
   )
 
   return (
     <div
       ref={viewportRef}
+      id={id}
       role={role}
       aria-label={ariaLabel}
       className={['virtual-list', className].filter(Boolean).join(' ')}
       onScroll={handleScroll}
     >
-      <div className="virtual-list-spacer" role={role === 'rowgroup' ? 'presentation' : undefined} style={{ height: layout.totalHeight }}>
+      <div className="virtual-list-spacer" role={role === 'list' ? undefined : 'presentation'} style={{ height: layout.totalHeight }}>
         {items.slice(startIndex, endIndex).map((item, visibleIndex) => {
           const index = startIndex + visibleIndex
           const key = getKey(item)
           return (
-            <MeasuredRow key={key} itemKey={key} top={layout.offsets[index]} onMeasure={measureRow} role={role === 'rowgroup' ? 'row' : 'listitem'} index={index} total={items.length}>
+            <MeasuredRow key={key} itemKey={key} top={layout.offsets[index]} onMeasure={measureRow} role={ROW_ROLES[role]} index={index} total={items.length}>
               {renderItem(item)}
             </MeasuredRow>
           )

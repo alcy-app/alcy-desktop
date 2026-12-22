@@ -2185,6 +2185,29 @@ describe('RequestWorkbench', () => {
     expect(screen.getByRole('dialog', { name: 'Configurações' })).toBeVisible()
   })
 
+  it('Ctrl+Shift+P opens the command palette, which runs actions and opens modules', async () => {
+    render()
+    await screen.findByLabelText('Ambiente')
+    fireEvent.keyDown(document.body, { key: '\\', ctrlKey: true })
+
+    fireEvent.keyDown(document.body, { key: 'P', ctrlKey: true, shiftKey: true })
+    const palette = screen.getByRole('dialog', { name: 'Paleta de comandos' })
+    // Nothing to send without a request tab, so the action is not offered.
+    expect(within(palette).queryByRole('option', { name: /Enviar requisição/ })).not.toBeInTheDocument()
+    const field = within(palette).getByRole('combobox')
+    fireEvent.change(field, { target: { value: 'historico barra' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(screen.queryByRole('dialog', { name: 'Paleta de comandos' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Esconder barra lateral' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Histórico' })).toHaveAttribute('aria-selected', 'true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar ou executar na paleta de comandos' }))
+    const again = screen.getByRole('combobox', { name: 'Buscar requisições, flows, ambientes e ações' })
+    fireEvent.change(again, { target: { value: 'atalhos' } })
+    fireEvent.keyDown(again, { key: 'Enter' })
+    expect(await screen.findByRole('dialog', { name: 'Configurações' })).toBeVisible()
+  })
+
   it('Ctrl+O mostra as collections, mesmo com a barra lateral escondida, e abre a importação', async () => {
     render()
     await screen.findByLabelText('Ambiente')
