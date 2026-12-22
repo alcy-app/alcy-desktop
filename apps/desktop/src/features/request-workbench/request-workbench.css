@@ -22,12 +22,34 @@
 }
 
 .rw-workspace-loading {
-  display: flex;
+  display: grid;
   flex: 1;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
+  grid-template-columns: var(--workbench-rail-width) 280px minmax(0, 1fr);
+  min-height: 0;
   color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.rw-workspace-loading-rail,
+.rw-workspace-loading-sidebar {
+  border-right: 1px solid var(--border);
+}
+
+.rw-workspace-loading-rail {
+  background: var(--bg);
+}
+
+.rw-workspace-loading-main {
+  background: var(--surface);
+}
+
+.rw-workspace-loading-sidebar {
+  background: var(--surface);
+}
+
+.rw-workspace-loading-sidebar > span {
+  display: block;
+  padding: var(--space-3) var(--space-3) 0;
 }
 
 .rw-body {
@@ -86,7 +108,7 @@
   align-items: center;
   justify-content: flex-start;
   gap: 4px;
-  min-height: 24px;
+  min-height: 26px;
   padding: 0 8px;
   border-top: 1px solid var(--border);
   background: var(--bg);
@@ -108,14 +130,18 @@
 
 .rw-statusbar-divider {
   width: 1px;
-  height: 16px;
+  height: 14px;
   margin: 0 4px;
-  background: var(--border);
+  background: var(--border-strong);
+}
+
+.rw-statusbar-end > .rw-statusbar-divider:first-child {
+  display: none;
 }
 
 .rw-statusbar-git-menu {
   position: absolute;
-  z-index: 20;
+  z-index: var(--z-popover);
   right: 0;
   bottom: calc(100% + 6px);
   width: 148px;
@@ -144,6 +170,10 @@
   color: var(--text-muted);
   font: inherit;
   font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
 }
 
 /* Trim text to cap height so labels align with icons even with fonts that have a large ascender area (e.g. Windows system fonts). */
@@ -152,17 +182,29 @@
 }
 
 .rw-statusbar-console:hover,
-.rw-statusbar-console[aria-expanded='true'],
 .rw-statusbar-git:hover,
 .rw-statusbar-proxy:hover,
-.rw-statusbar-recorder:hover,
+.rw-statusbar-recorder:hover {
+  background: var(--control-hover-bg);
+  color: var(--text-heading);
+}
+
+.rw-statusbar-console[aria-expanded='true'],
 .rw-statusbar-recorder[aria-pressed='true'] {
-  background: var(--surface-overlay);
-  color: var(--text);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
 }
 
 .rw-statusbar-recorder[data-recording='true'] {
   color: var(--error);
+}
+
+.rw-statusbar-recorder[data-recording='true']::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: currentColor;
 }
 
 .rw-statusbar-proxy {
@@ -209,21 +251,17 @@
   min-width: 17px;
   padding: 1px 5px;
   border-radius: var(--radius-full);
-  background: var(--surface-overlay);
+  background: var(--control-active-bg);
   color: var(--text);
   font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
   text-align: center;
-}
-
-.rw-header-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin-left: auto;
 }
 
 /* Toolbar-style text and chevron; mouse focus keeps the resting appearance. */
 .rw-environment-select {
+  --field-halo: none;
+
   display: flex;
   align-items: center;
   flex: 0 1 160px;
@@ -332,11 +370,11 @@
 }
 
 .rw-request-breadcrumb-icon--graphql {
-  color: var(--accent-strong);
+  color: var(--protocol-graphql);
 }
 
 .rw-request-breadcrumb-icon--rest {
-  color: var(--info);
+  color: var(--text-muted);
 }
 
 .rw-request-breadcrumb-list {
@@ -408,9 +446,9 @@
   background: var(--surface-raised);
 }
 
-.rw-request-breadcrumb-rename:focus-visible {
+.rw-request-breadcrumb-rename:focus-visible:not(:where([data-quiet-focus])) {
   outline: none;
-  border-color: var(--accent-strong);
+  border-color: var(--focus);
 }
 
 /* While editing, the field fits the space left and long names scroll inside it, keeping the border visible. */
@@ -459,31 +497,35 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  min-height: 40px;
-  padding: 6px 8px;
-  background: var(--surface);
+  margin: 6px 8px;
+  min-height: var(--control-height-lg);
+  background: var(--control-bg);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-md);
   flex-shrink: 0;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.rw-endpoint-bar:hover {
+  border-color: var(--control-border-hover);
+}
+
+/* The whole control is focused by its field; Send keeps a ring of its own. */
+.rw-endpoint-bar:has(.rw-endpoint-field:focus-within) {
+  border-color: var(--focus);
+  box-shadow: var(--focus-halo);
 }
 
 .rw-endpoint-field {
+  --field-halo: none;
+
   display: flex;
   align-items: stretch;
+  align-self: stretch;
   flex: 1;
   min-width: 0;
-  min-height: var(--control-height-md);
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  transition: border-color var(--duration-fast) var(--ease-out);
-}
-
-.rw-endpoint-field:hover {
-  border-color: var(--border-strong);
-}
-
-.rw-endpoint-field:focus-within {
-  border-color: var(--accent-strong);
 }
 
 .rw-endpoint-method {
@@ -503,10 +545,6 @@
   cursor: default;
   user-select: none;
   transition: background-color var(--duration-fast) var(--ease-out);
-}
-
-.rw-endpoint-method:disabled:hover {
-  background: var(--surface-raised);
 }
 
 .rw-endpoint-field .ui-select-wrapper {
@@ -530,7 +568,7 @@
 }
 
 .rw-endpoint-method--select:hover {
-  background: var(--surface-raised);
+  background: var(--control-hover-bg);
   border-color: var(--border);
 }
 
@@ -538,10 +576,10 @@
   border: none;
   border-radius: 0;
   background: transparent;
-  min-height: var(--control-height-md);
+  min-height: calc(var(--control-height-lg) - 2px);
   /* Center text, caret and selection using the control height. The variable overlay shares these metrics to keep layers aligned. */
   padding-block: var(--space-1);
-  line-height: calc(var(--control-height-md) - var(--space-2));
+  line-height: calc(var(--control-height-lg) - 2px - var(--space-2));
 }
 
 /* Wrap only the URL so the import notice covers the correct field. */
@@ -563,8 +601,7 @@
   padding-inline: var(--space-3);
   color: var(--text-muted);
   font-size: var(--font-size-md);
-  background: var(--surface-raised);
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--control-bg);
   pointer-events: none;
   animation: ui-fade-in var(--duration-fast) var(--ease-out);
 }
@@ -577,36 +614,63 @@
 }
 
 .rw-endpoint-method--get {
-  color: var(--success);
+  color: var(--method-get);
 }
 
 .rw-endpoint-method--post {
-  color: var(--warning);
+  color: var(--method-post);
 }
 
-.rw-endpoint-method--put,
-.rw-endpoint-method--patch,
-.rw-endpoint-method--head,
-.rw-endpoint-method--options {
-  color: var(--info);
+.rw-endpoint-method--put {
+  color: var(--method-put);
+}
+
+.rw-endpoint-method--patch {
+  color: var(--method-patch);
 }
 
 .rw-endpoint-method--delete {
-  color: var(--error);
+  color: var(--method-delete);
+}
+
+.rw-endpoint-method--head {
+  color: var(--method-head);
+}
+
+.rw-endpoint-method--options {
+  color: var(--method-options);
 }
 
 .rw-endpoint-method--graphql {
-  color: var(--accent-strong);
+  color: var(--protocol-graphql);
 }
 
 .rw-endpoint-method--websocket {
-  color: var(--info);
+  color: var(--protocol-websocket);
 }
 
-.rw-endpoint-action {
-  min-width: 96px;
-  /* The URL field adds a 1px border around its control on each side. */
-  min-height: calc(var(--control-height-md) + 2px);
+/* Send, Connect and Cancel take the same width, so the control never shifts on send. */
+.rw-endpoint-action,
+.rw-endpoint-send-group {
+  min-width: calc(104px * var(--text-scale));
+}
+
+.rw-endpoint-action,
+.rw-endpoint-send-options {
+  min-height: calc(var(--control-height-lg) - 8px);
+  border-radius: var(--radius-sm);
+}
+
+.rw-endpoint-action,
+.rw-endpoint-send-group {
+  flex-shrink: 0;
+  margin-right: 3px;
+}
+
+.rw-endpoint-send-group > .rw-endpoint-action {
+  flex: 1;
+  min-width: 0;
+  margin-right: 0;
 }
 
 .rw-endpoint-action-content {
@@ -625,32 +689,23 @@
   text-box: trim-both cap alphabetic;
 }
 
-/* Send and its options arrow form one control. Match the Cancel width to avoid shifting on send. */
+/* Send and its options arrow form one button. */
 .rw-endpoint-send-group {
   display: inline-flex;
   align-items: stretch;
 }
 
 .rw-endpoint-action--split {
-  min-width: 64px;
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
 
 .rw-endpoint-send-options {
-  width: 32px;
-  min-height: calc(var(--control-height-md) + 2px);
+  width: 26px;
   padding-inline: 0;
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
   border-left-color: color-mix(in srgb, var(--on-accent) 25%, transparent);
-}
-
-/* Portaled into body; the component supplies top/right coordinates. */
-.rw-send-menu {
-  position: fixed;
-  z-index: var(--z-overlay);
-  min-width: 160px;
 }
 
 .rw-request-pane {
@@ -975,7 +1030,7 @@
 }
 
 .rw-generated-headers-toggle:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring);
   outline-offset: 1px;
 }
 
@@ -1012,13 +1067,17 @@
 }
 
 .rw-header-row--duplicate .ui-input {
-  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--warning) 75%, var(--accent));
+  box-shadow: inset 3px 0 0 var(--warning);
 }
 
 .rw-header-row--duplicate .ui-input:focus {
   box-shadow:
-    inset 3px 0 0 color-mix(in srgb, var(--warning) 75%, var(--accent)),
-    inset 0 0 0 1px var(--accent);
+    inset 3px 0 0 var(--warning),
+    inset 0 0 0 1px var(--focus);
+}
+
+.rw-headers-table--grid {
+  --field-halo: inset 0 0 0 1px var(--focus);
 }
 
 .rw-headers-table--grid .ui-input {
@@ -1029,7 +1088,6 @@
 
 .rw-headers-table--grid .ui-input:focus {
   background: var(--bg);
-  box-shadow: inset 0 0 0 1px var(--accent);
   border-radius: var(--radius-sm);
 }
 
@@ -1046,7 +1104,7 @@
 .rw-link-button {
   background: transparent;
   border: none;
-  color: var(--accent-strong);
+  color: var(--link);
   text-decoration: underline;
   font-size: var(--font-size-sm);
   padding: 4px;
@@ -1092,6 +1150,10 @@
   color: var(--text-muted);
 }
 
+.rw-auth-control {
+  --field-halo: inset 0 0 0 1px var(--focus);
+}
+
 .rw-auth-control .ui-input,
 .rw-auth-control .ui-option-select {
   background: transparent;
@@ -1104,17 +1166,16 @@
   background: var(--bg);
 }
 
-.rw-auth-control .ui-option-select:focus-visible,
+.rw-auth-control .ui-option-select:focus-visible:not(:where([data-quiet-focus])),
 .rw-auth-control .ui-option-select[aria-expanded='true'] {
   border-color: transparent;
   background: var(--bg);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  box-shadow: inset 0 0 0 1px var(--focus);
 }
 
 .rw-auth-control .ui-input:focus:not(:disabled) {
   background: var(--bg);
   border-color: transparent;
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .rw-auth-hint {
@@ -1201,131 +1262,6 @@
 .rw-response-toolbar .rw-monitor-toggle {
   height: auto;
   min-height: var(--control-height-sm);
-}
-
-.rw-response-summary--error {
-  color: var(--error);
-}
-
-.rw-response-status {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  white-space: nowrap;
-  min-height: 22px;
-  padding: 2px 7px;
-  border-radius: var(--radius-full);
-  background: var(--surface-overlay);
-  color: var(--text-muted);
-  font-weight: var(--font-weight-semibold);
-}
-
-.rw-response-status--success {
-  background: var(--success-soft);
-  color: var(--success);
-}
-
-.rw-response-status--redirect,
-.rw-response-status--neutral {
-  color: var(--text);
-}
-
-.rw-response-status--warning {
-  background: var(--warning-soft);
-  color: var(--warning);
-}
-
-.rw-response-status--error {
-  background: var(--error-soft);
-  color: var(--error);
-}
-
-.rw-response-metric {
-  flex-shrink: 0;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* Connection globe in the response summary (ResponseNetworkBadge). */
-.rw-network-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: default;
-}
-
-.rw-network-badge:hover,
-.rw-network-badge:focus-visible {
-  background: var(--surface-overlay);
-  color: var(--text);
-}
-
-.rw-network-badge--warning,
-.rw-network-badge--warning:hover,
-.rw-network-badge--warning:focus-visible {
-  background: var(--warning-soft);
-  color: var(--warning);
-}
-
-/* Same surface as .ui-tooltip; non-interactive. */
-.rw-network-card {
-  position: fixed;
-  z-index: var(--z-drag-preview);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  width: 280px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface-overlay);
-  box-shadow: var(--shadow-md);
-  color: var(--text);
-  font-size: var(--font-size-sm);
-  line-height: 1.4;
-  pointer-events: none;
-  animation: ui-tooltip-in var(--duration-fast) var(--ease-out);
-}
-
-.rw-network-card-warning {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--warning-soft);
-  color: var(--warning);
-}
-
-.rw-network-card-warning svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.rw-network-card-list {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--space-1) var(--space-3);
-  margin: 0;
-}
-
-.rw-network-card-list dt {
-  color: var(--text-muted);
-}
-
-.rw-network-card-list dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
 }
 
 .rw-response-body {
@@ -1417,10 +1353,8 @@
 .rw-raw-section-label {
   margin: 0;
   font-size: var(--font-size-sm);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
 }
 
 .rw-table-scroll {
@@ -1543,7 +1477,7 @@
 }
 
 :is(.rw-code-view, .rw-request-body-editor, .rw-variables-editor) .cm-foldGutter .cm-gutterElement:hover {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 :is(.rw-code-view, .rw-request-body-editor, .rw-variables-editor) .cm-foldPlaceholder {
@@ -1665,13 +1599,6 @@
 
 /* Response spinner and state transitions. The shared loading bar lives in shared/ui/loading-bar.css. */
 
-.rw-response-summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
 /*
  * The response toolbar adapts to its own width (an open chat or sidebar can
  * leave little room): labels give way to icons first, then the least
@@ -1698,7 +1625,9 @@
 
 @container rw-response (max-width: 400px) {
   .rw-response-summary .rw-network-badge,
-  .rw-response-summary .rw-response-metric + .rw-response-metric {
+  .rw-response-summary .rw-response-timing-bar,
+  .rw-response-summary > .rw-response-metric ~ .rw-response-metric,
+  .rw-response-summary > .rw-response-timing ~ .rw-response-metric {
     display: none;
   }
 }
@@ -1817,6 +1746,27 @@
   border-left: 0;
 }
 
+/* Detached panels: the floating frame draws the border, their content follows its corners. */
+.floating-panel .agent-panel-host,
+.floating-panel .agent-panel {
+  border: 0;
+  border-radius: inherit;
+}
+
+.floating-panel .agent-panel-header {
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.rw-console-wrapper.floating-panel {
+  overflow: visible;
+  border-top: 1px solid var(--border-strong);
+}
+
+.floating-panel > :is(.console-panel, .console-panel-sides) {
+  overflow: hidden;
+  border-radius: inherit;
+}
+
 /* Closed, the panel stays mounted (its chat keeps going) but takes no space. */
 .agent-panel-wrapper[hidden] {
   display: none;
@@ -1827,8 +1777,12 @@
   color: var(--text-muted);
 }
 
-.rw-statusbar-agent.ui-icon-button:hover,
+.rw-statusbar-agent.ui-icon-button:hover {
+  background: var(--control-hover-bg);
+  color: var(--text-heading);
+}
+
 .rw-statusbar-agent.ui-icon-button[aria-pressed='true'] {
-  background: var(--surface-overlay);
-  color: var(--text);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
 }

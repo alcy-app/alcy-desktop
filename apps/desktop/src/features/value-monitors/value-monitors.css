@@ -160,8 +160,6 @@
   color: var(--text-muted);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .vm-error {
@@ -192,7 +190,7 @@
 }
 
 .vm-tokens:focus-within {
-  border-color: var(--accent-strong);
+  border-color: var(--focus);
 }
 
 .vm-token {
@@ -407,8 +405,6 @@
   display: block;
   padding: 4px 8px 2px;
   color: var(--text-muted);
-  font-size: var(--font-size-2xs);
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }

@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { moveMenuFocus } from '../../../shared/ui/menu-keys'
+import { useExitMotionRef } from '../../../shared/ui/motion/exit-motion'
 
 /** Keep tab menus in the viewport, outside the horizontally scrolling strip. */
 export function TabMenuSurface({ x, y, label, onClose, children, dialog = false }: {
@@ -12,6 +14,7 @@ export function TabMenuSurface({ x, y, label, onClose, children, dialog = false 
   dialog?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const exitRef = useExitMotionRef(ref)
   const closeRef = useRef(onClose)
   useEffect(() => { closeRef.current = onClose }, [onClose])
   useLayoutEffect(() => {
@@ -55,7 +58,7 @@ export function TabMenuSurface({ x, y, label, onClose, children, dialog = false 
 
   return createPortal(
     <div
-      ref={ref}
+      ref={exitRef}
       className="ui-menu rw-tab-context-menu"
       role={dialog ? 'dialog' : 'menu'}
       aria-label={label}
@@ -65,15 +68,7 @@ export function TabMenuSurface({ x, y, label, onClose, children, dialog = false 
       }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') { event.stopPropagation(); onClose(); return }
-        if (event.target instanceof HTMLInputElement) return
-        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-        const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
-        if (!buttons.length) return
-        event.preventDefault()
-        const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
-        const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
-          : (at + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length
-        buttons[next].focus()
+        moveMenuFocus(event)
       }}
     >{children}</div>,
     document.body,

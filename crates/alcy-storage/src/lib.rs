@@ -23,6 +23,7 @@ mod flow_store;
 pub use flow_form_config::*;
 mod general_settings_store;
 mod git_identity_store;
+mod har_session_store;
 mod history_store;
 mod local_secrets;
 mod mock_server_store;
@@ -76,6 +77,7 @@ pub use flow_run_history_store::{
 pub use flow_store::{FlowStore, FlowsSnapshot};
 pub use general_settings_store::GeneralSettingsStore;
 pub use git_identity_store::GitIdentityStore;
+pub use har_session_store::{HarSessionChange, HarSessionPage, HarSessionStore, HarSessionSummary};
 pub use history_store::{HistoryStore, HistorySummary, HistorySummaryOutcome};
 pub use local_secrets::LocalSecrets;
 pub use mcp_server_settings_store::McpServerSettingsStore;

@@ -32,6 +32,7 @@ pub mod get_load_run_history;
 pub mod grpc;
 #[cfg(test)]
 pub(crate) mod grpc_test_server;
+pub mod har_session;
 pub mod history;
 pub mod import_fetcher;
 pub mod import_flow;
@@ -58,6 +59,7 @@ pub mod remote_content_cache;
 pub mod response_body_cache;
 pub mod save_dialog;
 pub mod save_response_body;
+pub(crate) mod script_host;
 pub mod script_trust;
 pub mod scripting;
 pub mod security_settings;

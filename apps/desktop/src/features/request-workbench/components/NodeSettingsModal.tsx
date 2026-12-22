@@ -1,34 +1,46 @@
 import { useId, useMemo, useState } from 'react'
 import { useLanguage } from '../../../shared/i18n/use-language'
 import { Button } from '../../../shared/ui/Button'
+import { Checkbox } from '../../../shared/ui/Checkbox'
 import { Field } from '../../../shared/ui/Field'
 import { IconButton } from '../../../shared/ui/IconButton'
 import { InlineEditInput } from '../../../shared/ui/InlineEditInput'
 import { Input } from '../../../shared/ui/Input'
 import { Modal } from '../../../shared/ui/Modal'
 import { PlusIcon, TrashIcon } from '../../../shared/ui/icons'
+import { Tabs } from '../../../shared/ui/Tabs'
 import type { AuthenticationInput } from '../../../bindings/execute-graphql-request'
 import type { ScopedVariableDto } from '../../../bindings/list-collections'
 import { toAuthenticationInput, toAuthorizationState } from '../authorization-state'
-import type { EffectiveVariable, VariableSource } from '../collection-tree'
+import type { EffectiveVariable, NodeScripts, VariableSource } from '../collection-tree'
 import type { AuthorizationState } from '../request-workbench.types'
 import { VariableEditingContext, useVariableEditing } from '../variable-editing-context'
 import type { VariableEditing } from '../variable-editing-context'
 import { AuthorizationPanel } from './AuthorizationPanel'
+import { ScriptsPanel, type ScriptsLock } from './ScriptsPanel'
 import './node-settings-modal.css'
+
+export type NodeSettingsTab = 'authentication' | 'variables' | 'scripts'
 
 interface NodeSettingsModalProps {
   kind: 'collection' | 'folder'
   nodeId: string
   name: string
+  initialTab?: NodeSettingsTab
   authentication: AuthenticationInput
   variables: ScopedVariableDto[]
+  /** Scripts the requests inside inherit (ADR 0085). */
+  scripts: NodeScripts
+  /** Set while the scripts do not run; they are read-only until trusted. */
+  scriptsLock?: ScriptsLock | null
   /** Variables from the active environment and ancestors, combined with the draft variables
    * for `{{variable}}` highlighting and suggestions in authentication fields. */
   environmentVariables: EffectiveVariable[]
-  onSave: (settings: { name: string; authentication: AuthenticationInput; variables: ScopedVariableDto[] }) => void
+  onSave: (settings: { name: string; authentication: AuthenticationInput; variables: ScopedVariableDto[]; scripts: NodeScripts }) => void
   onClose: () => void
 }
+
+const IDLE = { status: 'idle' } as const
 
 interface VariableDraft {
   id: string
@@ -57,13 +69,16 @@ function toDrafts(variables: ScopedVariableDto[]): VariableDraft[] {
   return variables.map((variable) => ({ id: crypto.randomUUID(), ...variable }))
 }
 
-/** Edits a collection or folder's name, inheritable authentication, and scoped variables (ADR 0031). */
+/** Edits a collection or folder's name and what its requests inherit: authentication, variables (ADR 0031) and scripts. */
 export function NodeSettingsModal({
   kind,
   nodeId,
   name,
+  initialTab = 'authentication',
   authentication,
   variables,
+  scripts,
+  scriptsLock = null,
   environmentVariables,
   onSave,
   onClose,
@@ -73,6 +88,8 @@ export function NodeSettingsModal({
   const [draftName, setDraftName] = useState(name)
   const [authorization, setAuthorization] = useState<AuthorizationState>(() => toAuthorizationState(authentication))
   const [variableRows, setVariableRows] = useState<VariableDraft[]>(() => toDrafts(variables))
+  const [draftScripts, setDraftScripts] = useState(scripts)
+  const [activeTab, setActiveTab] = useState<NodeSettingsTab>(initialTab)
   const variablesError = validateVariables(variableRows)
   const canSave = draftName.trim().length > 0 && variablesError === null
 
@@ -111,6 +128,7 @@ export function NodeSettingsModal({
       name: draftName.trim(),
       authentication: toAuthenticationInput(authorization),
       variables: variableRows.filter((row) => row.name.trim() !== '').map(({ name: variableName, value }) => ({ name: variableName, value })),
+      scripts: draftScripts,
     })
     onClose()
   }
@@ -123,6 +141,14 @@ export function NodeSettingsModal({
         : t(variablesError.kind === 'duplicate' ? 'collections.manageVariablesDuplicate' : 'collections.manageVariablesInvalidName', {
             name: variablesError.name,
           })
+
+  const scriptCount = [draftScripts.preRequestScript, draftScripts.postResponseScript].filter((script) => script.trim() !== '').length
+  const panelProps = {
+    className: 'node-settings-section',
+    id: `tabpanel-${fieldId}-${activeTab}`,
+    role: 'tabpanel',
+    'aria-labelledby': `tab-${fieldId}-${activeTab}`,
+  }
 
   return (
     <Modal
@@ -145,8 +171,19 @@ export function NodeSettingsModal({
             />
           </Field>
 
-          <section className="node-settings-section">
-            <h3 className="node-settings-section-title">{t('collections.manageAuthenticationSection')}</h3>
+          <Tabs<NodeSettingsTab>
+            ariaLabel={t(kind === 'collection' ? 'collections.manageCollectionModalTitle' : 'collections.manageFolderModalTitle')}
+            idPrefix={`${fieldId}-`}
+            activeTab={activeTab}
+            onChange={setActiveTab}
+            tabs={[
+              { id: 'authentication', label: t('collections.manageAuthenticationSection') },
+              { id: 'variables', label: t('collections.manageVariablesSection'), badge: variableRows.length, badgeTone: 'neutral' },
+              { id: 'scripts', label: t('collections.manageScriptsSection'), badge: scriptCount, badgeTone: 'neutral' },
+            ]}
+          />
+
+          {activeTab === 'authentication' && <section {...panelProps}>
             <p className="ui-modal-description">{t('collections.manageAuthenticationDescription')}</p>
             <AuthorizationPanel
               idPrefix="node-authorization"
@@ -154,10 +191,9 @@ export function NodeSettingsModal({
               onChange={(patch) => setAuthorization((current) => ({ ...current, ...patch }))}
               environmentVariables={fieldVariables}
             />
-          </section>
+          </section>}
 
-          <section className="node-settings-section">
-            <h3 className="node-settings-section-title">{t('collections.manageVariablesSection')}</h3>
+          {activeTab === 'variables' && <section {...panelProps}>
             <p className="ui-modal-description">{t('collections.manageVariablesDescription')}</p>
             {variableRows.length > 0 && (
               <table className="node-variables-table">
@@ -209,11 +245,6 @@ export function NodeSettingsModal({
                 </tbody>
               </table>
             )}
-            {errorMessage && (
-              <p className="node-settings-error" role="alert">
-                {errorMessage}
-              </p>
-            )}
             <div>
               <Button
                 variant="ghost"
@@ -223,7 +254,39 @@ export function NodeSettingsModal({
                 {t('environments.addVariableButton')}
               </Button>
             </div>
-          </section>
+          </section>}
+
+          {activeTab === 'scripts' && <section {...panelProps}>
+            <p className="ui-modal-description">{t('collections.manageScriptsDescription')}</p>
+            <div className="node-settings-scripts">
+              <ScriptsPanel
+                idPrefix={`${fieldId}-script-`}
+                preRequestScript={draftScripts.preRequestScript}
+                postResponseScript={draftScripts.postResponseScript}
+                onPreRequestScriptChange={(preRequestScript) => setDraftScripts((current) => ({ ...current, preRequestScript }))}
+                onPostResponseScriptChange={(postResponseScript) => setDraftScripts((current) => ({ ...current, postResponseScript }))}
+                execution={IDLE}
+                lock={scriptsLock}
+              />
+            </div>
+            {kind === 'collection' && (
+              <label className="node-settings-check">
+                <Checkbox
+                  checked={draftScripts.postScriptOrder === 'innerFirst'}
+                  disabled={scriptsLock !== null}
+                  onChange={(event) => setDraftScripts((current) => ({ ...current, postScriptOrder: event.target.checked ? 'innerFirst' : '' }))}
+                />
+                <span>{t('collections.managePostInnerFirst')}</span>
+              </label>
+            )}
+          </section>}
+
+          {/* Outside the tabs: an error in the variables blocks saving from any of them. */}
+          {errorMessage && (
+            <p className="node-settings-error" role="alert">
+              {errorMessage}
+            </p>
+          )}
 
           <div className="ui-modal-actions">
             <Button variant="ghost" onClick={requestClose}>

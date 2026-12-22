@@ -30,6 +30,8 @@ export interface ExecuteWebSocketRequestInput {
   requestId: string | null
   tabId: string | null
   environmentVariables: EnvironmentVariableDto[]
+  /** Name of the active environment, for scripts that ask for it. */
+  environmentName?: string
   variableScopes: VariableScopeInput[]
   preRequestScript: string
   postResponseScript: string

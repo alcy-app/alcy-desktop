@@ -37,7 +37,6 @@
   color: var(--text-muted);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
-  text-transform: uppercase;
 }
 
 /* Opções lado a lado, dividindo a largura do modal. */

@@ -158,4 +158,29 @@ describe('ScriptsPanel — scripts not trusted (spec 0162)', () => {
     expect(screen.queryByText(/não rodam até você confiar/)).not.toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Script de pré-requisição' })).toHaveAttribute('contenteditable', 'true')
   })
+
+  it('names the collections and folders whose scripts run in the same phase', () => {
+    const onOpenInherited = vi.fn()
+    render(
+      <ScriptsPanel
+        preRequestScript=""
+        postResponseScript=""
+        onPreRequestScriptChange={vi.fn()}
+        onPostResponseScriptChange={vi.fn()}
+        execution={{ status: 'idle' }}
+        inherited={[
+          { id: 'c', name: 'Loja', preRequest: true, postResponse: true },
+          { id: 'f', name: 'Pedidos', preRequest: false, postResponse: true },
+        ]}
+        onOpenInherited={onOpenInherited}
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: 'Abrir scripts de Pedidos' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir scripts de Loja' }))
+    expect(onOpenInherited).toHaveBeenCalledWith('c')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Pós-resposta' }))
+    expect(screen.getByRole('button', { name: 'Abrir scripts de Pedidos' })).toBeInTheDocument()
+  })
 })

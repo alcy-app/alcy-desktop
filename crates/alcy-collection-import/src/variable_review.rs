@@ -203,7 +203,7 @@ fn is_reviewable_name(name: &str) -> bool {
 
 /// Calls `visit` with the trimmed name of each `{{name}}`; an unclosed `{{`
 /// is literal text, as in variable resolution.
-fn for_each_placeholder(text: &str, mut visit: impl FnMut(&str)) {
+pub(crate) fn for_each_placeholder(text: &str, mut visit: impl FnMut(&str)) {
     let mut rest = text;
     while let Some(start) = rest.find("{{") {
         let after_open = &rest[start + 2..];
@@ -217,7 +217,7 @@ fn for_each_placeholder(text: &str, mut visit: impl FnMut(&str)) {
 
 /// Every text field of a request that variable resolution interpolates.
 /// Scripts stay out: they read variables through the API, not placeholders.
-fn for_each_request_text(request: &mut Request, visit: &mut impl FnMut(&mut String)) {
+pub(crate) fn for_each_request_text(request: &mut Request, visit: &mut impl FnMut(&mut String)) {
     let mut url = request.endpoint.url().to_string();
     visit(&mut url);
     request.endpoint = Endpoint::saved(url);
@@ -257,7 +257,10 @@ fn for_each_request_text(request: &mut Request, visit: &mut impl FnMut(&mut Stri
     }
 }
 
-fn for_each_auth_text(authentication: &mut Authentication, visit: &mut impl FnMut(&mut String)) {
+pub(crate) fn for_each_auth_text(
+    authentication: &mut Authentication,
+    visit: &mut impl FnMut(&mut String),
+) {
     match authentication {
         Authentication::None | Authentication::Inherit => {}
         Authentication::CustomHeader { name, value } => {
@@ -549,6 +552,7 @@ fn rename_in_collection(
         rename_in_requests(collection.requests(), renames),
     )?
     .with_authentication(authentication)
+    .with_scripts(collection.scripts.clone(), collection.post_script_order)
     .with_labels(collection.labels().to_vec())?;
     Ok(renamed)
 }
@@ -584,6 +588,7 @@ fn rename_in_folder(
         rename_in_requests(folder.requests(), renames),
     )?
     .with_authentication(authentication)
+    .with_scripts(folder.scripts.clone())
     .with_variables(variables)?)
 }
 
@@ -810,7 +815,7 @@ mod tests {
         assert_eq!(request.headers[0].value(), "{{apiKey}}");
         assert!(request.document.body.contains("{{nodes.a.body}}"));
         assert_eq!(
-            request.authentication,
+            applied.collections[0].authentication,
             Authentication::Bearer {
                 token: "{{apiToken}}".to_string()
             }
@@ -818,6 +823,47 @@ mod tests {
         let folder_variable = &applied.collections[0].folders()[0].variables()[0];
         assert_eq!(folder_variable.value(), "{{host}}/p");
         assert_eq!(applied.collections[0].variables()[0].name(), "host");
+    }
+
+    #[test]
+    fn renaming_keeps_the_scripts_of_collections_and_folders() {
+        let mut data = parse_collection(POSTMAN).unwrap();
+        let scripts = |code: &str| alcy_domain::ScopeScripts {
+            pre_request: code.to_string(),
+            post_response: String::new(),
+        };
+        let folder = data.collections[0].folders()[0]
+            .clone()
+            .with_scripts(scripts("folder();"));
+        let collection = &data.collections[0];
+        data.collections[0] = Collection::new(
+            collection.id.clone(),
+            collection.name(),
+            vec![folder],
+            Vec::new(),
+        )
+        .unwrap()
+        .with_variables(collection.variables().to_vec())
+        .unwrap()
+        .with_scripts(
+            scripts("collection();"),
+            alcy_domain::PostScriptOrder::InnerFirst,
+        );
+        let base_url = select(
+            "collection:0:baseUrl",
+            "host",
+            VariableTarget::Collection(0),
+        );
+
+        let (applied, _) = apply_variable_selection(data, &[base_url]).unwrap();
+
+        let collection = &applied.collections[0];
+        assert_eq!(collection.scripts, scripts("collection();"));
+        assert_eq!(
+            collection.post_script_order,
+            alcy_domain::PostScriptOrder::InnerFirst
+        );
+        assert_eq!(collection.folders()[0].scripts, scripts("folder();"));
     }
 
     #[test]

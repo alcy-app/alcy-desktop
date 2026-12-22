@@ -81,8 +81,10 @@ pub enum RunStepOutcome {
     /// A requisição não chegou a uma resposta (rede, timeout, pré-script,
     /// variável ausente, requisição não encontrada).
     Error,
-    /// O run foi cancelado com esta requisição em voo.
+    /// The run was cancelled with this request in flight.
     Cancelled,
+    /// A pre-request script asked not to send it.
+    Skipped,
 }
 
 #[cfg(test)]

@@ -165,9 +165,59 @@ impl CookieJar {
         }
     }
 
+    /// Cookies that would be sent to `url`, as name and value.
+    pub(crate) fn pairs_for(&self, url: &str) -> Vec<(String, String)> {
+        self.pairs_at(url, SystemTime::now())
+    }
+
+    /// Stores a session cookie for the host of `url`, set by a script.
+    pub(crate) fn set(&self, url: &str, name: &str, value: &str) -> Result<(), String> {
+        Url::parse(url)
+            .ok()
+            .filter(Url::has_host)
+            .ok_or_else(|| "cookie: endereço inválido".to_string())?;
+        self.store(
+            url,
+            &[Cookie {
+                name: name.to_string(),
+                value: value.to_string(),
+                path: Some("/".to_string()),
+                ..Cookie::default()
+            }],
+        );
+        Ok(())
+    }
+
+    /// Removes from the host of `url` one cookie, or all without a name.
+    pub(crate) fn remove_for(&self, url: &str, name: Option<&str>) -> Result<(), String> {
+        let host = Url::parse(url)
+            .ok()
+            .and_then(|url| url.host_str().map(str::to_ascii_lowercase))
+            .ok_or_else(|| "cookie: endereço inválido".to_string())?;
+        self.lock().retain(|cookie| {
+            !(domain_matches(&host, &cookie.domain) && name.is_none_or(|name| cookie.name == name))
+        });
+        Ok(())
+    }
+
     fn header_at(&self, url: &str, now: SystemTime) -> Option<String> {
-        let url = Url::parse(url).ok()?;
-        let host = url.host_str()?.to_ascii_lowercase();
+        let pairs = self.pairs_at(url, now);
+        (!pairs.is_empty()).then(|| {
+            pairs
+                .iter()
+                .map(|(name, value)| format!("{name}={value}"))
+                .collect::<Vec<_>>()
+                .join("; ")
+        })
+    }
+
+    fn pairs_at(&self, url: &str, now: SystemTime) -> Vec<(String, String)> {
+        let Ok(url) = Url::parse(url) else {
+            return Vec::new();
+        };
+        let Some(host) = url.host_str().map(str::to_ascii_lowercase) else {
+            return Vec::new();
+        };
         let secure = matches!(url.scheme(), "https" | "wss");
         let path = url.path();
 
@@ -184,18 +234,12 @@ impl CookieJar {
                 domain_ok && path_matches(path, &cookie.path) && (secure || !cookie.secure)
             })
             .collect();
-        if matching.is_empty() {
-            return None;
-        }
-        // RFC 6265: paths mais específicos primeiro.
+        // RFC 6265: more specific paths first.
         matching.sort_by_key(|cookie| std::cmp::Reverse(cookie.path.len()));
-        Some(
-            matching
-                .iter()
-                .map(|cookie| format!("{}={}", cookie.name, cookie.value))
-                .collect::<Vec<_>>()
-                .join("; "),
-        )
+        matching
+            .iter()
+            .map(|cookie| (cookie.name.clone(), cookie.value.clone()))
+            .collect()
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Vec<StoredCookie>> {

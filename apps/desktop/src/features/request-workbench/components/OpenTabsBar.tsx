@@ -5,6 +5,8 @@ import { useLanguage } from '../../../shared/i18n/use-language'
 import { findShortcutAction, isShortcutEventConsumed } from '../../../shared/shortcuts/shortcuts'
 import { useShortcuts } from '../../../shared/shortcuts/use-shortcuts'
 import { hasOpenModal } from '../../../shared/ui/open-modals'
+import { useFlip } from '../../../shared/ui/motion/use-flip'
+import { useSlidingIndicator } from '../../../shared/ui/motion/use-sliding-indicator'
 import { usePointerDrag } from '../../../shared/use-pointer-drag'
 import type { DropEdge } from '../../../shared/use-pointer-drag'
 import { ChevronRightIcon, CloseIcon, PinIcon, PlusIcon } from '../../../shared/ui/icons'
@@ -387,6 +389,9 @@ export const OpenTabsBar = memo(function OpenTabsBar({
     clearSelection()
   }
 
+  useSlidingIndicator(barRef, activeTabId, { activeSelector: '.rw-open-tab--active', pseudoElement: '::after' })
+  useFlip(barRef, tabs.map((tab) => tab.id).join())
+
   // The bar owns selection and close confirmations, so it dispatches both tab shortcuts.
   const { bindings } = useShortcuts()
   useEffect(() => {
@@ -514,6 +519,7 @@ export const OpenTabsBar = memo(function OpenTabsBar({
             {!group?.collapsed && <div
               className={classNames.join(' ')}
               style={groupStyle}
+              data-flip-id={tab.id}
               data-tab-drop-id={tab.id}
               data-tab-drop-kind="tab"
               onMouseDown={(event) => {

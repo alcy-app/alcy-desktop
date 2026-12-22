@@ -1,0 +1,184 @@
+.batch-script-modal {
+  width: 860px;
+}
+
+.batch-script-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-3);
+  height: min(380px, 48vh);
+}
+
+.batch-script-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.batch-script-pane-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 3px var(--space-2) 3px var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-raised);
+}
+
+.batch-script-pane-title {
+  color: var(--text-heading);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.batch-script-select-all {
+  justify-content: flex-start;
+  padding-left: var(--space-2);
+  cursor: pointer;
+}
+
+.batch-script-count {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-script-editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.batch-script-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.batch-script-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 5px var(--space-2);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.batch-script-row:hover {
+  background: var(--control-hover-bg);
+}
+
+.batch-script-row[data-disabled] {
+  background: none;
+  cursor: default;
+}
+
+.batch-script-row[data-disabled] .batch-script-row-main {
+  opacity: var(--disabled-opacity);
+}
+
+.batch-script-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.batch-script-row-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.batch-script-row-name,
+.batch-script-row-path,
+.batch-script-status-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.batch-script-row-name {
+  color: var(--text);
+  font-size: var(--font-size-sm);
+}
+
+.batch-script-row-path {
+  flex: 1;
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.batch-script-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  max-width: 60%;
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.batch-script-status > svg {
+  flex: none;
+}
+
+.batch-script-status[data-tone='warning'] {
+  color: var(--warning);
+}
+
+/* Fixed height, so checking requests does not move the buttons. */
+.batch-script-existing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 28px;
+}
+
+.batch-script-muted {
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.batch-script-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+.batch-script-warning > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--warning);
+}
+
+.batch-script-actions {
+  align-items: center;
+}
+
+.batch-script-blocked-reason {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 720px) {
+  .batch-script-columns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    height: 60vh;
+  }
+}

@@ -21,11 +21,13 @@ use alcy_domain::{
 use serde_json::{Map, Value};
 
 use super::shell_command::{form_fields, host_of, is_content_type, request_name, urlencoded_body};
+use super::support::{
+    IdGenerator, build_request, ensure_content_type, http_method, is_websocket_url, map_headers,
+    raw_language_from_mime, single_line, unique_name, websocket_request,
+};
 use super::{
-    CollectionImportError, FALLBACK_COLLECTION_NAME, FALLBACK_FOLDER_NAME, IdGenerator,
-    ImportFormat, ImportWarning, ImportedCollectionData, build_request, ensure_content_type,
-    http_method, is_websocket_url, map_headers, raw_language_from_mime, single_line, unique_name,
-    websocket_request,
+    CollectionImportError, FALLBACK_COLLECTION_NAME, FALLBACK_FOLDER_NAME, ImportFormat,
+    ImportWarning, ImportWarningCode, ImportedCollectionData,
 };
 
 /// Request names longer than this (in characters) are shortened with `…`.
@@ -107,7 +109,7 @@ pub(crate) fn map_har(value: &Value) -> Result<ImportedCollectionData, Collectio
             Err(_) => warnings.push(request_warning(
                 format!("entries[{index}]"),
                 &method,
-                "invalidEntry",
+                ImportWarningCode::InvalidEntry,
             )),
         }
     }
@@ -144,7 +146,7 @@ pub(crate) fn map_har(value: &Value) -> Result<ImportedCollectionData, Collectio
         source_kind: None,
         format: Some(ImportFormat::Har),
         docs: None,
-        script_count: 0,
+        scripts: Vec::new(),
         warnings,
     })
 }
@@ -215,7 +217,11 @@ fn read_entry<'a>(
 ) -> Option<HarCall<'a>> {
     let location = format!("entries[{index}]");
     let Some(request) = entry.get("request").and_then(Value::as_object) else {
-        warnings.push(request_warning(location, "", "invalidEntry"));
+        warnings.push(request_warning(
+            location,
+            "",
+            ImportWarningCode::InvalidEntry,
+        ));
         return None;
     };
     let method = request
@@ -229,11 +235,19 @@ fn read_entry<'a>(
         .map(str::trim)
         .unwrap_or_default();
     if method.is_empty() || url.is_empty() {
-        warnings.push(request_warning(location, method, "invalidEntry"));
+        warnings.push(request_warning(
+            location,
+            method,
+            ImportWarningCode::InvalidEntry,
+        ));
         return None;
     }
     if http_method(method).is_err() {
-        warnings.push(request_warning(location, method, "unsupportedMethod"));
+        warnings.push(request_warning(
+            location,
+            method,
+            ImportWarningCode::UnsupportedMethod,
+        ));
         return None;
     }
 
@@ -590,13 +604,11 @@ fn form_data_fields(
                 return None;
             }
             if part.is_file {
-                warnings.push(ImportWarning {
-                    request_path: request_name.to_string(),
-                    phase: "body".into(),
-                    line: None,
-                    api: name,
-                    reason: "skippedFile".into(),
-                });
+                warnings.push(request_warning(
+                    request_name.to_string(),
+                    &name,
+                    ImportWarningCode::SkippedFile,
+                ));
                 return None;
             }
             Some(FormDataField {
@@ -668,13 +680,11 @@ fn short_name(name: &str) -> String {
     short
 }
 
-fn request_warning(request_path: String, method: &str, reason: &str) -> ImportWarning {
+fn request_warning(path: String, detail: &str, code: ImportWarningCode) -> ImportWarning {
     ImportWarning {
-        request_path,
-        phase: "request".into(),
-        line: None,
-        api: method.to_string(),
-        reason: reason.into(),
+        code,
+        path,
+        detail: detail.to_string(),
     }
 }
 
@@ -1089,11 +1099,9 @@ mod tests {
         assert_eq!(
             imported.warnings,
             vec![ImportWarning {
-                request_path: "POST /upload".into(),
-                phase: "body".into(),
-                line: None,
-                api: "file".into(),
-                reason: "skippedFile".into(),
+                code: ImportWarningCode::SkippedFile,
+                path: "POST /upload".into(),
+                detail: "file".into(),
             }]
         );
     }
@@ -1119,7 +1127,7 @@ mod tests {
             }])
         );
         assert_eq!(imported.warnings.len(), 1);
-        assert_eq!(imported.warnings[0].reason, "skippedFile");
+        assert_eq!(imported.warnings[0].code, ImportWarningCode::SkippedFile);
     }
 
     #[test]
@@ -1157,23 +1165,21 @@ mod tests {
         .unwrap();
 
         assert_eq!(imported.collections[0].requests().len(), 1);
-        let reasons: Vec<(&str, &str, &str)> = imported
+        let reasons: Vec<(&str, &str, ImportWarningCode)> = imported
             .warnings
             .iter()
-            .map(|warning| {
-                (
-                    warning.request_path.as_str(),
-                    warning.api.as_str(),
-                    warning.reason.as_str(),
-                )
-            })
+            .map(|warning| (warning.path.as_str(), warning.detail.as_str(), warning.code))
             .collect();
         assert_eq!(
             reasons,
             vec![
-                ("entries[1]", "PROPFIND", "unsupportedMethod"),
-                ("entries[2]", "GET", "invalidEntry"),
-                ("entries[3]", "", "invalidEntry"),
+                (
+                    "entries[1]",
+                    "PROPFIND",
+                    ImportWarningCode::UnsupportedMethod
+                ),
+                ("entries[2]", "GET", ImportWarningCode::InvalidEntry),
+                ("entries[3]", "", ImportWarningCode::InvalidEntry),
             ]
         );
     }

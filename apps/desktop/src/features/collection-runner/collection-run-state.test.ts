@@ -9,7 +9,9 @@ import {
   runRows,
   runStateFromDetail,
   startedRunState,
+  stepKey,
   summarizeRun,
+  type CollectionRunState,
 } from './collection-run-state'
 
 function step(position: number, overrides: Partial<RunStepDto> = {}): RunStepDto {
@@ -169,6 +171,33 @@ describe('filtros e linhas puladas', () => {
     )
 
     expect(countByFilter(rows, null).skipped).toBe(1)
+  })
+})
+
+describe('requests a script skipped or ran again', () => {
+  const plan = [
+    { requestId: 'r0', name: 'Req 0', protocol: 'rest' as const, method: 'get' },
+    { requestId: 'r1', name: 'Req 1', protocol: 'rest' as const, method: 'get' },
+  ]
+  const finished = (steps: RunStepDto[]) =>
+    ([
+      { type: 'runStarted', iterations: 1, requestsPerIteration: 2 },
+      ...steps.map((value) => ({ type: 'requestFinished' as const, step: value })),
+      { type: 'runFinished', cancelled: false, stoppedOnError: false, environmentChanges: [], scopedChanges: [] },
+    ] satisfies CollectionRunEventDto[]).reduce<CollectionRunState>((state, event) => applyRunEvent(state, event, 0), startedRunState('run', 0, plan))
+
+  it('does not count a request skipped by a script as an error, nor as one the run never reached', () => {
+    const state = finished([step(0, { outcome: 'skipped', statusCode: null })])
+
+    expect(summarizeRun(state)).toMatchObject({ errors: 0, verdict: 'passed' })
+    expect(runRows(state).map((row) => [row.outcome, row.neverRan ?? false])).toEqual([['skipped', false], ['skipped', true]])
+  })
+
+  it('keeps each time a request ran, and only the last response', () => {
+    const rows = runRows(finished([step(0, { hasOutput: true }), step(1, { hasOutput: true }), step(0, { hasOutput: true })]))
+
+    expect(rows.map((row) => [row.requestId, row.hasOutput])).toEqual([['r0', false], ['r0', true], ['r1', true]])
+    expect(new Set(rows.map(stepKey)).size).toBe(3)
   })
 })
 

@@ -9,14 +9,16 @@ import type { ValueMonitorDto } from '../../../bindings/list-value-monitors'
 import { readResponseBodyChunk } from '../../../bindings/read-response-body-chunk'
 import { useLanguage } from '../../../shared/i18n/use-language'
 import { Button } from '../../../shared/ui/Button'
-import { CopyIcon, LockIcon, MonitorIcon, PanelBottomIcon, PanelRightIcon, SaveIcon, Spinner, TrashIcon } from '../../../shared/ui/icons'
+import { CopyIcon, LockIcon, MonitorIcon, PanelBottomIcon, PanelRightIcon, SaveIcon, TrashIcon } from '../../../shared/ui/icons'
 import './script-trust.css'
 import { IconButton } from '../../../shared/ui/IconButton'
 import { LoadingBar } from '../../../shared/ui/LoadingBar'
+import { Skeleton } from '../../../shared/ui/Skeleton'
 import { Tooltip } from '../../../shared/ui/Tooltip'
 import { useToast } from '../../../shared/ui/use-toast'
 import { graphqlErrorsOf, grpcResultOf, httpResultOf, websocketResultOf } from '../request-workbench.types'
-import { describeError, errorDetail, errorLabel, formatSize, statusTone } from '../response-summary'
+import { httpStatusText } from '../http-status'
+import { describeError, errorDetail, errorLabel, formatDuration, formatSize, statusTone } from '../response-summary'
 import type { ExecutionState, ResponseTabId } from '../request-workbench.types'
 import { Tabs } from '../../../shared/ui/Tabs'
 import type { JsonPathSegment } from '../json-value-index'
@@ -31,6 +33,9 @@ import { ResponseHeadersList } from './ResponseHeadersList'
 import { ScriptTestList } from './ScriptTestList'
 import { ResponseComparisonView } from './ResponseComparisonView'
 import { ResponseHistoryMenu, type ResponseView } from './ResponseHistoryMenu'
+import { ResponseIdle } from './ResponseIdle'
+import { ResponseTiming } from './ResponseTiming'
+import './response-summary.css'
 import { ResponseNetworkBadge } from './ResponseNetworkBadge'
 import { registerEditorRevealer } from '../editor-bridge'
 import { detectBodyMode, type ResponseBodyMode } from '../response-body-mode'
@@ -98,6 +103,9 @@ const RESPONSE_TABS: { id: ResponseTabId; label: string }[] = [
   { id: 'errors', label: 'Errors' },
   { id: 'tests', label: 'Tests' },
 ]
+
+/** Shaped like formatted JSON. */
+const RESPONSE_SKELETON = [8, 34, 52, 46, 28, 58, 40, 12]
 
 const CURRENT_VIEW: ResponseView = { kind: 'current' }
 
@@ -237,6 +245,72 @@ export const ResponsePanel = memo(function ResponsePanel({
     <section className="rw-response" aria-live="polite" aria-label={t('response.sectionLabel')}>
       <div className="rw-response-toolbar">
         <div className="rw-response-toolbar-start">
+          {view.kind !== 'compare' && grpc && (
+            <span className="rw-response-summary">
+              <span className={`rw-response-status rw-response-status--${grpc.status.code === 0 ? 'success' : 'error'}`}>
+                gRPC {grpc.status.codeName}
+              </span>
+              <span className="rw-response-metric">{formatDuration(grpc.durationMs)}</span>
+              <span className="rw-response-metric">{formatSize(grpc.sizeBytes)}</span>
+              <span className="rw-response-metric">{t('response.grpcMessageCount', { count: grpc.messageCount })}</span>
+            </span>
+          )}
+          {view.kind !== 'compare' && websocket && (
+            <span className="rw-response-summary">
+              {websocket.close.closedBy === 'rejected' ? (
+                <span className={`rw-response-status rw-response-status--${statusTone(websocket.statusCode)}`}>
+                  {httpStatusText(websocket.statusCode)}
+                </span>
+              ) : (
+                <span className={`rw-response-status rw-response-status--${websocketCleanClose(websocket.close) ? 'success' : 'error'}`}>
+                  {t(`websocket.closedBy.${websocket.close.closedBy}`)}
+                  {websocket.close.code !== null ? ` · ${websocket.close.code}` : ''}
+                </span>
+              )}
+              <span className="rw-response-metric">{formatDuration(websocket.durationMs)}</span>
+              <span className="rw-response-metric">{formatSize(websocket.sizeBytes)}</span>
+              <span className="rw-response-metric">{t('websocket.receivedCount', { count: websocket.receivedCount })}</span>
+            </span>
+          )}
+          {view.kind !== 'compare' && displayed?.status === 'success' && http && (
+            <span className="rw-response-summary">
+              <span className={`rw-response-status rw-response-status--${statusTone(http.statusCode)}`}>
+                {httpStatusText(http.statusCode)}
+              </span>
+              {graphqlErrors !== null && (
+                <span className={`rw-response-status rw-response-status--${hasGraphqlErrors ? 'error' : 'success'}`}>
+                  {hasGraphqlErrors ? 'GraphQL: Error' : 'GraphQL: Success'}
+                </span>
+              )}
+              {/* History sends keep neither the connection details nor the time to the first byte. */}
+              <ResponseTiming durationMs={http.durationMs} waitingMs={http.connection.httpVersion !== '' ? http.waitingMs : null} />
+              <span className="rw-response-metric">{formatSize(http.sizeBytes)}</span>
+              {http.connection.httpVersion !== '' && <ResponseNetworkBadge connection={http.connection} />}
+            </span>
+          )}
+          {view.kind !== 'compare' && scriptsSkipped && (
+            <button
+              type="button"
+              className="rw-response-scripts-skipped"
+              onClick={onShowScripts}
+              disabled={!onShowScripts}
+              title={t(scriptsSkipped.reason === 'workspace' ? 'scriptTrust.lockedByWorkspace' : 'scriptTrust.lockedByCollection')}
+            >
+              <LockIcon size={12} />
+              {t('scriptTrust.skippedBadge')}
+            </button>
+          )}
+          {view.kind !== 'compare' && displayed?.status === 'error' && (
+            <span className="rw-response-summary rw-response-summary--error">{errorLabel(t, displayed.error)}</span>
+          )}
+          {displayed?.status === 'loading' && (
+            <span className="rw-response-summary">
+              {websocketStream ? t(`websocket.status.${websocketStream.status}`) : t('response.sending')}
+              <ElapsedTimer startedAt={displayed.startedAt} label={t('response.elapsedAria')} />
+            </span>
+          )}
+        </div>
+        <div className="rw-response-toolbar-actions">
           {sendsSource && (
             <ResponseHistoryMenu
               sends={sends.state}
@@ -274,73 +348,6 @@ export const ResponsePanel = memo(function ResponsePanel({
               </button>
             </Tooltip>
           )}
-          {view.kind !== 'compare' && grpc && (
-            <span className="rw-response-summary">
-              <span className={`rw-response-status rw-response-status--${grpc.status.code === 0 ? 'success' : 'error'}`}>
-                gRPC {grpc.status.codeName}
-              </span>
-              <span className="rw-response-metric">{grpc.durationMs} ms</span>
-              <span className="rw-response-metric">{formatSize(grpc.sizeBytes)}</span>
-              <span className="rw-response-metric">{t('response.grpcMessageCount', { count: grpc.messageCount })}</span>
-            </span>
-          )}
-          {view.kind !== 'compare' && websocket && (
-            <span className="rw-response-summary">
-              {websocket.close.closedBy === 'rejected' ? (
-                <span className={`rw-response-status rw-response-status--${statusTone(websocket.statusCode)}`}>
-                  HTTP {websocket.statusCode}
-                </span>
-              ) : (
-                <span className={`rw-response-status rw-response-status--${websocketCleanClose(websocket.close) ? 'success' : 'error'}`}>
-                  {t(`websocket.closedBy.${websocket.close.closedBy}`)}
-                  {websocket.close.code !== null ? ` · ${websocket.close.code}` : ''}
-                </span>
-              )}
-              <span className="rw-response-metric">{websocket.durationMs} ms</span>
-              <span className="rw-response-metric">{formatSize(websocket.sizeBytes)}</span>
-              <span className="rw-response-metric">{t('websocket.receivedCount', { count: websocket.receivedCount })}</span>
-            </span>
-          )}
-          {view.kind !== 'compare' && displayed?.status === 'success' && http && (
-            <span className="rw-response-summary">
-              {/* History sends do not retain connection details, including the HTTP version. */}
-              {http.connection.httpVersion !== '' && <ResponseNetworkBadge connection={http.connection} />}
-              <span className={`rw-response-status rw-response-status--${statusTone(http.statusCode)}`}>
-                HTTP {http.statusCode}
-              </span>
-              {graphqlErrors !== null && (
-                <span className={`rw-response-status rw-response-status--${hasGraphqlErrors ? 'error' : 'success'}`}>
-                  {hasGraphqlErrors ? 'GraphQL: Error' : 'GraphQL: Success'}
-                </span>
-              )}
-              <span className="rw-response-metric">{http.durationMs} ms</span>
-              <span className="rw-response-metric">{formatSize(http.sizeBytes)}</span>
-            </span>
-          )}
-          {view.kind !== 'compare' && scriptsSkipped && (
-            <button
-              type="button"
-              className="rw-response-scripts-skipped"
-              onClick={onShowScripts}
-              disabled={!onShowScripts}
-              title={t(scriptsSkipped.reason === 'workspace' ? 'scriptTrust.lockedByWorkspace' : 'scriptTrust.lockedByCollection')}
-            >
-              <LockIcon size={12} />
-              {t('scriptTrust.skippedBadge')}
-            </button>
-          )}
-          {view.kind !== 'compare' && displayed?.status === 'error' && (
-            <span className="rw-response-summary rw-response-summary--error">{errorLabel(t, displayed.error)}</span>
-          )}
-          {displayed?.status === 'loading' && (
-            <span className="rw-response-summary">
-              {websocketStream?.status !== 'open' && <Spinner size={12} />}
-              {websocketStream ? t(`websocket.status.${websocketStream.status}`) : t('response.sending')}
-              <ElapsedTimer startedAt={displayed.startedAt} label={t('response.elapsedAria')} />
-            </span>
-          )}
-        </div>
-        <div className="rw-response-toolbar-actions">
           {onSaveAsExample && (
             <IconButton
               icon={<SaveIcon size={14} />}
@@ -507,12 +514,14 @@ export const ResponsePanel = memo(function ResponsePanel({
             </div>
           )}
         </>
+        ) : displayed?.status === 'loading' || (displayed === null && past?.status === 'loading') ? (
+          <div className="rw-response-body">
+            <Skeleton label={t(displayed === null ? 'responseHistory.loadingPast' : 'response.loadingBody')} rows={RESPONSE_SKELETON} />
+          </div>
         ) : (
           <div className="rw-response-body rw-response-body--placeholder">
-            {displayed === null && past?.status === 'loading' && <p className="rw-status-message">{t('responseHistory.loadingPast')}</p>}
             {displayed === null && past?.status === 'error' && <p className="rw-status-message">{t('responseHistory.loadPastError')}</p>}
-            {displayed?.status === 'idle' && <p className="rw-status-message">{t('response.none')}</p>}
-            {displayed?.status === 'loading' && <p className="rw-status-message">{t('response.loadingBody')}</p>}
+            {displayed?.status === 'idle' && <ResponseIdle />}
             {displayed?.status === 'error' && (
               <FailureMessage
                 className="rw-response-failure"

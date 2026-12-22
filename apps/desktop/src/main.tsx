@@ -3,22 +3,27 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import './shared/ui/buttons.css'
 import App from './App.tsx'
+import { ErrorBoundary } from './shared/crash-recovery/ErrorBoundary'
+import { InterfaceCrashScreen } from './shared/crash-recovery/InterfaceCrashScreen'
+import { LanguageProvider } from './shared/i18n/LanguageProvider'
 import { installButtonMousedownWorkaround } from './shared/button-mousedown-workaround'
 import { installGlobalLogHandlers } from './shared/logging/logger'
 import { installNativeTextUndo, isLinuxWebView } from './shared/native-text-undo'
+import { installPointerFocus } from './shared/pointer-focus'
 import { installBrowserFindSuppression } from './shared/suppress-browser-find'
 import { startUsageEvents } from './shared/usage-events/track-usage'
 
+installPointerFocus()
 installButtonMousedownWorkaround()
 installGlobalLogHandlers()
 installBrowserFindSuppression()
 if (isLinuxWebView()) installNativeTextUndo()
 
 /**
- * Suprime o menu de contexto nativo da WebView (com itens como "Recarregar"
- * ou "Inspecionar") em todo o app, para não parecer uma página web comum.
- * Onde faz sentido um menu de botão direito (pastas, coleções, abas), os
- * próprios componentes implementam um menu customizado.
+ * Suppresses the WebView's native context menu (with items like "Reload" or
+ * "Inspect") across the app, so it does not feel like an ordinary web page.
+ * Where a right-click menu makes sense (folders, collections, tabs), the
+ * components implement their own.
  */
 document.addEventListener('contextmenu', (event) => {
   event.preventDefault()
@@ -26,7 +31,9 @@ document.addEventListener('contextmenu', (event) => {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary area="app" fallback={() => <LanguageProvider><InterfaceCrashScreen /></LanguageProvider>}>
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 )
 

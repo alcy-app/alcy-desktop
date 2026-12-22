@@ -14,7 +14,7 @@ use serde_json::json;
 use thiserror::Error;
 
 mod jmeter_syntax;
-mod k6_syntax;
+pub(crate) mod k6_syntax;
 mod k6_values;
 use jmeter_syntax::{JmeterHttpSampler, JmeterThreadGroup, JmeterThreadGroupKind, parse_jmeter};
 use k6_syntax::{K6StaticCall, parse_k6_syntax};

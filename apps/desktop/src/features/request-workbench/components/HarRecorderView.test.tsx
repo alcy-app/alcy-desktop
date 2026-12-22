@@ -60,6 +60,10 @@ function controls(overrides: Partial<HarRecorderControls> = {}): HarRecorderCont
     onSave: vi.fn(),
     onImport: vi.fn(),
     onImportPaths: vi.fn(),
+    interrupted: null,
+    restoring: false,
+    onRestoreInterrupted: vi.fn(),
+    onDiscardInterrupted: vi.fn(),
     ...overrides,
   }
 }
@@ -67,6 +71,23 @@ function controls(overrides: Partial<HarRecorderControls> = {}): HarRecorderCont
 describe('HarRecorderView', () => {
   beforeEach(() => {
     dropHandler = undefined
+  })
+
+  it('asks what to do with a recording an unexpected close left behind', () => {
+    const recorder = controls({ interrupted: { entries: 12, lastRecordedAtMs: Date.UTC(2026, 9, 15, 10) } })
+    const { rerender } = render(<HarRecorderView recorder={recorder} />)
+
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('Chamadas guardadas: 12')
+    fireEvent.click(within(alert).getByRole('button', { name: 'Recuperar' }))
+    expect(recorder.onRestoreInterrupted).toHaveBeenCalledTimes(1)
+    fireEvent.click(within(alert).getByRole('button', { name: 'Descartar' }))
+    expect(recorder.onDiscardInterrupted).toHaveBeenCalledTimes(1)
+
+    rerender(<HarRecorderView recorder={{ ...recorder, restoring: true }} />)
+    expect(within(screen.getByRole('alert')).getByRole('button', { name: 'Descartar' })).toBeDisabled()
+    rerender(<HarRecorderView recorder={{ ...recorder, interrupted: null }} />)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('opens a .har from the command bar and from the empty state', () => {

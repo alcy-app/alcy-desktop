@@ -2,23 +2,22 @@ import { useState, type ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { act, render as renderUi, fireEvent, hoverTemplateToken, screen, unhoverTemplateToken, waitFor, within } from '../../test-utils'
 import { runBeforeExit } from '../../shared/app-lifecycle/before-exit'
+import type { ImportScriptSummaryDto, ImportWarningDto } from '../../bindings/import-collections'
 import { RequestWorkbench } from './RequestWorkbench'
 import type { ExtensionSidebarModule, PseudoTab } from '../../extensions/types'
 import { AgentSection } from '../settings-menu/AgentSection'
 import { SettingsPage } from '../settings-menu/SettingsPage'
 
 // Fixed release notes; real content depends on the current CHANGELOG section.
-vi.mock('../updates/release-notes', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../updates/release-notes')>()),
-  CURRENT_RELEASE_NOTES: {
-    id: 'release-notes:9.9.9',
-    kind: 'update',
-    date: '2026-10-01',
-    title: { 'pt-BR': 'Novidades da versão 9.9.9', en: 'What is new in 9.9.9' },
-    message: { 'pt-BR': '', en: '' },
-    details: { 'pt-BR': '## Destaques\n\n- Aba de novidades', en: '## Highlights\n\n- What is new tab' },
-  },
-}))
+vi.mock('../updates/release-notes', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../updates/release-notes')>()
+  const source = '## [9.9.9] - 2026-10-01\n\n### Added\n\n- **Paleta de comandos**: encontra tudo.\n- Aba de novidades\n'
+  return {
+    ...original,
+    CURRENT_RELEASE_NOTES: original.releaseNotesNotification('9.9.9', '2026-10-01'),
+    RELEASE_LINES: original.releaseLines(original.parseChangelog(source), '9.9.9'),
+  }
+})
 
 const sidebar = () => screen.getByRole('complementary', { name: 'Ambientes' })
 const environmentList = () => within(sidebar()).getByRole('list')
@@ -133,8 +132,8 @@ let preparedImportCommitGate: Promise<void> | null = null
 type PreparedTestValue = {
   collections: Array<{ name?: string; requests?: unknown[] }>
   environments?: unknown[]
-  scriptCount?: number
-  warnings?: unknown[]
+  scriptSummary?: ImportScriptSummaryDto
+  warnings?: ImportWarningDto[]
 }
 
 async function preparedResult(result: { ok: true; value: PreparedTestValue } | { ok: false; error: unknown }) {
@@ -142,6 +141,8 @@ async function preparedResult(result: { ok: true; value: PreparedTestValue } | {
   const id = `prepared-${++preparedImportSequence}`
   preparedImportValues.set(id, result.value)
   const collections = result.value.collections ?? []
+  const scriptSummary = result.value.scriptSummary ?? { converted: 0, compatible: 0, needsReview: 0, network: 0 }
+  const warnings = result.value.warnings ?? []
   return {
     ok: true,
     value: {
@@ -153,8 +154,12 @@ async function preparedResult(result: { ok: true; value: PreparedTestValue } | {
       requestCount: collections.reduce((count, collection) => count + (collection.requests?.length ?? 0), 0),
       environmentCount: result.value.environments?.length ?? 0,
       supportsDocumentation: false,
-      scriptCount: result.value.scriptCount ?? 0,
-      warningCount: result.value.warnings?.length ?? 0,
+      scriptCount: scriptSummary.converted + scriptSummary.compatible + scriptSummary.needsReview,
+      scriptSummary,
+      scripts: [],
+      outsideFileCount: 0,
+      warningCount: warnings.length,
+      warnings,
       variables: [],
       environmentNames: [],
       collectionNames: collections.map((collection) => collection.name),
@@ -174,6 +179,8 @@ const getHistoryEntry = vi.fn()
 const getFlowRunHistory = vi.fn()
 const loadTabSession = vi.fn()
 const saveTabSession = vi.fn()
+const openHarSession = vi.fn()
+const readInterruptedHarSession = vi.fn()
 const getProxySettings = vi.fn()
 const onFileDrop = vi.fn()
 let persistedTabSession: unknown = null
@@ -335,6 +342,14 @@ vi.mock('../../bindings/export-har', () => ({
   exportHar: (...args: unknown[]) => exportHar(...args),
 }))
 
+vi.mock('../../bindings/har-session', () => ({
+  openHarSession: (...args: unknown[]) => openHarSession(...args),
+  writeHarSession: async () => ({ ok: true, value: null }),
+  clearHarSession: async () => ({ ok: true, value: null }),
+  readInterruptedHarSession: (...args: unknown[]) => readInterruptedHarSession(...args),
+  resolveInterruptedHarSession: async () => ({ ok: true, value: null }),
+}))
+
 vi.mock('../../bindings/save-response-body', () => ({
   saveResponseBody: (...args: unknown[]) => saveResponseBody(...args),
 }))
@@ -438,6 +453,8 @@ beforeEach(() => {
   getFlowRunHistory.mockReset()
   loadTabSession.mockReset()
   saveTabSession.mockReset()
+  openHarSession.mockReset().mockResolvedValue({ ok: true, value: null })
+  readInterruptedHarSession.mockReset()
   persistedTabSession = null
   onFileDrop.mockReset()
   listEnvironments.mockResolvedValue({ ok: true, value: defaultSnapshot })
@@ -1615,6 +1632,27 @@ describe('RequestWorkbench', () => {
     })
   })
 
+  it('opens the recorder with the recording an unexpected close left behind and restores it', async () => {
+    openHarSession.mockResolvedValue({ ok: true, value: { entries: 1, lastRecordedAtMs: 1000 } })
+    readInterruptedHarSession.mockResolvedValue({
+      ok: true,
+      value: {
+        entries: [{
+          id: 'old', kind: 'request', endpointUrl: 'https://api.test/before-crash', executedAtMs: 1000, durationMs: null, outcome: 'error',
+          statusCode: null, hasGraphqlErrors: false, errorKind: 'network', scriptMessage: null, detail: null,
+          redaction: { sensitiveValues: [], secretHeaderNames: [] },
+        }],
+        nextOffset: null,
+      },
+    })
+    render()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Recuperar' }))
+
+    expect(await screen.findByText('https://api.test/before-crash')).toBeInTheDocument()
+    expect(screen.queryByText('Gravação anterior interrompida')).not.toBeInTheDocument()
+  })
+
   describe('dados sensíveis no gravador HAR', () => {
     const recordAndExport = async () => {
       listEnvironments.mockResolvedValue({
@@ -2152,6 +2190,29 @@ describe('RequestWorkbench', () => {
     expect(screen.getByRole('dialog', { name: 'Configurações' })).toBeVisible()
   })
 
+  it('Ctrl+Shift+P opens the command palette, which runs actions and opens modules', async () => {
+    render()
+    await screen.findByLabelText('Ambiente')
+    fireEvent.keyDown(document.body, { key: '\\', ctrlKey: true })
+
+    fireEvent.keyDown(document.body, { key: 'P', ctrlKey: true, shiftKey: true })
+    const palette = screen.getByRole('dialog', { name: 'Paleta de comandos' })
+    // Nothing to send without a request tab, so the action is not offered.
+    expect(within(palette).queryByRole('option', { name: /Enviar requisição/ })).not.toBeInTheDocument()
+    const field = within(palette).getByRole('combobox')
+    fireEvent.change(field, { target: { value: 'historico barra' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(screen.queryByRole('dialog', { name: 'Paleta de comandos' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Esconder barra lateral' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Histórico' })).toHaveAttribute('aria-selected', 'true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar ou executar na paleta de comandos' }))
+    const again = screen.getByRole('combobox', { name: 'Buscar requisições, flows, ambientes e ações' })
+    fireEvent.change(again, { target: { value: 'atalhos' } })
+    fireEvent.keyDown(again, { key: 'Enter' })
+    expect(await screen.findByRole('dialog', { name: 'Configurações' })).toBeVisible()
+  })
+
   it('Ctrl+O mostra as collections, mesmo com a barra lateral escondida, e abre a importação', async () => {
     render()
     await screen.findByLabelText('Ambiente')
@@ -2477,13 +2538,13 @@ describe('RequestWorkbench', () => {
     }
     const openImportModal = () =>
       fireEvent.click(within(collectionsSidebar()).getByRole('button', { name: 'Importar Collection' }))
-    const importModal = () => screen.getByRole('dialog', { name: 'Importar Collection' })
+    const importModal = () => screen.getByRole('dialog', { name: /^(Importar Collection|Revisar importação)$/ })
     const clickChooseFileToImport = () => {
       openImportModal()
       fireEvent.click(within(importModal()).getByRole('button', { name: 'arquivos' }))
     }
     const confirmImportReview = async () => {
-      fireEvent.click(await within(importModal()).findByRole('button', { name: 'Importar' }))
+      fireEvent.click(await within(importModal()).findByRole('button', { name: /^Importar( \d+ itens)?$/ }))
     }
 
     it('troca para a aba Collections e mostra o estado vazio', async () => {
@@ -3060,27 +3121,27 @@ describe('RequestWorkbench', () => {
 
         clickChooseFileToImport()
 
-        const alert = await within(importModal()).findByRole('alert')
-        expect(alert).toHaveTextContent('formato inválido')
-        expect(alert).toHaveTextContent('broken.json')
+        const failure = await within(importModal()).findByRole('button', { name: /broken\.json/ })
+        expect(failure).toHaveTextContent('formato inválido')
+        fireEvent.click(failure)
+        expect(within(importModal()).getByRole('alert')).toHaveTextContent('formato inválido')
         await confirmImportReview()
         expect(await within(collectionsSidebar()).findByText('Valid API')).toBeInTheDocument()
       })
 
-      it('soma os scripts do lote em um único resumo e junta os toasts de sucesso', async () => {
+      it('shows in the progress panel what each import left to review', async () => {
         pickImportFiles.mockResolvedValue(['/import/a.json', '/import/b.json', '/import/c.json'])
-        const imported = (id: string, scriptCount: number, warnings: number) => ({
+        const imported = (id: string, needsReview: number, warnings: number) => ({
           ok: true,
           value: {
             collections: [{ id, name: `API ${id}`, folders: [], requests: [] }],
             environments: [],
-            scriptCount,
+            scriptSummary: { converted: 0, compatible: 0, needsReview, network: 0 },
             warnings: Array.from({ length: warnings }, () => ({
-              requestPath: 'Req',
-              phase: 'preRequest',
-              line: 1,
-              api: 'pm.x',
-              reason: 'unsupported',
+              code: 'unsupportedMethod' as const,
+              severity: 'blocked' as const,
+              path: 'Req',
+              detail: 'PURGE',
             })),
           },
         })
@@ -3104,6 +3165,16 @@ describe('RequestWorkbench', () => {
         expect(screen.queryByText('3 de 3 concluídos')).not.toBeInTheDocument()
         fireEvent.click(importStatus)
         expect(await screen.findByText('3 de 3 concluídos')).toBeInTheDocument()
+        expect(screen.getByText(/3 ponto\(s\) para revisar/)).toBeInTheDocument()
+        expect(screen.getByText('Importado')).toBeInTheDocument()
+
+        // The review of a finished import stays within reach.
+        fireEvent.click(screen.getAllByRole('button', { name: 'Ver pontos' })[0])
+        const notes = await screen.findByRole('dialog', { name: 'Pontos para revisar: API a' })
+        expect(notes).toHaveTextContent('O Alcy não tem este método HTTP.')
+        fireEvent.click(within(notes).getAllByRole('button', { name: 'Fechar' })[0])
+        await waitFor(() => expect(notes).not.toBeInTheDocument())
+
         fireEvent.click(importStatus)
         expect(screen.queryByText('3 de 3 concluídos')).not.toBeInTheDocument()
         const importSlot = importStatus.closest('#rw-import-statusbar-slot')
@@ -3324,15 +3395,15 @@ describe('RequestWorkbench', () => {
         expect(dialog.querySelector('.import-modal-code-textarea')).toBeInTheDocument()
       })
 
-      it('shows in the review how many items were skipped or imported partially', async () => {
+      it('shows in the review what was skipped or imported partially', async () => {
         importCollectionsFromText.mockResolvedValue({
           ok: true,
           value: {
             collections: [{ id: 'imported-1', name: 'api.example.com', folders: [], requests: [] }],
             environments: [],
             warnings: [
-              { requestPath: 'POST /upload', phase: 'body', line: null, api: 'file', reason: 'skippedFile' },
-              { requestPath: 'entries[3]', phase: 'request', line: null, api: 'PROPFIND', reason: 'unsupportedMethod' },
+              { code: 'skippedFile', severity: 'attention', path: 'POST /upload', detail: 'file' },
+              { code: 'unsupportedMethod', severity: 'blocked', path: 'entries[3]', detail: 'PROPFIND' },
             ],
           },
         })
@@ -3348,7 +3419,8 @@ describe('RequestWorkbench', () => {
         fireEvent.change(within(dialog).getByLabelText('Conteúdo'), { target: { value: '{"log": {"entries": []}}' } })
         fireEvent.click(within(dialog).getByRole('button', { name: 'Revisar' }))
 
-        expect(await within(importModal()).findByText('2 item(ns) ignorado(s) ou importado(s) parcialmente.')).toBeInTheDocument()
+        expect(await within(importModal()).findByText('O Alcy não tem este método HTTP.')).toBeInTheDocument()
+        expect(within(importModal()).getByText('POST /upload')).toBeInTheDocument()
       })
 
       it('importa uma Collection colando o conteúdo na aba Código', async () => {
@@ -5779,7 +5851,7 @@ describe('RequestWorkbench', () => {
     const { unmount } = render()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Novidades da versão 9.9.9' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 3, name: 'Destaques' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Destaques' })).toBeInTheDocument()
     expect(screen.getByText('Aba de novidades')).toBeInTheDocument()
     unmount()
 
@@ -5801,6 +5873,14 @@ describe('RequestWorkbench', () => {
 
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByRole('heading', { level: 1, name: 'Novidades da versão 9.9.9' })).toBeInTheDocument()
+  })
+
+  it('tries a highlight from the release notes', async () => {
+    window.localStorage.removeItem('alcy:release-notes:seen-version')
+    render()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Experimentar' }))
+    expect(await screen.findByRole('dialog', { name: 'Paleta de comandos' })).toBeInTheDocument()
   })
 
   describe('documentação importada', () => {
@@ -6058,6 +6138,85 @@ describe('RequestWorkbench — painel do agente', () => {
     expect(screen.queryByRole('tab', { name: 'Agente' })).not.toBeInTheDocument()
     expect(screen.getByRole('complementary', { name: 'Agente' })).toBe(panel)
     expect(panel.closest('.agent-panel-wrapper')).not.toHaveAttribute('hidden')
+  })
+
+  it('detaches the panel to float and docks it back where it was, with the same chat', async () => {
+    featureFlags.agent = true
+    onTestFinished(() => {
+      featureFlags.agent = false
+    })
+    window.localStorage.setItem('alcy:agent:dock', 'bottom')
+    render()
+    fireEvent.click(await screen.findByRole('button', { name: 'Mostrar painel do agente' }))
+    const panel = await screen.findByRole('complementary', { name: 'Agente' })
+    const wrapper = panel.closest('.agent-panel-wrapper')
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Destacar painel' }))
+    expect(wrapper).toHaveClass('floating-panel')
+    expect(screen.getByRole('complementary', { name: 'Agente' })).toBe(panel)
+    expect(screen.queryByRole('separator', { name: 'Redimensionar painel do agente' })).not.toBeInTheDocument()
+    expect(window.localStorage.getItem('alcy:agent:dock')).toBe('floating')
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Encaixar painel' }))
+    expect(wrapper).not.toHaveClass('floating-panel')
+    expect(screen.getByRole('complementary', { name: 'Agente' })).toBe(panel)
+    expect(window.localStorage.getItem('alcy:agent:dock')).toBe('bottom')
+  })
+})
+
+describe('RequestWorkbench — detached bottom panel', () => {
+  it('floats without losing its content and remembers it', async () => {
+    const { unmount } = render()
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir console de requisições' }))
+    const filter = within(screen.getByRole('tabpanel', { name: 'Console' })).getByLabelText('Filtrar chamadas')
+    fireEvent.change(filter, { target: { value: 'users' } })
+    const wrapper = filter.closest('.rw-console-wrapper')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Destacar painel' }))
+    expect(wrapper).toHaveClass('floating-panel')
+    expect(screen.queryByRole('separator', { name: 'Redimensionar console de requisições' })).not.toBeInTheDocument()
+    expect(filter).toBeInTheDocument()
+    expect(filter).toHaveValue('users')
+
+    unmount()
+    render()
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir console de requisições' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Encaixar painel' }))
+    expect(document.querySelector('.rw-console-wrapper')).not.toHaveClass('floating-panel')
+    expect(screen.getByRole('separator', { name: 'Redimensionar console de requisições' })).toBeInTheDocument()
+  })
+
+  it('keeps the floating panel used last in front', async () => {
+    featureFlags.agent = true
+    onTestFinished(() => {
+      featureFlags.agent = false
+    })
+    window.localStorage.setItem('alcy:agent:dock', 'floating')
+    window.localStorage.setItem('alcy:panel:console-floating', 'on')
+    render()
+    fireEvent.click(await screen.findByRole('button', { name: 'Mostrar painel do agente' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir console de requisições' }))
+    const agentWrapper = (await screen.findByRole('complementary', { name: 'Agente' })).closest('.agent-panel-wrapper')
+    const consoleWrapper = document.querySelector('.rw-console-wrapper')
+    const order = (element: Element | null | undefined) => Number((element as HTMLElement).style.getPropertyValue('--floating-order'))
+    expect(order(consoleWrapper)).toBeGreaterThan(order(agentWrapper))
+
+    fireEvent.pointerDown(screen.getByRole('complementary', { name: 'Agente' }))
+    expect(order(agentWrapper)).toBeGreaterThan(order(consoleWrapper))
+  })
+
+  it('opens and closes a detached tool from the status bar, apart from the panel', async () => {
+    window.localStorage.setItem('alcy:panel:tool-places', '{"console":"floating"}')
+    render()
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir console de requisições' }))
+    expect(screen.getByRole('region', { name: 'Console' })).toBeInTheDocument()
+    expect(document.querySelector('.rw-console-wrapper')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir gravador HAR' }))
+    expect(screen.getByRole('tabpanel', { name: 'Gravador HAR' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar console de requisições', expanded: true }))
+    expect(screen.queryByRole('region', { name: 'Console' })).not.toBeInTheDocument()
+    expect(screen.getByRole('tabpanel', { name: 'Gravador HAR' })).toBeInTheDocument()
   })
 })
 

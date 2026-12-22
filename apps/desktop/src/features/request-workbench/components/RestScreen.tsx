@@ -1,8 +1,9 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import alcyIcon from '../../../assets/alcy-icon.svg'
 import type { TranslationKey } from '../../../shared/i18n/locales/pt-BR'
 import { useLanguage } from '../../../shared/i18n/use-language'
 import { ChevronRightIcon } from '../../../shared/ui/icons'
+import { watchAlcyPull } from '../alcy-escape'
 import './rest-screen.css'
 
 interface RestScreenProps {
@@ -47,13 +48,30 @@ const ACTIONS: Array<{
 export function RestScreen({ onAddGraphqlRequest, onAddRestRequest, onAddGrpcRequest, onAddWebSocketRequest }: RestScreenProps) {
   const { t } = useLanguage()
   const id = useId()
+  const [alcyAway, setAlcyAway] = useState(false)
   const titleId = `${id}-title`
   const handlers = { graphql: onAddGraphqlRequest, rest: onAddRestRequest, grpc: onAddGrpcRequest, websocket: onAddWebSocketRequest }
 
   return (
     <div className="rw-rest-screen">
       <section className="rw-rest-screen-content" aria-labelledby={titleId}>
-        <img src={alcyIcon} alt="" aria-hidden="true" className="rw-rest-screen-icon" />
+        <img
+          src={alcyIcon}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className="rw-rest-screen-icon"
+          data-away={alcyAway || undefined}
+          // Keeps the pull from selecting the text it passes over.
+          onMouseDown={(event) => event.preventDefault()}
+          onPointerDown={(event) => {
+            if (event.button !== 0 || alcyAway) return
+            watchAlcyPull(event.currentTarget, event.pointerId, { x: event.clientX, y: event.clientY }, {
+              onLeave: () => setAlcyAway(true),
+              onGone: () => setAlcyAway(false),
+            })
+          }}
+        />
 
         <h2 id={titleId} className="rw-rest-screen-title">
           {t('workbench.restScreen.title')}

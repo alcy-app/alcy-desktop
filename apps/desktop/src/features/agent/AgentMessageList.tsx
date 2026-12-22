@@ -4,6 +4,7 @@ import { Button } from '../../shared/ui/Button'
 import { IconButton } from '../../shared/ui/IconButton'
 import { AlertIcon, AtIcon, CheckIcon, ChevronRightIcon, CloseIcon, CopyIcon, FlowIcon, GlobeIcon, MockServerIcon, PanelRightIcon, PencilIcon, Spinner } from '../../shared/ui/icons'
 import { MenuItem } from '../../shared/ui/Menu'
+import { useExitMotionRef } from '../../shared/ui/motion/exit-motion'
 import { MarkdownView } from '../notifications/MarkdownView'
 import { highlightSpans } from '../request-workbench/screenshot/screenshot-highlight'
 import { codeBlockLanguage, splitUserMessage } from './agent-code'
@@ -331,6 +332,7 @@ interface SelectionMenuProps {
 function SelectionMenu({ x, y, text, range, floating = false, onQuote, onClose }: SelectionMenuProps) {
   const { t } = useLanguage()
   const ref = useRef<HTMLDivElement>(null)
+  const exitRef = useExitMotionRef(ref)
   const [position, setPosition] = useState({ left: x, top: y })
 
   // Focusing the first item clears the selection in WebKit; keep it on screen while the menu is open and after.
@@ -365,7 +367,7 @@ function SelectionMenu({ x, y, text, range, floating = false, onQuote, onClose }
 
   return (
     <div
-      ref={ref}
+      ref={exitRef}
       className={`ui-menu agent-selection-menu${floating ? ' agent-selection-menu--floating' : ''}`}
       role="menu"
       aria-label={t('agent.quote.menuAria')}

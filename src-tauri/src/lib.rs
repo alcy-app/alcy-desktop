@@ -1,6 +1,7 @@
 mod commands;
 mod logging;
 mod mock_runtime;
+mod webview_watchdog;
 mod window_state;
 
 use alcy_agent::AgentHttpClient;
@@ -9,9 +10,10 @@ use alcy_graphql::ReqwestGraphqlExecutor;
 use alcy_platform::KeyringCredentialStore;
 use alcy_rest::ReqwestRestExecutor;
 use alcy_storage::{
-    ApiDocsStore, CustomCaCertificateStore, GeneralSettingsStore, GitIdentityStore, LocalSecrets,
-    ProxySettingsStore, RecentWorkspacesStore, SchemaStore, ScriptTrustStore,
-    SecuritySettingsStore, TlsSettingsStore, UpdateSettingsStore, UsagePreferencesStore,
+    ApiDocsStore, CustomCaCertificateStore, GeneralSettingsStore, GitIdentityStore,
+    HarSessionStore, LocalSecrets, ProxySettingsStore, RecentWorkspacesStore, SchemaStore,
+    ScriptTrustStore, SecuritySettingsStore, TlsSettingsStore, UpdateSettingsStore,
+    UsagePreferencesStore,
 };
 use commands::agent::{
     AgentPaths, AgentRuns, cancel_agent_turn, clear_agent_api_key, compact_agent_session,
@@ -30,9 +32,10 @@ use commands::cancel_graphql_request::cancel_graphql_request;
 use commands::cancel_load_flow::cancel_load_flow;
 use commands::collections::{
     PreparedImports, commit_prepared_import, discard_prepared_import, expand_import_paths,
-    export_collections, import_collections, import_collections_from_text,
-    import_collections_from_url, list_collections, prepare_import_from_path,
-    prepare_import_from_text, prepare_import_from_url, save_collections, serialize_collections,
+    export_collections, get_prepared_import_script, import_collections,
+    import_collections_from_text, import_collections_from_url, list_collections,
+    prepare_import_from_path, prepare_import_from_text, prepare_import_from_url, save_collections,
+    serialize_collections,
 };
 use commands::custom_ca_certificates::{
     add_custom_ca_certificate, apply_saved_custom_ca_certificates, list_custom_ca_certificates,
@@ -66,6 +69,10 @@ use commands::get_load_run_history::{get_load_run_history, get_load_run_samples}
 use commands::grpc::{
     GrpcCalls, GrpcSchemaCache, close_grpc_send, execute_grpc_request, load_grpc_schema,
     send_grpc_message,
+};
+use commands::har_session::{
+    clear_har_session, open_har_session, read_interrupted_har_session,
+    resolve_interrupted_har_session, write_har_session,
 };
 use commands::history::{
     get_collection_run_history, get_flow_run_history, get_history_entry, list_history,
@@ -373,6 +380,10 @@ pub fn run_with(extensions: Vec<Extension>) {
                 local_secrets.clone(),
                 SecuritySettingsStore::new(app_data_dir.join("security-settings.json")),
             ));
+            app.manage(HarSessionStore::new(
+                app_data_dir.join("har-sessions"),
+                local_secrets.clone(),
+            ));
             app.manage(local_secrets);
             app.manage(ProxyApplyState::default());
 
@@ -409,6 +420,7 @@ pub fn run_with(extensions: Vec<Extension>) {
             for setup in extension_setups {
                 setup(app)?;
             }
+            webview_watchdog::spawn(app.handle(), app_data_dir);
 
             Ok(())
         })
@@ -565,6 +577,11 @@ pub fn run_with(extensions: Vec<Extension>) {
                 export_collections,
                 export_har,
                 read_har_archive,
+                open_har_session,
+                write_har_session,
+                clear_har_session,
+                read_interrupted_har_session,
+                resolve_interrupted_har_session,
                 export_png,
                 documentation,
                 cancel_documentation_job,
@@ -579,6 +596,7 @@ pub fn run_with(extensions: Vec<Extension>) {
                 set_workspace_script_trust,
                 set_collection_script_trust,
                 discard_prepared_import,
+                get_prepared_import_script,
                 expand_import_paths,
                 import_collections_from_text,
                 serialize_collections,

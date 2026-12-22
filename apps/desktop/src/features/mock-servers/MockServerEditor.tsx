@@ -8,8 +8,10 @@ import {
 } from '../../bindings/mock-servers'
 import { useLanguage } from '../../shared/i18n/use-language'
 import type { TranslationKey, TranslationParams } from '../../shared/i18n/translations'
+import { Badge } from '../../shared/ui/Badge'
 import { Button } from '../../shared/ui/Button'
 import { Checkbox } from '../../shared/ui/Checkbox'
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
 import { IconButton } from '../../shared/ui/IconButton'
 import { Input } from '../../shared/ui/Input'
 import { SegmentedControl } from '../../shared/ui/SegmentedControl'
@@ -67,6 +69,7 @@ export function MockServerEditor({ agentBridge, rootPath, serverId, active = tru
   const [calls, setCalls] = useState<MockCallLogDto[]>([])
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [confirmingRemoval, setConfirmingRemoval] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   // Translate during rendering; including t in the load effect would discard drafts on language changes.
   const [loadError, setLoadError] = useState<MockServersError | null>(null)
@@ -191,7 +194,7 @@ export function MockServerEditor({ agentBridge, rootPath, serverId, active = tru
     window.dispatchEvent(new CustomEvent(MOCK_SERVERS_CHANGED_EVENT, { detail: { origin: changeOrigin } }))
   }
   const remove = async () => {
-    if (!confirm(t('mockServers.editor.confirmDelete', { name: server.name }))) return
+    setConfirmingRemoval(false)
     const result = await deleteMockServer(rootPath, server.id)
     if (result.ok) { window.dispatchEvent(new CustomEvent(MOCK_SERVERS_CHANGED_EVENT, { detail: { origin: changeOrigin } })); onDeleted() }
     else setMessage(mockErrorMessage(result.error, t))
@@ -255,6 +258,17 @@ export function MockServerEditor({ agentBridge, rootPath, serverId, active = tru
     />
     {isInline && <div className="mock-server-editor__notice" role="note">{t('mockServers.editor.inlineNotice')}</div>}
     {message && <div className="mock-server-editor__notice" role="status">{message}</div>}
+    {confirmingRemoval && (
+      <ConfirmDialog
+        title={t('mockServers.editor.deleteServer')}
+        description={t('mockServers.editor.confirmDelete', { name: server.name })}
+        confirmLabel={t('mockServers.editor.deleteServer')}
+        cancelLabel={t('common.cancel')}
+        closeAriaLabel={t('common.close')}
+        onConfirm={() => void remove()}
+        onCancel={() => setConfirmingRemoval(false)}
+      />
+    )}
     {hasInvalidRules && <div className="mock-server-editor__notice mock-server-editor__notice--error" role="alert">{t('mockServers.editor.invalidRulesJson')}</div>}
 
     <div className="mock-server-editor__page" role="tabpanel" id={'tabpanel-' + prefix + section} aria-labelledby={'tab-' + prefix + section}>
@@ -270,7 +284,7 @@ export function MockServerEditor({ agentBridge, rootPath, serverId, active = tru
               aria-label={t('mockServers.editor.routeItemAria', { method: route.method, name: route.name || t('mockServers.editor.unnamed'), path: route.path, state: route.enabled ? t('mockServers.editor.routeEnabledState') : t('mockServers.editor.routeDisabledState') })}
               onClick={() => setSelectedRouteId(route.id)}
             >
-              <span className={'mock-method mock-method--' + route.method.toLowerCase()}>{route.method}</span>
+              <Badge method={route.method} className="mock-method">{route.method}</Badge>
               <span className="mock-route-item__copy"><strong>{route.name || t('mockServers.editor.unnamed')}</strong><code>{route.path || '/'}</code></span>
               <span className={route.enabled ? 'mock-route-item__dot' : 'mock-route-item__dot mock-route-item__dot--disabled'} title={route.enabled ? t('mockServers.editor.routeEnabled') : t('mockServers.editor.routeDisabled')} />
             </button>}
@@ -297,12 +311,12 @@ export function MockServerEditor({ agentBridge, rootPath, serverId, active = tru
           <label>{t('mockServers.editor.address')}<div className="mock-server-settings__url"><span>http://</span><Input aria-label={t('mockServers.editor.serverHost')} value="127.0.0.1" mono readOnly /><span>:</span><Input aria-label={t('mockServers.editor.serverPort')} type="number" min="1" max="65535" value={server.port} disabled={summary?.running} onChange={(event) => update((value) => ({ ...value, port: Number(event.target.value) }))} /></div><small>{summary?.running ? t('mockServers.editor.stopToChangePort') : t('mockServers.editor.localOnly')}</small></label>
           <label className="mock-checkbox-row"><Checkbox checked={server.corsEnabled} onChange={(event) => update((value) => ({ ...value, corsEnabled: event.target.checked }))} />{t('mockServers.editor.enableCors')}</label>
         </section>
-        {!isInline && <section className="mock-settings-card mock-settings-card--danger"><div><h4>{t('mockServers.editor.deleteServer')}</h4><p>{t('mockServers.editor.deleteServerHint')}</p></div><Button variant="danger" onClick={() => void remove()}><TrashIcon size={14} />{t('mockServers.editor.deleteServer')}</Button></section>}
+        {!isInline && <section className="mock-settings-card mock-settings-card--danger"><div><h4>{t('mockServers.editor.deleteServer')}</h4><p>{t('mockServers.editor.deleteServerHint')}</p></div><Button variant="danger" onClick={() => setConfirmingRemoval(true)}><TrashIcon size={14} />{t('mockServers.editor.deleteServer')}</Button></section>}
       </div> : <div className="mock-calls">
         <div className="mock-page-heading"><ClockIcon size={20} /><div><h3>{t('mockServers.editor.receivedCalls')}</h3></div><div className="mock-calls__actions"><Button variant="ghost" onClick={() => void refreshCalls()}><RefreshIcon size={14} />{t('mockServers.editor.refresh')}</Button><Button variant="ghost" disabled={calls.length === 0} onClick={() => { void clearMockCalls(rootPath, server.id).then((result) => { if (result.ok) setCalls([]); else setMessage(mockErrorMessage(result.error, t)) }) }}>{t('mockServers.editor.clear')}</Button></div></div>
         {calls.length === 0 ? <div className="mock-server-empty"><ClockIcon size={30} /><h3>{t('mockServers.editor.noCalls')}</h3></div> : <>
           <div className="mock-call-row mock-call-row--heading"><span>{t('mockServers.editor.callMethod')}</span><span>{t('mockServers.editor.callRouteResponse')}</span><span>{t('mockServers.editor.callStatus')}</span><span>{t('mockServers.editor.callTime')}</span></div>
-          <VirtualizedList items={calls} getKey={(call) => String(call.id)} estimatedRowHeight={57} ariaLabel={t('mockServers.editor.receivedCalls')} className="mock-calls__list" renderItem={(call) => <div className="mock-call-row"><span className={'mock-method mock-method--' + call.method.toLowerCase()}>{call.method}</span><span><strong>{call.routeName ?? t('mockServers.editor.routeNotFound')}</strong><small>{call.responseName ?? t('mockServers.editor.noResponseConfigured')}</small></span><span className={call.status < 400 ? 'mock-status mock-status--success' : 'mock-status mock-status--error'}>{call.status}</span><code>{call.durationMs} ms</code></div>} />
+          <VirtualizedList items={calls} getKey={(call) => String(call.id)} estimatedRowHeight={57} ariaLabel={t('mockServers.editor.receivedCalls')} className="mock-calls__list" renderItem={(call) => <div className="mock-call-row"><Badge method={call.method} className="mock-method">{call.method}</Badge><span><strong>{call.routeName ?? t('mockServers.editor.routeNotFound')}</strong><small>{call.responseName ?? t('mockServers.editor.noResponseConfigured')}</small></span><span className={call.status < 400 ? 'mock-status mock-status--success' : 'mock-status mock-status--error'}>{call.status}</span><code>{call.durationMs} ms</code></div>} />
         </>}
       </div>}
     </div>
@@ -371,7 +385,7 @@ function RouteEditor({ route, invalidRules, ruleDrafts, onChange, onDelete, onIn
     </header>
     <div className="mock-route-editor__details">
       <label>{t('mockServers.route.name')}<Input value={route.name} onChange={(event) => onChange({ ...route, name: event.target.value })} /></label>
-      <label>{t('mockServers.route.endpoint')}<div className="mock-route-editor__endpoint"><Select aria-label={t('mockServers.route.method')} className={'mock-method-select mock-method-select--' + route.method.toLowerCase()} value={route.method} onChange={(event) => onChange({ ...route, method: event.target.value })}>{['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].map((method) => <option key={method}>{method}</option>)}</Select><Input aria-label={t('mockServers.route.path')} value={route.path} mono spellCheck={false} onChange={(event) => onChange({ ...route, path: event.target.value })} placeholder="/users/:id" /></div></label>
+      <label>{t('mockServers.route.endpoint')}<div className="mock-route-editor__endpoint"><Select aria-label={t('mockServers.route.method')} className={'mock-method-select mock-method-select--' + route.method.toLowerCase()} value={route.method} onChange={(event) => onChange({ ...route, method: event.target.value })}>{['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].map((method) => <option key={method} data-method={method.toLowerCase()}>{method}</option>)}</Select><Input aria-label={t('mockServers.route.path')} value={route.path} mono spellCheck={false} onChange={(event) => onChange({ ...route, path: event.target.value })} placeholder="/users/:id" /></div></label>
     </div>
     <div className="mock-response-picker">
       <label>{t('mockServers.route.response')}<Select aria-label={t('mockServers.route.responseSelect')} value={response.id} onChange={(event) => setSelectedResponseId(event.target.value)}>{responses.map((item, index) => <option key={item.id} value={item.id}>{item.name} · {index === 0 ? t('mockServers.route.defaultResponseTag') : t('mockServers.route.conditionalResponseTag')} · {item.status}</option>)}</Select></label>

@@ -20,8 +20,11 @@ function summary(overrides: Partial<PreparedImportDto> = {}): PreparedImportDto 
     environmentCount: 2,
     supportsDocumentation: false,
     scriptCount: 0,
+    scriptSummary: { converted: 0, compatible: 0, needsReview: 0, network: 0 },
+    scripts: [],
     outsideFileCount: 0,
     warningCount: 0,
+    warnings: [],
     environmentNames: ['Dev', 'Prod'],
     collectionNames: ['Customer API'],
     variables: [

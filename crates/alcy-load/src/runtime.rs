@@ -1652,6 +1652,8 @@ impl<E: LoadTransport, S: LoadRunSink, C: LoadCancellation> Iteration<'_, E, S, 
             None
         };
         let input = ScriptInput {
+            info: Default::default(),
+            cookies: Vec::new(),
             request: request.clone(),
             response,
             environment: Vec::new(),
@@ -1696,6 +1698,8 @@ impl<E: LoadTransport, S: LoadRunSink, C: LoadCancellation> Iteration<'_, E, S, 
             || !output.local.is_empty()
             || !output.logs.is_empty()
             || !output.tests.is_empty()
+            || output.skip_request
+            || output.next_request.is_some()
         {
             return Err(LoadExecutionError::Script {
                 node_id: script.node_id.clone(),

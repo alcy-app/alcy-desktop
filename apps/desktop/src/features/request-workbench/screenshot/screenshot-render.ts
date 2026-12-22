@@ -16,7 +16,7 @@ const TONE_COLORS: Record<HighlightTone, ColorRole> = {
   key: 'accentStrong',
   string: 'success',
   number: 'warning',
-  keyword: 'accent',
+  keyword: 'info',
   punctuation: 'textMuted',
   comment: 'textMuted',
 }

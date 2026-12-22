@@ -53,4 +53,20 @@ describe('Toast', () => {
     act(() => vi.advanceTimersByTime(300))
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
+
+  it('keeps a toast with an action longer, and closes it once the action runs', () => {
+    const onSelect = vi.fn()
+    function ActionTrigger() {
+      const { showToast } = useToast()
+      return <button onClick={() => showToast('Added.', 'success', { label: 'Undo', onSelect })}>show</button>
+    }
+    render(<ActionTrigger />)
+    fireEvent.click(screen.getByRole('button', { name: 'show' }))
+    act(() => vi.advanceTimersByTime(5000))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    act(() => vi.advanceTimersByTime(300))
+
+    expect(onSelect).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
 })

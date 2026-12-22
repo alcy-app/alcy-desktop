@@ -63,6 +63,7 @@ function panelProps(
     onRename: noop,
     onUpdateAuthentication: noop,
     onUpdateVariables: noop,
+    onUpdateScripts: noop,
     favoriteIds: new Set(),
     onSetFavorites: noop,
     onAssignLabel: noop,
@@ -71,6 +72,7 @@ function panelProps(
     onRemoveLabel: noop,
     onRemove: noop,
     onRemoveMany: noop,
+    onAddBatchScript: async () => true,
     onMoveMany: noop,
     onCopyItems: noop,
     onPasteItems: () => false,
@@ -638,6 +640,35 @@ describe('CollectionsPanel — seleção múltipla', () => {
     fireEvent.click(screen.getByText('Customer API'), { ctrlKey: true })
     fireEvent.click(screen.getByText('Get user'), { ctrlKey: true })
     expect(within(selectionBar()).getByRole('button', { name: 'Exportar' })).toBeDisabled()
+  })
+})
+
+describe('CollectionsPanel — batch script', () => {
+  const collections = [node('c1', 'Customer API', [node('f1', 'Orders', [], [request('r1', 'List orders')]), node('f2', 'Empty')], [request('r2', 'Get user')])]
+  const checkboxes = async () => {
+    const list = await screen.findByRole('list', { name: 'Requisições' })
+    return within(list).getAllByRole('checkbox').map((input) => input.getAttribute('aria-label'))
+  }
+
+  it('opens for the requests of a folder from its menu', async () => {
+    renderPanel(collections, new Map(), new Set(['c1']))
+    fireEvent.contextMenu(screen.getByText('Orders'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Adicionar script em lote…' }))
+    expect(await checkboxes()).toEqual(['List orders'])
+  })
+
+  it('is disabled for a folder without requests', () => {
+    renderPanel(collections, new Map(), new Set(['c1']))
+    fireEvent.contextMenu(screen.getByText('Empty'))
+    expect(screen.getByRole('menuitem', { name: 'Adicionar script em lote…' })).toBeDisabled()
+  })
+
+  it('opens for a mixed selection from the selection bar', async () => {
+    renderPanel(collections, new Map(), new Set(['c1']))
+    fireEvent.click(screen.getByText('Orders'), { ctrlKey: true })
+    fireEvent.click(screen.getByText('Get user'), { ctrlKey: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar script às selecionadas' }))
+    expect(await checkboxes()).toEqual(['List orders', 'Get user'])
   })
 })
 

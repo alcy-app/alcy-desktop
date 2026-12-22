@@ -2,7 +2,7 @@ import { useId, useMemo, type CSSProperties, type ReactNode } from 'react'
 import type { DocumentThemeSummary } from '../../bindings/documentation'
 import { translate, type Language, type TranslationKey } from '../../shared/i18n/translations'
 import { useLanguage } from '../../shared/i18n/use-language'
-import { AlertIcon, CheckIcon, SparkleIcon } from '../../shared/ui/icons'
+import { AlertIcon, CheckIcon, PencilIcon } from '../../shared/ui/icons'
 import { useMarkdownRenderer, type MarkdownImage } from '../notifications/use-markdown-renderer'
 import '../notifications/markdown-view.css'
 import { DocumentImage } from './DocumentImage'
@@ -25,7 +25,7 @@ const CALLOUT_LABELS: Record<CalloutKind, TranslationKey> = {
 
 function CalloutIcon({ kind }: { kind: CalloutKind }) {
   if (kind === 'tip') return <CheckIcon size={14} />
-  if (kind === 'note') return <SparkleIcon size={14} />
+  if (kind === 'note') return <PencilIcon size={14} />
   return <AlertIcon size={14} />
 }
 

@@ -429,6 +429,26 @@ export function PanelBottomIcon(props: IconProps) {
   )
 }
 
+/** A panel leaving its place: detach it to float. */
+export function DetachPanelIcon(props: IconProps) {
+  return (
+    <svg {...svgProps(props)}>
+      <path d="M7 3H3.5A1.5 1.5 0 0 0 2 4.5v8A1.5 1.5 0 0 0 3.5 14h8a1.5 1.5 0 0 0 1.5-1.5V9" />
+      <path d="M10 2h4v4M14 2L8 8" />
+    </svg>
+  )
+}
+
+/** The way back: dock a floating panel again. */
+export function DockPanelIcon(props: IconProps) {
+  return (
+    <svg {...svgProps(props)}>
+      <path d="M7 3H3.5A1.5 1.5 0 0 0 2 4.5v8A1.5 1.5 0 0 0 3.5 14h8a1.5 1.5 0 0 0 1.5-1.5V9" />
+      <path d="M12 8H8V4M8 8l6-6" />
+    </svg>
+  )
+}
+
 export function FormatIcon(props: IconProps) {
   return (
     <svg {...svgProps(props)}>

@@ -13,7 +13,7 @@
   margin: var(--space-2) 0 0;
   color: var(--text-muted);
   font-size: var(--font-size-sm);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .rw-websocket-event--closed .rw-grpc-event-preview {

@@ -51,6 +51,7 @@ interface UseFlowRunParams {
   nodes: FlowNodeState[]
   edges: FlowEdgeState[]
   environmentVariables: EnvironmentVariableDto[]
+  environmentName?: string
 }
 
 type KeyedErrorKind = 'cyclicGraph' | 'missingStartNode' | 'invalidLoopBody'
@@ -75,6 +76,7 @@ export function useFlowRun({
   nodes,
   edges,
   environmentVariables,
+  environmentName,
 }: UseFlowRunParams) {
   const { t } = useLanguage()
   const { showToast } = useToast()
@@ -123,6 +125,7 @@ export function useFlowRun({
         nodes: nodes.map(dtoFromFlowNode),
         edges,
         environmentVariables,
+        ...(environmentName ? { environmentName } : {}),
         recordExchanges,
         initialAnswers,
       },
@@ -171,7 +174,7 @@ export function useFlowRun({
       showToast(t('flows.canvas.runErrorToast', { message: errorMessage(result.error, t) }), 'error')
     })
     return flowExecutionId
-  }, [nodes, edges, environmentVariables, rootPath, flowName, recordExchanges, onRunFinished, onEnvironmentChanges, onScopedChanges, showToast, t, session, setRunNodes, setFormDrafts, setStatuses, setTraversedEdges, setLogEntries, setRunStartedAtMs, setFlowExecutionId, setIsRunning, setSnapshotNodeIds])
+  }, [nodes, edges, environmentVariables, environmentName, rootPath, flowName, recordExchanges, onRunFinished, onEnvironmentChanges, onScopedChanges, showToast, t, session, setRunNodes, setFormDrafts, setStatuses, setTraversedEdges, setLogEntries, setRunStartedAtMs, setFlowExecutionId, setIsRunning, setSnapshotNodeIds])
 
   const cancel = useCallback(() => {
     if (!session.state.flowExecutionId) return

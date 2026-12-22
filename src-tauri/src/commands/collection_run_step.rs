@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::sync::Mutex;
 
 use alcy_app::{
-    CollectionRunStep, NodeRunHistory, RequestExecutor, RunIteration, StepResult,
+    CollectionRunStep, NextStep, NodeRunHistory, RequestExecutor, RunIteration, StepResult,
     request_body_for_display, resolve_request_variables, resolve_template_for_display,
     step_variables,
 };
@@ -12,13 +12,14 @@ use alcy_domain::{
     EnvironmentVariable, ExecutionError, Request, RunTestResult, ScopedVariableChange,
     VariableScope,
 };
-use alcy_scripting::{ScriptIteration, ScriptVariable};
+use alcy_scripting::{NextRequest, ScriptIteration, ScriptVariable};
 
 use crate::commands::cookie_jar::CookieJar;
 use crate::commands::environments::EnvironmentVariableDto;
 use crate::commands::protocol_dispatching_executor::ProtocolDispatchingExecutor;
+use crate::commands::script_host::ScriptNetwork;
 use crate::commands::scripting::{
-    ScriptEffects, ScriptedRequest, run_post_response_in, run_pre_request_in, script_failure,
+    ScriptEffects, ScriptRun, ScriptedRequest, run_post_response, run_pre_request, script_failure,
 };
 
 pub(crate) struct CollectionRunStepExecutor<'a> {
@@ -27,6 +28,8 @@ pub(crate) struct CollectionRunStepExecutor<'a> {
     pub(crate) cookies: Option<CookieJar>,
     /// Ephemeral values shared only within this runner.
     pub(crate) runtime_variables: Mutex<Vec<ScriptVariable>>,
+    /// Name of the active environment, empty without one.
+    pub(crate) environment_name: String,
 }
 
 impl CollectionRunStepExecutor<'_> {
@@ -82,12 +85,22 @@ impl CollectionRunStep for CollectionRunStepExecutor<'_> {
         };
         let mut scripted = ScriptedRequest::from_request(request);
 
-        if let Err(error) = run_pre_request_in(
+        let script_run = ScriptRun {
+            inherited: request.inherited_scripts.clone(),
+            environment_name: self.environment_name.clone(),
+            iteration: script_iteration,
+            runner: true,
+            network: Some(ScriptNetwork {
+                rest: self.inner.rest,
+                cookies: self.cookies.as_ref(),
+            }),
+        };
+        if let Err(error) = run_pre_request(
+            &script_run,
             &request.pre_request_script,
             &mut scripted,
             &mut environment,
             &mut scopes,
-            &script_iteration,
             &mut effects,
         )
         .await
@@ -100,6 +113,19 @@ impl CollectionRunStep for CollectionRunStepExecutor<'_> {
                 script_failure(error),
                 effects,
             );
+        }
+
+        if effects.skip_request {
+            self.commit_runtime(&effects);
+            let mut step = failed(
+                scripted.method,
+                String::new(),
+                None,
+                ExecutionError::Cancelled,
+                effects,
+            );
+            step.skipped = true;
+            return step;
         }
 
         let effective = match scripted.apply_to(request) {
@@ -121,7 +147,15 @@ impl CollectionRunStep for CollectionRunStepExecutor<'_> {
             })
             .cloned()
             .collect();
-        let current_variables = step_variables(&domain_variables(&environment), &scopes, &data);
+        let with_data = step_variables(&domain_variables(&environment), &scopes, &data)
+            .into_iter()
+            .map(|variable| EnvironmentVariableDto {
+                name: variable.name().to_string(),
+                value: variable.value().to_string(),
+                sensitive: variable.sensitive,
+            })
+            .collect();
+        let current_variables = domain_variables(&effects.overlay(with_data));
         let resolved_url =
             resolve_template_for_display(effective.endpoint.url(), &current_variables);
         let request_body = request_body_for_display(&effective, &current_variables);
@@ -163,13 +197,13 @@ impl CollectionRunStep for CollectionRunStepExecutor<'_> {
             jar.remember(resolved.endpoint.url(), &response);
         }
 
-        let post_script_error = run_post_response_in(
+        let post_script_error = run_post_response(
+            &script_run,
             &request.post_response_script,
             &scripted,
             &response,
             &environment,
             &scopes,
-            &script_iteration,
             &mut effects,
         )
         .await
@@ -177,6 +211,7 @@ impl CollectionRunStep for CollectionRunStepExecutor<'_> {
         .map(|error| script_failure(error).to_string());
 
         self.commit_runtime(&effects);
+        let next = next_step(&effects);
         let (environment_changes, scoped_changes, logs, tests) = split_effects(effects);
         StepResult {
             method: scripted.method,
@@ -188,6 +223,8 @@ impl CollectionRunStep for CollectionRunStepExecutor<'_> {
             logs,
             tests,
             post_script_error,
+            skipped: false,
+            next,
         }
     }
 }
@@ -199,6 +236,7 @@ fn failed(
     error: ExecutionError,
     effects: ScriptEffects,
 ) -> StepResult {
+    let next = next_step(&effects);
     let (environment_changes, scoped_changes, logs, tests) = split_effects(effects);
     StepResult {
         method,
@@ -210,7 +248,17 @@ fn failed(
         logs,
         tests,
         post_script_error: None,
+        skipped: false,
+        next,
     }
+}
+
+fn next_step(effects: &ScriptEffects) -> Option<NextStep> {
+    effects.next_request.as_ref().map(|next| match next {
+        NextRequest::Request(target) => NextStep::Request(target.clone()),
+        NextRequest::EndIteration => NextStep::EndIteration,
+        NextRequest::StopRun => NextStep::StopRun,
+    })
 }
 
 type SplitEffects = (
@@ -300,6 +348,7 @@ mod tests {
             },
             cookies: None,
             runtime_variables: Mutex::default(),
+            environment_name: String::new(),
         };
         let iteration = RunIteration {
             index: 0,

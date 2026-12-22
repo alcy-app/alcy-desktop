@@ -2,11 +2,10 @@
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-full);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.02em;
   line-height: var(--leading-tight);
 }
 
@@ -22,20 +21,67 @@
 
 .ui-badge--success {
   background: var(--success-soft);
-  color: var(--success);
+  color: var(--success-on-soft);
 }
 
 .ui-badge--warning {
   background: var(--warning-soft);
-  color: var(--warning);
+  color: var(--warning-on-soft);
 }
 
 .ui-badge--error {
   background: var(--error-soft);
-  color: var(--error);
+  color: var(--error-on-soft);
 }
 
 .ui-badge--info {
-  background: color-mix(in srgb, var(--info) 13%, transparent);
-  color: var(--info);
+  background: var(--info-soft);
+  color: var(--info-on-soft);
+}
+
+/* Method and protocol: the hue is the information, so there is no second color mapping anywhere else. */
+.ui-badge--method {
+  --badge-tone: var(--text-muted);
+  background: color-mix(in srgb, var(--badge-tone) 11%, transparent);
+  color: color-mix(in srgb, var(--badge-tone) 84%, var(--text-heading));
+}
+
+.ui-badge--method[data-method='get'] {
+  --badge-tone: var(--method-get);
+}
+
+.ui-badge--method[data-method='post'] {
+  --badge-tone: var(--method-post);
+}
+
+.ui-badge--method[data-method='put'] {
+  --badge-tone: var(--method-put);
+}
+
+.ui-badge--method[data-method='patch'] {
+  --badge-tone: var(--method-patch);
+}
+
+.ui-badge--method[data-method='delete'] {
+  --badge-tone: var(--method-delete);
+}
+
+.ui-badge--method[data-method='head'] {
+  --badge-tone: var(--method-head);
+}
+
+.ui-badge--method[data-method='options'] {
+  --badge-tone: var(--method-options);
+}
+
+.ui-badge--method[data-method='graphql'] {
+  --badge-tone: var(--protocol-graphql);
+}
+
+.ui-badge--method[data-method='websocket'] {
+  --badge-tone: var(--protocol-websocket);
+}
+
+.ui-badge--method[data-method='grpc'] {
+  --badge-tone: var(--protocol-grpc);
 }

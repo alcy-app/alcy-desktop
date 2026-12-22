@@ -52,8 +52,8 @@
 
 .collections-search-input:focus {
   outline: none;
-  border-color: var(--accent-strong);
-  box-shadow: 0 0 0 2px var(--accent-softer);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 2px var(--focus-soft);
 }
 
 .collections-search-close {
@@ -180,8 +180,8 @@
   outline: none;
 }
 
-.collections-row:focus-visible {
-  box-shadow: inset 0 0 0 1px var(--accent-strong);
+.collections-row:focus-visible:not(:where([data-quiet-focus])) {
+  box-shadow: inset 0 0 0 1px var(--focus);
 }
 
 .collections-row:focus:where(:not(.collections-row--open)),
@@ -234,18 +234,18 @@
 }
 
 .collections-row--drop-into {
-  --collections-row-background: color-mix(in srgb, var(--accent) 28%, var(--surface));
-  box-shadow: inset 0 0 0 2px var(--accent-strong);
+  --collections-row-background: color-mix(in srgb, var(--focus) 28%, var(--surface));
+  box-shadow: inset 0 0 0 2px var(--focus);
   border-radius: var(--radius-md);
 }
 
 /* Highlight the insertion side when reordering siblings; .collections-row--drop-into indicates moving into the target. */
 .collections-row--drop-before {
-  box-shadow: inset 0 2px 0 0 var(--accent-strong);
+  box-shadow: inset 0 2px 0 0 var(--focus);
 }
 
 .collections-row--drop-after {
-  box-shadow: inset 0 -2px 0 0 var(--accent-strong);
+  box-shadow: inset 0 -2px 0 0 var(--focus);
 }
 
 .collections-row--dragging {
@@ -394,6 +394,27 @@
   font-size: var(--font-size-xs);
   letter-spacing: 0.02em;
   text-transform: uppercase;
+}
+
+.collections-import-progress-row .collections-import-progress-note {
+  grid-column: 2 / -1;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  text-transform: none;
+}
+
+.collections-import-progress-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.collections-import-progress-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .collections-import-progress-row[data-status='success'] > svg {
@@ -547,7 +568,7 @@
 
 .collections-filter-button[data-state='active'] {
   background: var(--accent-softer);
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 /* The filter sits beside search on the left; its menu opens right. */

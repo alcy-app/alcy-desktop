@@ -17,7 +17,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, Runtime, WebviewWindow};
 use tauri_plugin_window_state::{AppHandleExt, StateFlags, WindowExt};
 
-const MAIN_WINDOW: &str = "main";
+pub const MAIN_WINDOW: &str = "main";
 
 /// Só geometria: a janela não tem decoração nativa (a barra de título é do
 /// app), e restaurar `DECORATIONS`/`VISIBLE` poderia religá-la ou escondê-la.

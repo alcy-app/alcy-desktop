@@ -92,7 +92,7 @@
 .flow-studio .flow-node-method { padding: 0; border-radius: 0; background: transparent; color: var(--text-muted); font-family: var(--font-mono); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
 .flow-studio .flow-node-run-chip { display: inline-flex; flex: none; align-items: center; gap: var(--space-1); max-width: 64px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--font-size-xs); color: var(--text-muted); }
 .flow-studio .flow-node-run-chip::before { content: ''; flex: none; width: 4px; height: 4px; border-radius: var(--radius-full); background: currentColor; }
-.flow-studio .flow-node-status--accent { color: var(--accent-strong); }
+.flow-studio .flow-node-status--accent { color: var(--info); }
 .flow-studio .flow-node-status--success { color: var(--success); }
 .flow-studio .flow-node-status--warning { color: var(--warning); }
 .flow-studio .flow-node-status--error { color: var(--error); }
@@ -105,7 +105,7 @@
 .flow-studio .flow-node .flow-node-handle--input { left: -1px; }
 .flow-studio .flow-node .flow-node-handle--header, .flow-studio .flow-node .flow-node-output .flow-node-handle { right: -1px; }
 .flow-studio .flow-node .flow-node-handle::after { content: ''; position: absolute; inset: -8px; }
-.flow-studio .flow-node .flow-node-handle:hover, .flow-studio .flow-node .flow-node-handle.connectingfrom, .flow-studio .flow-node .flow-node-handle.connectingto.valid { border-color: var(--accent-strong); background: var(--accent-soft); box-shadow: none; }
+.flow-studio .flow-node .flow-node-handle:hover, .flow-studio .flow-node .flow-node-handle.connectingfrom, .flow-studio .flow-node .flow-node-handle.connectingto.valid { border-color: var(--focus); background: var(--focus-soft); box-shadow: none; }
 .flow-node-visual-handle { position: absolute; top: 50%; pointer-events: none; }
 .flow-node-visual-handle.flow-node-handle--input { transform: translate(-50%, -50%); }
 .flow-node-visual-handle.flow-node-handle--output { transform: translate(50%, -50%); }
@@ -114,14 +114,14 @@
 .flow-node-chassis .flow-node-handle--input { left: -1px; }
 .flow-node-chassis .flow-node-handle--output { right: -1px; }
 .flow-node-chassis .flow-node-handle::after { content: ''; position: absolute; inset: -8px; }
-.flow-node-chassis .flow-node-handle:hover, .flow-node-chassis .flow-node-handle.connectingfrom, .flow-node-chassis .flow-node-handle.connectingto.valid { border-color: var(--accent-strong); background: var(--accent-soft); box-shadow: none; }
+.flow-node-chassis .flow-node-handle:hover, .flow-node-chassis .flow-node-handle.connectingfrom, .flow-node-chassis .flow-node-handle.connectingto.valid { border-color: var(--focus); background: var(--focus-soft); box-shadow: none; }
 .flow-studio .react-flow__node.selected .flow-node, .flow-studio .flow-node-presentation--selected .flow-node { border-color: var(--accent); box-shadow: none; }
-.flow-studio .flow-node--active { border-color: var(--accent-strong); box-shadow: none; }
+.flow-studio .flow-node--active { border-color: var(--info); box-shadow: none; }
 .flow-studio .flow-node--failed { border-color: var(--error); }
 .flow-studio .flow-node-error { align-items: center; gap: var(--space-1); min-width: 0; padding: 0; border: 0; background: transparent; color: var(--error); }
 .flow-studio .flow-node-error .flow-node-summary { color: inherit; }
 .flow-studio .flow-edge-glow, .flow-studio .flow-edge-comet { display: none; }
-.flow-studio .react-flow__edge.selected .react-flow__edge-path, .flow-studio .react-flow__edge-path.flow-edge--active, .flow-studio .react-flow__edge-path.flow-edge--traversed { stroke: var(--accent-strong); stroke-width: 1.5; }
+.flow-studio .react-flow__edge.selected .react-flow__edge-path, .flow-studio .react-flow__edge-path.flow-edge--active, .flow-studio .react-flow__edge-path.flow-edge--traversed { stroke: var(--info); stroke-width: 1.5; }
 .flow-studio .react-flow__edge-path.flow-edge--active { stroke-dasharray: none; animation: none; }
 .flow-studio .flow-canvas-panel, .flow-studio .flow-canvas-run-actions { display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: none; }
 .flow-studio .flow-canvas-panel { max-width: calc(100% - 140px); flex-wrap: wrap; }
@@ -137,7 +137,7 @@
 .flow-studio-inspector.flow-inspector-panel { position: relative; inset: auto; flex: none; max-width: calc(100% - 260px); min-height: 0; overflow: visible; box-shadow: none; border-left: 1px solid var(--border); z-index: var(--z-raised); background: var(--surface); container-type: inline-size; }
 .flow-studio-inspector.flow-studio-inspector--expanded { position: absolute; inset: 0; width: 100%; max-width: none; border-left: 0; }
 .flow-studio-resizer { position: absolute; inset: 0 auto 0 -4px; width: 8px; z-index: var(--z-raised); cursor: col-resize; touch-action: none; }
-.flow-studio-resizer:hover, .flow-studio-resizer:focus-visible { background: var(--accent-soft); outline: none; }
+.flow-studio-resizer:hover, .flow-studio-resizer:focus-visible { background: var(--focus-soft); outline: none; }
 .flow-studio-heading { flex: 1; min-width: 0; display: grid; gap: var(--space-1); }
 .flow-studio-eyebrow { color: var(--text-muted); font-size: var(--font-size-xs); }
 .flow-studio-inspector .flow-inspector-header { flex: none; gap: var(--space-2); padding: var(--space-4); min-height: 70px; }
@@ -192,13 +192,13 @@
 .flow-data-key svg { flex: none; color: var(--text-muted); }
 .flow-data-value { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--font-mono); font-size: var(--font-size-xs); color: var(--text-muted); }
 .flow-data-value > small { display: inline-block; margin-right: var(--space-2); font-family: var(--font-sans); font-size: var(--font-size-2xs); color: var(--text-muted); }
-.flow-data-value--number, .flow-data-value--boolean { color: var(--accent-strong); }
+.flow-data-value--number, .flow-data-value--boolean { color: var(--syntax-keyword); }
 .flow-data-value--string { color: var(--success); }
 .flow-data-actions { display: inline-flex; flex: none; gap: 2px; }
 .flow-data-actions .ui-icon-button { width: 24px; height: 24px; }
 .flow-data-unmappable { color: var(--text-muted); padding: var(--space-2); }
 .flow-data-path { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
-.flow-data-path > button { min-width: 0; border: 0; padding: var(--space-1); background: transparent; color: var(--accent-strong); font: inherit; font-family: var(--font-mono); font-size: var(--font-size-xs); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.flow-data-path > button { min-width: 0; border: 0; padding: var(--space-1); background: transparent; color: var(--link); font: inherit; font-family: var(--font-mono); font-size: var(--font-size-xs); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
 .flow-data-path .flow-data-actions { margin-left: auto; }
 .flow-data-text { margin: 0; padding: var(--space-3); white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: var(--font-size-code); line-height: 1.7; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-raised); }
 .flow-data-pagination { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--font-size-xs); color: var(--text-muted); }
@@ -206,7 +206,7 @@
 .flow-data-variable-name { display: grid; flex: 1; min-width: 0; gap: 2px; }
 .flow-data-variable-name > strong { font-family: var(--font-mono); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .flow-data-variable-name > small { font-size: var(--font-size-2xs); color: var(--text-muted); }
-.flow-data-use-root { border: 0; padding: var(--space-2); background: transparent; color: var(--accent-strong); font: inherit; cursor: pointer; }
+.flow-data-use-root { border: 0; padding: var(--space-2); background: transparent; color: var(--link); font: inherit; cursor: pointer; }
 
 .flow-request-editor { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .flow-request-destination { display: flex; flex-wrap: wrap; gap: var(--space-2); font-size: var(--font-size-xs); color: var(--text-muted); line-height: 1.6; }
@@ -244,9 +244,9 @@
 .flow-reference-options > [role='option'] > code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-xs); }
 .flow-node-identifier { display: grid; gap: var(--space-2); padding-bottom: var(--space-4); border-bottom: 1px solid var(--border-subtle); }
 .flow-node-identifier-input { display: flex; align-items: center; min-height: 38px; padding-right: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-raised); }
-.flow-node-identifier-input:focus-within { border-color: var(--accent); outline: var(--focus-ring); }
+.flow-node-identifier-input:focus-within { border-color: var(--focus); outline: var(--focus-ring); }
 .flow-node-identifier-prefix { flex: none; padding-left: var(--space-3); color: var(--text-muted); font-family: var(--font-mono); font-size: var(--font-size-code); }
-.flow-node-identifier-input > .ui-input { flex: 1; width: 0; min-width: 0; border: 0; background: transparent; padding-left: 0; box-shadow: none; outline: none; }
+.flow-node-identifier-input > .ui-input { --field-halo: none; flex: 1; width: 0; min-width: 0; border: 0; background: transparent; padding-left: 0; box-shadow: none; outline: none; }
 .flow-node-identifier-input > .ui-button { flex: none; }
 .flow-node-identifier .ui-field-hint { line-height: var(--leading-normal); }
 .flow-node-identifier-error { margin: 0; color: var(--error); font-size: var(--font-size-xs); }

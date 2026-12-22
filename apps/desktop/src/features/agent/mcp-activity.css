@@ -55,7 +55,7 @@
   border-bottom: 1px solid var(--border);
   color: var(--text);
   font-size: var(--font-size-sm);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .mcp-activity-address {

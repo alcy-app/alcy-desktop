@@ -143,7 +143,7 @@ export function summarizeRun(state: CollectionRunState): RunSummary {
   for (const step of state.steps) {
     if (step.outcome === 'passed') passed += 1
     else if (step.outcome === 'failed') failed += 1
-    else errors += 1
+    else if (step.outcome !== 'skipped') errors += 1
     testsTotal += step.tests.length
     testsPassed += step.tests.filter((test) => test.passed).length
     if (step.durationMs !== null) {
@@ -175,23 +175,36 @@ export function summarizeRun(state: CollectionRunState): RunSummary {
   }
 }
 
-/** Resultado exibido de uma linha: o do backend ou `skipped` para uma
- * requisição do plano que não chegou a rodar (run cancelado ou parado). */
-export type RowOutcome = RunStepDto['outcome'] | 'skipped'
+export type RowOutcome = RunStepDto['outcome']
 
-export type RunRow = Omit<RunStepDto, 'outcome'> & { outcome: RowOutcome }
+/** A row of the report. `neverRan` marks a planned request the run did not reach (cancelled or stopped),
+ * unlike one a script skipped; both have the `skipped` outcome. */
+export type RunRow = RunStepDto & {
+  neverRan?: true
+  /** Which time the request ran in the iteration, when a script made it run again. */
+  repeat?: number
+}
 
 /** Linhas do relatório: as requisições terminadas e, com o run encerrado,
  * as que ficaram de fora, na ordem iteração → posição. */
 export function runRows(state: CollectionRunState): RunRow[] {
-  if (state.phase !== 'finished' || state.plan.length === 0) return state.steps
-  const done = new Map(state.steps.map((step) => [stepKey(step), step]))
+  const steps = numberRepeats(state.steps)
+  if (state.phase !== 'finished' || state.plan.length === 0) return steps
+  const done = new Map<string, RunRow[]>()
+  for (const step of steps) {
+    const place = placeKey(step)
+    done.set(place, [...(done.get(place) ?? []), step])
+  }
   const rows: RunRow[] = []
   for (let iteration = 0; iteration < state.iterations; iteration += 1) {
     state.plan.forEach((item, position) => {
-      const step = done.get(stepKey({ iteration, position }))
+      const finished = done.get(placeKey({ iteration, position }))
+      if (finished) {
+        rows.push(...finished)
+        return
+      }
       rows.push(
-        step ?? {
+        {
           iteration,
           position,
           requestId: item.requestId,
@@ -200,6 +213,7 @@ export function runRows(state: CollectionRunState): RunRow[] {
           method: item.method,
           resolvedUrl: '',
           outcome: 'skipped',
+          neverRan: true,
           statusCode: null,
           durationMs: null,
           sizeBytes: null,
@@ -248,8 +262,28 @@ export function filterRows(rows: RunRow[], filter: StepFilter, iteration: number
   )
 }
 
-export function stepKey(step: { iteration: number; position: number }): string {
+function placeKey(step: { iteration: number; position: number }): string {
   return `${step.iteration}:${step.position}`
+}
+
+export function stepKey(step: { iteration: number; position: number; repeat?: number }): string {
+  return step.repeat ? `${placeKey(step)}#${step.repeat}` : placeKey(step)
+}
+
+/** `setNextRequest` can run a request more than once in an iteration. Only the last response of
+ * each place in the plan is kept, so the earlier rows do not offer one. */
+function numberRepeats(steps: RunStepDto[]): RunRow[] {
+  const total = new Map<string, number>()
+  for (const step of steps) total.set(placeKey(step), (total.get(placeKey(step)) ?? 0) + 1)
+  if (total.size === steps.length) return steps
+  const seen = new Map<string, number>()
+  return steps.map((step) => {
+    const place = placeKey(step)
+    const repeat = seen.get(place) ?? 0
+    seen.set(place, repeat + 1)
+    const last = repeat + 1 === total.get(place)
+    return { ...step, ...(repeat > 0 ? { repeat } : {}), ...(last ? {} : { hasOutput: false, hasRequestBody: false }) }
+  })
 }
 
 export function stepTone(step: { outcome: RowOutcome }): RunOutcomeTone {

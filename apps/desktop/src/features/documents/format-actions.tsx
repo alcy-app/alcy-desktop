@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { TranslationKey } from '../../shared/i18n/translations'
-import { AlertIcon, BoldIcon, CheckIcon, CodeIcon, ColumnsIcon, DividerIcon, DocumentIcon, HeadingIcon, ItalicIcon, LinkIcon, ListIcon, ListOrderedIcon, QuoteIcon, SparkleIcon, StrikethroughIcon, TableIcon } from '../../shared/ui/icons'
+import { AlertIcon, BoldIcon, CheckIcon, CodeIcon, ColumnsIcon, DividerIcon, DocumentIcon, HeadingIcon, ItalicIcon, LinkIcon, ListIcon, ListOrderedIcon, QuoteIcon, PencilIcon, StrikethroughIcon, TableIcon } from '../../shared/ui/icons'
 import type { DocumentInsert, MarkdownFormat } from './markdown-format'
 
 export interface FormatAction { format: MarkdownFormat; label: TranslationKey; icon: ReactNode; shortcut?: string }
@@ -35,7 +35,7 @@ export interface InsertAction { insert: DocumentInsert; label: TranslationKey; i
 /** The "Insert" menu: dialect blocks grouped by purpose. */
 export const INSERT_GROUPS: InsertAction[][] = [
   [
-    { insert: 'note', label: 'documents.insert.note', icon: <SparkleIcon size={13} /> },
+    { insert: 'note', label: 'documents.insert.note', icon: <PencilIcon size={13} /> },
     { insert: 'tip', label: 'documents.insert.tip', icon: <CheckIcon size={13} /> },
     { insert: 'warning', label: 'documents.insert.warning', icon: <AlertIcon size={13} /> },
     { insert: 'danger', label: 'documents.insert.danger', icon: <AlertIcon size={13} /> },

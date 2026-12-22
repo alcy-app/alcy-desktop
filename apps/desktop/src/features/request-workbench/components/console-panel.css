@@ -7,6 +7,26 @@
   background: var(--surface-raised);
 }
 
+/* The panel's one side, or two with a divider; each lays out by its own width. */
+.console-panel-sides {
+  display: flex;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+}
+
+.console-panel-sides > .console-panel {
+  flex: 1 1 0;
+  min-width: 160px;
+  height: auto;
+}
+
+/* Too narrow for its tabs, a side cuts them instead of pushing the buttons out. */
+.console-panel-sides[data-split] .console-panel-tabs {
+  min-width: 0;
+  overflow: hidden;
+}
+
 .console-panel-header {
   display: flex;
   align-items: center;
@@ -16,6 +36,13 @@
   padding: 0 var(--space-1) 0 var(--space-2);
   border-bottom: 1px solid var(--border);
   background: var(--surface);
+}
+
+.console-panel-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .console-panel-tabs {
@@ -40,6 +67,18 @@
 
 .console-panel-tabs .ui-tab::after {
   display: none;
+}
+
+.console-panel-title {
+  overflow: hidden;
+  color: var(--text-heading);
+  font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.console-panel-tabs .ui-tab {
+  white-space: nowrap;
 }
 
 .console-panel-header .ui-icon-button {
@@ -83,6 +122,18 @@
 
 .console-panel-content[hidden] {
   display: none;
+}
+
+/* The element a tool renders into, moved between the panel's sides and its own window. */
+.console-tool-host {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.console-tool-content {
+  display: contents;
 }
 
 .console-tool,
@@ -358,6 +409,28 @@
   background: var(--surface-raised);
 }
 
+.har-interrupted {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--warning) 12%, var(--surface));
+  color: var(--text);
+  font-size: var(--font-size-sm);
+}
+
+.har-interrupted-text {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.har-interrupted-text strong { color: var(--text-heading); }
+
 .har-command-bar { min-height: 43px; }
 
 .har-state {
@@ -438,8 +511,6 @@
   border-bottom: 1px solid var(--border);
   color: var(--text-muted);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .har-table-header > span {
@@ -484,10 +555,30 @@
 }
 
 .har-method {
-  color: var(--accent-strong);
+  color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
+}
+
+.har-method[data-method='get'] {
+  color: var(--method-get);
+}
+
+.har-method[data-method='post'] {
+  color: var(--method-post);
+}
+
+.har-method[data-method='put'] {
+  color: var(--method-put);
+}
+
+.har-method[data-method='patch'] {
+  color: var(--method-patch);
+}
+
+.har-method[data-method='delete'] {
+  color: var(--method-delete);
 }
 
 .har-url {
@@ -562,8 +653,6 @@
   margin: var(--space-1) 0 0;
   color: var(--text-muted);
   font-size: var(--font-size-xs);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 
 .har-request-body {
@@ -688,11 +777,11 @@
   gap: var(--space-2);
   max-width: 380px;
   padding: var(--space-4) var(--space-5);
-  border: 2px dashed var(--accent);
+  border: 2px dashed var(--focus);
   border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow-lg);
-  color: var(--accent-strong);
+  color: var(--focus);
   text-align: center;
 }
 

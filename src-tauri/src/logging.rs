@@ -247,6 +247,7 @@ const QUIET_COMMANDS: &[&str] = &[
     "read_response_body_chunk",
     "release_response_body",
     "save_tab_session",
+    "write_har_session",
     "save_collections",
     "save_environments",
     "save_flows",

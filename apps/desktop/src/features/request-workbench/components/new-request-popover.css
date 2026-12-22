@@ -31,7 +31,7 @@
 }
 
 .new-request-popover-search:focus-within {
-  border-color: var(--accent);
+  border-color: var(--focus);
 }
 
 .new-request-popover-search input {
@@ -110,18 +110,28 @@
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   text-align: center;
 }
 
 .new-request-popover-badge--rest {
-  background: var(--success-soft);
-  color: var(--success);
+  background: color-mix(in srgb, var(--method-get) 11%, transparent);
+  color: var(--method-get);
 }
 
 .new-request-popover-badge--graphql {
-  background: var(--accent-soft);
-  color: var(--accent-strong);
+  background: color-mix(in srgb, var(--protocol-graphql) 11%, transparent);
+  color: var(--protocol-graphql);
+}
+
+.new-request-popover-badge--grpc {
+  background: color-mix(in srgb, var(--protocol-grpc) 11%, transparent);
+  color: var(--protocol-grpc);
+}
+
+.new-request-popover-badge--websocket {
+  background: color-mix(in srgb, var(--protocol-websocket) 11%, transparent);
+  color: var(--protocol-websocket);
 }
 
 .new-request-popover-divider {
@@ -150,12 +160,6 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-}
-
-.new-request-popover-badge--grpc,
-.new-request-popover-badge--websocket {
-  background: color-mix(in srgb, var(--info) 13%, transparent);
-  color: var(--info);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -11,12 +11,14 @@ const BADGE_KEYS = {
   defined: 'variablePreview.defined',
   sensitive: 'variablePreview.sensitive',
   hidden: 'variablePreview.hidden',
+  dynamic: 'variablePreview.dynamic',
   undefined: 'variablePreview.undefined',
 } as const
 
 const HINT_KEYS = {
   sensitive: 'variablePreview.sensitiveHint',
   hidden: 'variablePreview.hiddenHint',
+  dynamic: 'variablePreview.dynamicHint',
   undefined: 'variablePreview.undefinedHint',
 } as const
 
@@ -96,7 +98,7 @@ export function VariablePreviewCard({
   }
 
   const renderBody = () => {
-    if (canEdit && state !== 'undefined') {
+    if (canEdit && state !== 'undefined' && state !== 'dynamic') {
       return (
         <>
           <label className="rw-visually-hidden" htmlFor={inputId}>

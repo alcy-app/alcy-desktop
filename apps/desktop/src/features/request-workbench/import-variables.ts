@@ -73,6 +73,21 @@ export function updateImportVariable(
   return { ...state, rows: state.rows.map((row) => (row.key === key ? { ...row, ...patch } : row)) }
 }
 
+export function includeAllImportVariables(state: ImportVariablesState, include: boolean): ImportVariablesState {
+  return { ...state, rows: state.rows.map((row) => (row.include === include ? row : { ...row, include })) }
+}
+
+/** Names more than one environment has, which alone do not tell them apart. */
+export function repeatedEnvironmentNames(environments: ExistingEnvironmentTarget[]): Set<string> {
+  const seen = new Set<string>()
+  const repeated = new Set<string>()
+  for (const { name } of environments) {
+    if (seen.has(name.trim())) repeated.add(name.trim())
+    seen.add(name.trim())
+  }
+  return repeated
+}
+
 /** Renames every row that came with the same name, since the commit rewrites `{{old}}` references once per name. */
 export function renameImportVariable(state: ImportVariablesState, key: string, name: string): ImportVariablesState {
   const originalName = state.rows.find((row) => row.key === key)?.originalName
@@ -96,6 +111,16 @@ export function importVariableErrors(state: ImportVariablesState): Map<string, I
     for (const row of rows) if (!errors.has(row.key)) errors.set(row.key, 'duplicate')
   }
   return errors
+}
+
+/** Names going to a collection: in Alcy their value wins over the environment's, unlike in other formats. */
+export function collectionVariableNames(state: ImportVariablesState): Set<string> {
+  return new Set(state.rows.filter((row) => row.include && isCollectionDestination(row.destination)).map((row) => row.name.trim()))
+}
+
+/** Variables the requests use that would still have no value after the import. */
+export function variablesWithoutValue(state: ImportVariablesState): number {
+  return state.rows.filter((row) => row.referenced && (!row.include || row.value === '')).length
 }
 
 export function needsNewEnvironment(state: ImportVariablesState): boolean {

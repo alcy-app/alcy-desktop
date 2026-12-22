@@ -52,15 +52,32 @@ export function harRedactionContext(
 const AUTHORIZATION_HEADERS = new Set(['authorization', 'proxy-authorization'])
 const SECRET_HEADER_PATTERN = /token|api[-_ ]?key|secret|password|session|credential/i
 
-/** Replaces each sensitive value with `{{name}}`, the same convention as the
- * variable display. Values arrive longest first, so a secret that contains
- * another is replaced whole. */
-function replaceSensitiveValues(text: string, values: SensitiveValue[]): string {
-  let result = text
+/** Sensitive values ready to be searched for in one pass. */
+interface SensitiveValueMatcher {
+  pattern: RegExp
+  nameOf: Map<string, string>
+}
+
+function sensitiveValueMatcher(values: SensitiveValue[]): SensitiveValueMatcher | null {
+  const nameOf = new Map<string, string>()
   for (const { name, value } of values) {
-    result = result.split(value).join(`{{${name}}}`)
+    if (value !== '' && !nameOf.has(value)) nameOf.set(value, name)
   }
-  return result
+  if (nameOf.size === 0) return null
+  // Longest first, so a secret that contains another is replaced whole.
+  const alternatives = [...nameOf.keys()]
+    .sort((a, b) => b.length - a.length)
+    .map((value) => value.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'))
+  return { pattern: new RegExp(alternatives.join('|'), 'g'), nameOf }
+}
+
+/** Replaces each sensitive value with `{{name}}`, the same convention as the
+ * variable display. In one pass: replacing value by value would also match
+ * inside the names just written, and with short values the text would grow at
+ * every step until it no longer fits in memory. */
+function replaceSensitiveValues(text: string, matcher: SensitiveValueMatcher | null): string {
+  if (!matcher) return text
+  return text.replace(matcher.pattern, (value) => `{{${matcher.nameOf.get(value)}}}`)
 }
 
 /** `Bearer abc` → `Bearer ••••••••`: the scheme helps to understand the call and is not secret. */
@@ -103,7 +120,7 @@ export function isCredentialHeader(name: string, secretHeaderNames: string[] = [
   )
 }
 
-function redactRequestHeader(header: ResponseHeader, secretHeaderNames: Set<string>, values: SensitiveValue[]): ResponseHeader {
+function redactRequestHeader(header: ResponseHeader, secretHeaderNames: Set<string>, values: SensitiveValueMatcher | null): ResponseHeader {
   if (header.value === '') return header
   const name = header.name.toLowerCase()
   if (AUTHORIZATION_HEADERS.has(name)) return { ...header, value: maskAuthorization(header.value) }
@@ -123,7 +140,7 @@ function redactCookie(cookie: Cookie): Cookie {
   return cookie.value === '' ? cookie : { ...cookie, value: SENSITIVE_MASK }
 }
 
-function redactDetail(detail: ConsoleEntryDetail, secretHeaderNames: Set<string>, values: SensitiveValue[]): ConsoleEntryDetail {
+function redactDetail(detail: ConsoleEntryDetail, secretHeaderNames: Set<string>, values: SensitiveValueMatcher | null): ConsoleEntryDetail {
   return {
     ...detail,
     requestBody: replaceSensitiveValues(detail.requestBody, values),
@@ -134,11 +151,9 @@ function redactDetail(detail: ConsoleEntryDetail, secretHeaderNames: Set<string>
   }
 }
 
-function prepareRedaction(context: HarRedactionContext): { values: SensitiveValue[]; secretHeaderNames: Set<string> } {
+function prepareRedaction(context: HarRedactionContext): { values: SensitiveValueMatcher | null; secretHeaderNames: Set<string> } {
   return {
-    values: context.sensitiveValues
-      .filter(({ value }) => value !== '')
-      .sort((a, b) => b.value.length - a.value.length),
+    values: sensitiveValueMatcher(context.sensitiveValues),
     secretHeaderNames: new Set(context.secretHeaderNames.map((name) => name.toLowerCase())),
   }
 }
@@ -158,14 +173,22 @@ export function redactHeaders(
   )
 }
 
+/** Entries never change once recorded, so each one is redacted only once:
+ * every new call would otherwise redact the whole recording again. */
+const redactedEntries = new WeakMap<RecordedEntry, RecordedEntry>()
+
 /** The recorded entry without credentials: authorization headers and
  * cookies masked, sensitive variable values replaced with `{{name}}` in the
  * URL, headers and request body. The response body is left unchanged. */
 export function redactRecordedEntry(entry: RecordedEntry): RecordedEntry {
+  const known = redactedEntries.get(entry)
+  if (known) return known
   const { values, secretHeaderNames } = prepareRedaction(entry.redaction)
-  return {
+  const redacted = {
     ...entry,
     endpointUrl: replaceSensitiveValues(entry.endpointUrl, values),
     detail: entry.detail && redactDetail(entry.detail, secretHeaderNames, values),
   }
+  redactedEntries.set(entry, redacted)
+  return redacted
 }

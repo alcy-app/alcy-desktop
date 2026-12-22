@@ -87,6 +87,7 @@ describe('ResponsePanel — globo de conexão', () => {
     renderPanel(success([]))
 
     expect(screen.queryByRole('button', { name: /Detalhes da conexão/ })).not.toBeInTheDocument()
+    expect(document.querySelector('.rw-response-timing-bar')).not.toBeInTheDocument()
   })
 
   it('mostra os dados da conexão no hover, sem aviso com a verificação ativa', () => {

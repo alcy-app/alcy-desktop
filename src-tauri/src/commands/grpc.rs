@@ -11,14 +11,15 @@ use std::time::Duration;
 use alcy_app::{StatusClass, TemplateError, UsageHub, resolve_variables};
 use alcy_domain::{
     Authentication, Endpoint, EndpointError, EnvironmentVariable, EnvironmentVariableError,
-    GrpcCall, GrpcSchemaSource, HeaderEntry, HistoryFailureKind, HistoryOutcome, ProtocolId,
-    Request, RequestDocument, Response, ResponseHeader, ResponseMetadata,
+    GrpcCall, GrpcSchemaSource, HeaderEntry, HistoryFailureKind, HistoryOutcome, InheritedScripts,
+    ProtocolId, Request, RequestDocument, Response, ResponseHeader, ResponseMetadata,
 };
 use alcy_grpc::{
     CallOutcome, Channel, ClientAction, ConnectionSettings, DescriptorPool, GrpcError, GrpcEvent,
     GrpcStatus, GrpcTarget, MetadataEntry, MethodKind, SchemaSummary,
     compile_workspace_proto_files, connect, describe, find_method, reflect, start_call,
 };
+use alcy_rest::ReqwestRestExecutor;
 use alcy_storage::{
     CustomCaCertificateStore, GeneralSettingsStore, LocalSecrets, ScriptTrustStore,
 };
@@ -38,11 +39,14 @@ use crate::commands::failure_cause::InvalidRequestCause;
 use crate::commands::general_settings::HistoryPreferencesState;
 use crate::commands::proxy_settings::ProxyApplyState;
 use crate::commands::response_body_cache::ResponseBodyCache;
-use crate::commands::script_trust::{ScriptsSkippedOutput, withhold_untrusted_send_scripts};
+use crate::commands::script_host::ScriptNetwork;
+use crate::commands::script_trust::{ScriptsSkippedOutput, prepare_send_scripts};
 use crate::commands::scripting::{
     EnvironmentChangeOutput, ExecutionFailure, ScopedChangeOutput, ScriptEffects,
-    ScriptErrorOutput, ScriptTestOutput, ScriptedRequest, run_post_response, run_pre_request,
+    ScriptErrorOutput, ScriptRun, ScriptTestOutput, ScriptedRequest, post_response_phase,
+    pre_request_phase,
 };
+use crate::commands::session_cookies::SessionCookies;
 use crate::commands::variable_scopes::{VariableScopeDto, scopes_from_dto, with_scoped_variables};
 
 /// Schemas loaded in this session, by server and source: a request reuses
@@ -238,6 +242,12 @@ pub struct ExecuteGrpcRequestInput {
     pub pre_request_script: String,
     #[serde(default)]
     pub post_response_script: String,
+    /// Filled by the command from the saved collection, never by the caller.
+    #[serde(skip)]
+    pub inherited_scripts: InheritedScripts,
+    /// Name of the active environment, for scripts that ask for it.
+    #[serde(default)]
+    pub environment_name: String,
     #[serde(flatten)]
     pub connection: GrpcConnectionInput,
     pub service: String,
@@ -300,6 +310,15 @@ impl From<ScriptErrorOutput> for GrpcCommandError {
         Self::Script {
             phase: error.phase,
             message: error.message,
+        }
+    }
+}
+
+impl From<alcy_domain::ExecutionError> for GrpcCommandError {
+    fn from(error: alcy_domain::ExecutionError) -> Self {
+        match error {
+            alcy_domain::ExecutionError::Cancelled => Self::Cancelled,
+            other => invalid(other.to_string()),
         }
     }
 }
@@ -733,6 +752,8 @@ pub async fn execute_grpc_request(
     registry: State<'_, ExecutionRegistry>,
     calls: State<'_, GrpcCalls>,
     cache: State<'_, GrpcSchemaCache>,
+    rest: State<'_, ReqwestRestExecutor>,
+    session_cookies: State<'_, SessionCookies>,
     ca_store: State<'_, CustomCaCertificateStore>,
     proxy: State<'_, ProxyApplyState>,
     general_settings: State<'_, GeneralSettingsStore>,
@@ -750,7 +771,7 @@ pub async fn execute_grpc_request(
         &secrets,
     )
     .await;
-    let scripts_skipped = withhold_untrusted_send_scripts(
+    let (inherited_scripts, scripts_skipped) = prepare_send_scripts(
         &script_trust,
         &secrets,
         &input.connection.root_path,
@@ -759,6 +780,7 @@ pub async fn execute_grpc_request(
         &mut input.post_response_script,
     )
     .await;
+    input.inherited_scripts = inherited_scripts;
     let started = std::time::Instant::now();
     let mut effects = ScriptEffects::default();
     let result: Result<ExecuteGrpcRequestOutput, GrpcCommandError> = async {
@@ -785,7 +807,19 @@ pub async fn execute_grpc_request(
             }),
             websocket: None,
         };
-        run_pre_request(
+        let script_run = ScriptRun {
+            inherited: std::mem::take(&mut input.inherited_scripts),
+            environment_name: std::mem::take(&mut input.environment_name),
+            network: Some(ScriptNetwork {
+                rest: &rest,
+                cookies: Some(&session_cookies.0),
+            }),
+            ..ScriptRun::default()
+        };
+        pre_request_phase::<GrpcCommandError>(
+            &registry,
+            &execution_id,
+            &script_run,
             &input.pre_request_script,
             &mut scripted,
             &mut connection.environment_variables,
@@ -796,7 +830,8 @@ pub async fn execute_grpc_request(
         connection.endpoint = scripted.url.clone();
         connection.headers = scripted.headers.clone();
         let environment = connection.environment_variables.clone();
-        connection.environment_variables = with_scoped_variables(&environment, &scopes);
+        connection.environment_variables =
+            effects.overlay(with_scoped_variables(&environment, &scopes));
         let source = schema_source(&connection.schema_source);
         let grpc = scripted
             .grpc
@@ -872,7 +907,10 @@ pub async fn execute_grpc_request(
         let history_outcome = match &outcome {
             Ok(outcome) => {
                 let response = response_of(outcome);
-                script_error = run_post_response(
+                script_error = post_response_phase(
+                    &registry,
+                    &execution_id,
+                    &script_run,
                     &input.post_response_script,
                     &scripted,
                     &response,
@@ -880,8 +918,7 @@ pub async fn execute_grpc_request(
                     &scopes,
                     &mut effects,
                 )
-                .await
-                .err();
+                .await;
                 Some(HistoryOutcome::Success(response))
             }
             Err(GrpcCommandError::Connection { message }) => Some(HistoryOutcome::Failed {

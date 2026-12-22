@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import type { GrpcMethodKind } from '../../../bindings/load-grpc-schema'
 import { useLanguage } from '../../../shared/i18n/use-language'
 import type { TranslationKey } from '../../../shared/i18n/translations'
+import { useExitMotionRef } from '../../../shared/ui/motion/exit-motion'
 import { ChevronDownIcon, Spinner } from '../../../shared/ui/icons'
 import { describeError } from '../response-summary'
 import { shortServiceName } from '../grpc-schema'
@@ -50,6 +51,7 @@ export function GrpcMethodPicker({ schema, service, method, onSelect, onLoad }: 
   const listId = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const popupRef = useRef<HTMLDivElement>(null)
+  const exitRef = useExitMotionRef(popupRef)
   const searchRef = useRef<HTMLInputElement>(null)
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
   const [query, setQuery] = useState('')
@@ -167,7 +169,7 @@ export function GrpcMethodPicker({ schema, service, method, onSelect, onLoad }: 
       {isOpen &&
         createPortal(
           <div
-            ref={popupRef}
+            ref={exitRef}
             className="rw-grpc-popup"
             role="dialog"
             aria-label={t('grpc.methodPickerLabel')}

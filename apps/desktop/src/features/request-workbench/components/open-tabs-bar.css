@@ -107,11 +107,7 @@
   height: 2px;
   background: var(--accent);
   opacity: 0;
-  transform: scaleX(0.35);
   pointer-events: none;
-  transition:
-    opacity var(--duration-fast) var(--ease-out),
-    transform var(--duration-base) var(--ease-out);
 }
 
 .rw-open-tab:hover:where(:not(.rw-open-tab--active):not(.rw-open-tab--dragging):not(.rw-open-tab--selected)) {
@@ -132,7 +128,6 @@
 
 .rw-open-tab--active::after {
   opacity: 1;
-  transform: scaleX(1);
 }
 
 /* Multiple selection wins over hover so selected tabs remain highlighted. */
@@ -236,7 +231,7 @@
 
 .rw-open-tab-pin {
   flex-shrink: 0;
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 .rw-open-tab--preview .rw-open-tab-label {
@@ -494,12 +489,12 @@
 /* Highlight the insertion side of a dragged tab. */
 .rw-open-tabs .rw-open-tab.rw-open-tab--drop-before,
 .rw-open-tabs .rw-open-tab.rw-open-tab--drop-before:hover {
-  box-shadow: inset 2px 0 0 var(--accent-strong);
+  box-shadow: inset 2px 0 0 var(--focus);
 }
 
 .rw-open-tabs .rw-open-tab.rw-open-tab--drop-after,
 .rw-open-tabs .rw-open-tab.rw-open-tab--drop-after:hover {
-  box-shadow: inset -2px 0 0 var(--accent-strong);
+  box-shadow: inset -2px 0 0 var(--focus);
 }
 
 .rw-tab-group-dot,
@@ -549,7 +544,7 @@
   border: 2px solid var(--surface-overlay);
   border-radius: var(--radius-full);
   background: var(--tab-group-color);
-  color: var(--on-accent);
+  color: var(--on-status);
   cursor: pointer;
 }
 

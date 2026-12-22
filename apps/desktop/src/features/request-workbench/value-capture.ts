@@ -31,8 +31,8 @@ const hoveredValueField = StateField.define<HoveredRange | null>({
 /** Retângulo discreto em volta do valor sob o mouse. */
 const hoverTheme = EditorView.theme({
   '.cm-value-capture-hover': {
-    outline: '1px solid color-mix(in srgb, var(--accent) 45%, transparent)',
-    backgroundColor: 'color-mix(in srgb, var(--accent) 10%, transparent)',
+    outline: '1px solid color-mix(in srgb, var(--focus) 45%, transparent)',
+    backgroundColor: 'color-mix(in srgb, var(--focus) 10%, transparent)',
     borderRadius: 'var(--radius-sm)',
   },
 })

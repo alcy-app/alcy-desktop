@@ -59,7 +59,7 @@
 
 .query-explorer-search-input:focus {
   outline: none;
-  border-color: var(--accent-strong);
+  border-color: var(--focus);
 }
 
 /* Mesma aparência do fechar da busca nos editores (`.rw-editor-search-bar`),
@@ -101,10 +101,8 @@
 .query-explorer-title {
   margin: 0;
   font-size: var(--font-size-sm);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
 }
 
 .query-explorer-tree,
@@ -229,7 +227,7 @@
 .query-explorer-arg-badge {
   flex-shrink: 0;
   font-size: var(--font-size-xs);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   letter-spacing: 0.04em;
   color: var(--accent-strong);
 }

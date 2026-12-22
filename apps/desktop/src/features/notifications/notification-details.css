@@ -38,6 +38,6 @@
 }
 
 .notification-details-kind {
-  color: var(--accent);
+  color: var(--accent-strong);
   font-weight: var(--font-weight-semibold);
 }

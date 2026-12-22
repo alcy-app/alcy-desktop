@@ -1,7 +1,7 @@
 import { FEATURE_FLAGS } from '../../shared/feature-flags'
 import { isVersionControlEnabled } from '../../shared/version-control-enabled'
 import type { TranslationKey } from '../../shared/i18n/translations'
-import { BranchIcon, ComponentsIcon, GearIcon, KeyboardIcon, LockIcon, ProxyIcon, RefreshIcon, SparkleIcon } from '../../shared/ui/icons'
+import { BranchIcon, ComponentsIcon, GearIcon, KeyboardIcon, LockIcon, ProxyIcon, RefreshIcon, RobotIcon } from '../../shared/ui/icons'
 
 export const SETTINGS_PAGES = [
   { key: 'interface', group: 'preferences', icon: ComponentsIcon },
@@ -9,7 +9,7 @@ export const SETTINGS_PAGES = [
   { key: 'requests', group: 'requests', icon: GearIcon },
   { key: 'network', group: 'requests', icon: ProxyIcon },
   { key: 'privacy', group: 'requests', icon: LockIcon },
-  { key: 'agent', group: 'tools', icon: SparkleIcon },
+  { key: 'agent', group: 'tools', icon: RobotIcon },
   { key: 'git', group: 'tools', icon: BranchIcon },
   { key: 'about', group: 'application', icon: RefreshIcon },
 ] as const
@@ -63,13 +63,9 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { page: 'privacy', target: 'telemetry', label: 'settings.telemetryLabel', keywords: 'telemetria telemetry dados uso usage privacidade privacy', available: () => FEATURE_FLAGS.usageEvents },
   { page: 'agent', target: 'agent-chat', label: 'settings.agent.enableChat', hint: 'settings.agent.enableChatHint' },
   { page: 'agent', target: 'agent-context', label: 'settings.agent.disableContextOptions', hint: 'settings.agent.disableContextOptionsHint' },
-  { page: 'agent', target: 'agent-dock', label: 'settings.agent.dockLabel', hint: 'settings.agent.dockHint' },
+  { page: 'agent', target: 'agent-dock', label: 'settings.agent.dockLabel', hint: 'settings.agent.dockHint', keywords: 'flutuante floating destacar detach' },
   { page: 'agent', target: 'agent-providers', label: 'settings.agent.title', hint: 'settings.agent.subtitle', keywords: 'api key chave modelo model provider provedor' },
   { page: 'git', target: 'git', label: 'settings.git.authorLabel', hint: 'settings.git.authorHint', keywords: 'nome name email commit git' },
   { page: 'about', target: 'release-notes', label: 'settings.releaseNotesLabel', keywords: 'version versão novidades changelog release notes' },
   { page: 'about', target: 'updates', label: 'settings.category.updates', keywords: 'updates atualizações download preview prévias inicialização startup', available: () => FEATURE_FLAGS.updates },
 ]
-
-export function normalizeSearch(value: string) {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().trim()
-}

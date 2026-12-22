@@ -84,6 +84,7 @@ pub enum RunStepOutcomeDto {
     Failed,
     Error,
     Cancelled,
+    Skipped,
 }
 
 impl From<RunStepOutcome> for RunStepOutcomeDto {
@@ -93,6 +94,7 @@ impl From<RunStepOutcome> for RunStepOutcomeDto {
             RunStepOutcome::Failed => Self::Failed,
             RunStepOutcome::Error => Self::Error,
             RunStepOutcome::Cancelled => Self::Cancelled,
+            RunStepOutcome::Skipped => Self::Skipped,
         }
     }
 }
@@ -104,6 +106,7 @@ impl From<RecordedStepOutcome> for RunStepOutcomeDto {
             RecordedStepOutcome::Failed => Self::Failed,
             RecordedStepOutcome::Error => Self::Error,
             RecordedStepOutcome::Cancelled => Self::Cancelled,
+            RecordedStepOutcome::Skipped => Self::Skipped,
         }
     }
 }
@@ -115,6 +118,7 @@ impl From<RunStepOutcomeDto> for RecordedStepOutcome {
             RunStepOutcomeDto::Failed => Self::Failed,
             RunStepOutcomeDto::Error => Self::Error,
             RunStepOutcomeDto::Cancelled => Self::Cancelled,
+            RunStepOutcomeDto::Skipped => Self::Skipped,
         }
     }
 }
@@ -832,6 +836,7 @@ async fn execute_collection_run_inner(
         },
         cookies: options.share_cookies.then(CookieJar::default),
         runtime_variables: Mutex::new(Vec::new()),
+        environment_name: input.environment_name.clone().unwrap_or_default(),
     };
     outputs.begin(&input.run_id);
     // Untrusted scripts do not run: those requests go out without them.

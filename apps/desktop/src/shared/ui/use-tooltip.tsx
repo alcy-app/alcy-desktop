@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState }
 import { createPortal } from 'react-dom'
 import type { FocusEvent, KeyboardEvent, MouseEvent } from 'react'
 import { OverlayMotionContext } from './overlay-motion-context'
+import { useExitMotionRef } from './motion/exit-motion'
 import './tooltip.css'
 
 export type TooltipSide = 'top' | 'bottom' | 'left' | 'right'
@@ -87,6 +88,7 @@ export function useTooltip(label: string, { side = 'bottom', hoverOnly = false, 
   const timerRef = useRef<number | null>(null)
   const tooltipRef = useRef<HTMLSpanElement>(null)
   const animateOverlay = useContext(OverlayMotionContext)
+  const exitRef = useExitMotionRef(tooltipRef, animateOverlay)
 
   const cancel = useCallback(() => {
     if (timerRef.current !== null) window.clearTimeout(timerRef.current)
@@ -159,7 +161,7 @@ export function useTooltip(label: string, { side = 'bottom', hoverOnly = false, 
 
   const tooltip = visible
     ? createPortal(
-        <span ref={tooltipRef} role="tooltip" className={['ui-tooltip', multiline ? 'ui-tooltip--multiline' : null, !animateOverlay ? 'ui-tooltip--static' : null].filter(Boolean).join(' ')}>
+        <span ref={exitRef} role="tooltip" className={['ui-tooltip', multiline ? 'ui-tooltip--multiline' : null, !animateOverlay ? 'ui-tooltip--static' : null].filter(Boolean).join(' ')}>
           {label}
         </span>,
         document.body,

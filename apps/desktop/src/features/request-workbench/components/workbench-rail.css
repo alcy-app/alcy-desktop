@@ -1,0 +1,111 @@
+/* Module rail beside the sidebar. */
+.workbench-rail {
+  display: flex;
+  flex: 0 0 var(--workbench-rail-width);
+  flex-direction: column;
+  align-items: center;
+  width: var(--workbench-rail-width);
+  padding: 0 0 8px;
+  border-right: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.workbench-rail-items,
+.workbench-rail-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+/* In short windows only the module list shrinks and scrolls, so the rail never
+   paints over the status bar. No visible scrollbar: the rail has no width to spare for one. */
+.workbench-rail-items {
+  flex: 0 1 auto;
+  align-self: stretch;
+  min-height: 0;
+  padding: 8px 0 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  /* Keeps the selection pill (z-index: -1) above the rail. */
+  isolation: isolate;
+}
+
+.workbench-rail-items::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.workbench-rail-footer {
+  flex-shrink: 0;
+  margin-top: auto;
+}
+
+.workbench-rail-tooltip {
+  display: flex;
+}
+
+.workbench-rail-button,
+.workbench-rail .settings-menu-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--workbench-module-button-size);
+  height: var(--workbench-module-button-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.workbench-rail-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border: 2px solid var(--bg);
+  border-radius: var(--radius-full);
+  background: var(--accent-strong);
+  color: var(--on-accent);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.workbench-rail-button:hover,
+.workbench-rail .settings-menu-button:hover {
+  background: var(--control-hover-bg);
+  color: var(--text-heading);
+}
+
+.workbench-rail-button:active,
+.workbench-rail .settings-menu-button:active {
+  background: var(--control-active-bg);
+}
+
+.workbench-rail-button[aria-selected='true'],
+.workbench-rail-button[aria-selected='true']:hover {
+  background: transparent;
+  color: var(--accent-strong);
+}
+
+/* The pill is a pseudo-element so useSlidingIndicator can move it without moving the icon. */
+.workbench-rail-button[aria-selected='true']::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--accent-soft);
+}

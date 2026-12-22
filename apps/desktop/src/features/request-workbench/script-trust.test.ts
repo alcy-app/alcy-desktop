@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RequestSummary, TreeNode } from './collection-tree'
-import { collectionOfRequest, collectionScriptsLock, nodeHasScripts, npmPackages, scriptedRequests } from './script-trust'
+import { collectionOfRequest, collectionScriptsLock, nodeHasScripts, npmPackages, scriptedItems } from './script-trust'
 
 function request(id: string, pre = '', post = ''): RequestSummary {
   return { id, name: id, protocol: 'rest', content: { preRequestScript: pre, postResponseScript: post } } as unknown as RequestSummary
@@ -24,7 +24,17 @@ describe('script trust', () => {
   it('finds scripts at any depth and ignores whitespace', () => {
     expect(nodeHasScripts(nested)).toBe(true)
     expect(nodeHasScripts(node('empty', [request('a', ' ', '\n')]))).toBe(false)
-    expect(scriptedRequests(nested).map(({ path, request }) => [path, request.id])).toEqual([[['folder'], 'scripted']])
+    expect(scriptedItems(nested).map(({ id, path }) => [id, path])).toEqual([['scripted', ['collection', 'folder', 'scripted']]])
+  })
+
+  it('counts the scripts a collection or folder passes on', () => {
+    const inherited: TreeNode = { ...node('collection', [request('plain')], [{ ...node('folder', []), postResponseScript: 'al.test()' }]), preRequestScript: 'x' }
+    expect(nodeHasScripts(inherited)).toBe(true)
+    expect(nodeHasScripts({ ...node('blank', []), preRequestScript: ' ' })).toBe(false)
+    expect(scriptedItems(inherited).map(({ path, preRequestScript, postResponseScript }) => [path, preRequestScript, postResponseScript])).toEqual([
+      [['collection'], 'x', ''],
+      [['collection', 'folder'], '', 'al.test()'],
+    ])
   })
 
   it('finds the collection of a request', () => {

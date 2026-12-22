@@ -178,7 +178,7 @@ pub fn resolve_request_variables(
         },
     };
 
-    Ok(Request::new(
+    let resolved = Request::new(
         endpoint,
         document,
         request_variables,
@@ -202,7 +202,11 @@ pub fn resolve_request_variables(
             .map(|subprotocol| resolve(subprotocol))
             .collect::<Result<Vec<_>, _>>()?,
         ..request.websocket.clone()
-    }))
+    });
+    Ok(Request {
+        inherited_scripts: request.inherited_scripts.clone(),
+        ..resolved
+    })
 }
 
 #[cfg(test)]

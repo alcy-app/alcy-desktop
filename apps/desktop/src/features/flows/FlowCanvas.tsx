@@ -247,6 +247,8 @@ interface FlowCanvasProps {
   onChange: (nodes: FlowNodeState[], edges: FlowEdgeState[]) => void
   rootPath: string
   environmentVariables: EnvironmentVariableDto[]
+  /** Name of the active environment, for scripts that ask for it. */
+  environmentName?: string
   onEnvironmentChanges?: (changes: { name: string; value: string | null }[]) => void
   onScopedChanges?: (changes: ScopedVariableChange[]) => void
   /** Called after the backend has persisted a completed run. */
@@ -282,6 +284,7 @@ export function FlowCanvas({
   onChange,
   rootPath,
   environmentVariables,
+  environmentName,
   onEnvironmentChanges,
   onScopedChanges,
   onRunFinished,
@@ -381,6 +384,7 @@ export function FlowCanvas({
     nodes: fromFlowNodes(nodes),
     edges: fromFlowEdges(edges),
     environmentVariables,
+    environmentName,
   })
   const loadRun = useLoadFlowRun(rootPath, flow.id, onRunFinished)
   const importDatasetAsset = useCallback(async () => {

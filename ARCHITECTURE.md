@@ -296,11 +296,20 @@ Responsible for:
 - detecting supported external collection formats from their content;
 - converting hierarchy, HTTP/GraphQL requests, headers, body and authentication into `Collection`/`Folder`/`SavedRequest`;
 - extracting request and parameter descriptions as imported documentation (ADR 0035);
+- translating Postman, Insomnia and Bruno scripts to `al.*` from their syntax tree: a direct use
+  becomes the Alcy call, and an alias, destructuring or dynamic access keeps the original code
+  over `al.compat(...)` (ADR 0085);
+- reporting what did not come over as it was, once, on the item it belongs to: `ImportWarning`
+  has a code and a severity, never a sentence;
 - keeping the details of those formats out of the domain, storage and Tauri commands.
 
 It does not run requests or persist the result. The import command only
 orchestrates the attempt across OpenAPI, external collections and the native
 format (ADR 0012).
+
+A prepared import stays in Rust until it is committed or discarded. The review
+receives counts, warnings and the list of scripts, and asks for the code of one
+script at a time (`get_prepared_import_script`).
 
 ### Storage and platform
 
@@ -321,6 +330,30 @@ write access and falls back to the existing application data directory if either
 is unavailable. Existing files in the former `Documents/Alcy/` location remain
 untouched; new writes use the selected location. Workspace locations and other
 application settings keep their existing paths.
+
+### Recovery from interface crashes
+
+Three layers keep a failure in the interface from leaving an empty window:
+
+- `ErrorBoundary` (`shared/crash-recovery/`) contains render errors. Each tab of
+  the bottom panel has its own, so an error there leaves the rest of the app
+  working. The one around the app reloads the interface by itself once; if it
+  fails again within a minute, it offers a button instead.
+- `webview_watchdog.rs` covers what React cannot: a WebView process that died or
+  hung. A thread asks the page, through a script, whether the interface is on
+  screen. After several bad answers in a row it reloads the page; if the page does
+  not come back, or keeps failing, it restarts the app, at most once every ten
+  minutes. Hidden and minimized windows are not checked. Code that blocks the
+  page's main thread for half a minute counts as a hang, so native
+  `confirm`/`alert` dialogs must not be used.
+- What was open comes back from disk: the tab session and the HAR recording.
+
+The HAR recording is copied, call by call, to `har-sessions/` in app data, sealed
+with the local key because recorded calls carry real credentials. A normal exit
+deletes the copy, so finding one when a workspace opens means the app closed
+unexpectedly: it is set aside and the recorder panel asks whether to restore or
+discard it. The copy holds up to 256 KiB per body and is read back in pages of
+about 1 MiB. Calls opened from a `.har` are not copied.
 
 The release publisher provides signed Windows EXE/MSI installers, raw Linux
 AppImages and, for macOS, a universal DMG for first installs plus the signed
@@ -650,13 +683,25 @@ servers remain HTTP-only and webclient snapshots mark them unsupported.
 
 ### Scripting
 
-`alcy-scripting` runs pre-request and post-response scripts in `boa_engine`
-with no I/O (ADR 0018), on its own thread with a large native stack.
+`alcy-scripting` runs pre-request and post-response scripts in `boa_engine`,
+on its own thread with a large native stack. The crate has no I/O (ADR 0018):
+the host gives it a port for `al.sendRequest`, which `src-tauri` implements with
+the REST executor, so proxy, TLS and cookies follow the app's settings. Promises,
+`await` and timers run in a job loop with a deadline, a call limit and
+cancellation, and all of them finish before the script's effects are read
+(ADR 0085).
+
+Collections and folders have scripts of their own. `alcy-domain` resolves the
+chain of a request (`inherited_scripts`), as it does for authentication, and each
+script runs in its own scope over the same state. Every send, the collection
+runner and flows go through it, and script trust covers inherited scripts: an
+untrusted collection runs none of them.
+
 `require` loads libraries bundled in the crate, or npm packages that the host
 downloads before the script runs: `alcy-script-packages` scans the script for
 literal `require('npm:…')` calls, fetches the packages from esm.sh and caches
 them in the app data folder, and the interpreter receives their modules as
-plain sources (ADR 0061). This is the only network access scripts can cause.
+plain sources (ADR 0061).
 
 ### Usage events
 

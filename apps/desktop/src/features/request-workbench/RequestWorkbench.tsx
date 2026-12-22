@@ -2,7 +2,7 @@ import { useDocuments } from '../documents/use-documents'
 import { useFlowImport } from '../flows/use-flow-import'
 import { DocumentsPanel } from '../documents/DocumentsPanel'
 import type { SettingsCategory } from '../settings-menu/SettingsMenu'
-import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import { createPortal } from 'react-dom'
 import type { WorkspaceDto } from '../../bindings/create-workspace'
 import type { ExecuteGraphqlRequestOutput } from '../../bindings/execute-graphql-request'
@@ -30,32 +30,40 @@ import { ResizeHandle } from '../../shared/ResizeHandle'
 import { useProxy } from '../../shared/proxy/use-proxy'
 import { useSchemaAutocomplete } from '../../shared/schema-autocomplete/use-schema-autocomplete'
 import { useSecurityPreferences } from '../../shared/security/use-security-preferences'
-import { findShortcutAction, isLocalAction, isShortcutEventConsumed, type ShortcutAction } from '../../shared/shortcuts/shortcuts'
+import { findShortcutAction, isLocalAction, isShortcutEventConsumed, SHORTCUT_ACTIONS, type ShortcutAction } from '../../shared/shortcuts/shortcuts'
 import { hasOpenModal } from '../../shared/ui/open-modals'
 import { useShortcuts } from '../../shared/shortcuts/use-shortcuts'
 import { Tooltip } from '../../shared/ui/Tooltip'
 import { useTooltip } from '../../shared/ui/use-tooltip'
-import { ChevronLeftIcon, ChevronRightIcon, LockIcon, PanelLeftIcon, ProxyIcon, RobotIcon, RunnerIcon, Spinner } from '../../shared/ui/icons'
+import { ChevronLeftIcon, ChevronRightIcon, LockIcon, PanelLeftIcon, ProxyIcon, RobotIcon, RunnerIcon } from '../../shared/ui/icons'
 import { Button } from '../../shared/ui/Button'
 import { ImportLoadTestModal } from './components/ImportLoadTestModal'
 import { IconButton } from '../../shared/ui/IconButton'
+import { Skeleton } from '../../shared/ui/Skeleton'
 import { TitleBar } from '../../shared/ui/TitleBar'
 import { useToast } from '../../shared/ui/use-toast'
 import { useResizablePanel } from '../../shared/use-resizable-panel'
+import { FloatingPanelHandles } from '../../shared/panel-dock/FloatingPanelHandles'
+import { PanelDockOverlay } from '../../shared/panel-dock/PanelDockOverlay'
+import { dockPreviewRect, unionRect, type PanelRect, type PanelSide } from '../../shared/panel-dock/panel-geometry'
+import { useFloatingBounds, useFloatingPanel } from '../../shared/panel-dock/use-floating-panel'
+import { useFloatingStack } from '../../shared/panel-dock/use-floating-stack'
+import { usePanelDockDrag } from '../../shared/panel-dock/use-panel-dock-drag'
 import { useAgentHost } from './use-agent-host'
 import { AgentResourceBridge } from '../agent/agent-resource-bridge'
 import { useAgentResources } from '../agent/use-agent-resources'
 import { AgentPanel } from '../agent/AgentPanel'
-import { AgentDockOverlay } from '../agent/AgentDockOverlay'
-import { dockPreviewRect, unionRect, useAgentDockDrag, type DockRect } from '../agent/use-agent-dock-drag'
 import { useAgentPanelHost } from '../agent/use-agent-panel-host'
 import type { AgentDock } from '../agent/use-agent-preferences'
-import { useAgentPreferences } from '../agent/use-agent-preferences'
+import { AGENT_SIDES, useAgentPreferences } from '../agent/use-agent-preferences'
 import { useMcpBridge } from '../agent/use-mcp-bridge'
 import { McpActivityButton } from '../agent/McpActivityButton'
 import { subscribeMentionRequests } from '../agent/agent-mention-bridge'
 import { AuthorizationPanel } from './components/AuthorizationPanel'
-import { ConsolePanel, type ConsolePanelTab } from './components/ConsolePanel'
+import { ConsolePanel } from './components/ConsolePanel'
+import { CommandPalette } from '../command-palette/CommandPalette'
+import { CommandPaletteTrigger } from '../command-palette/CommandPaletteTrigger'
+import type { PaletteTarget } from '../command-palette/palette-items'
 import { FindReplacePanel } from '../find-replace/FindReplacePanel'
 import { useWorkspaceFindReplace } from '../find-replace/use-workspace-find-replace'
 import type { EntityRef } from '../find-replace/workspace-search'
@@ -110,7 +118,9 @@ import type { AppNotification } from '../notifications/notifications.types'
 import { NOTIFICATIONS } from '../notifications/notifications.data'
 import { UpdateStatusIndicator } from '../updates/UpdateStatusIndicator'
 import { updateNotifications } from '../updates/update-notification'
-import { CURRENT_RELEASE_NOTES } from '../updates/release-notes'
+import { ReleaseNotes } from '../updates/ReleaseNotes'
+import type { ReleaseHighlightTarget } from '../updates/release-highlights'
+import { CURRENT_RELEASE_NOTES, isReleaseNotes, RELEASE_LINES } from '../updates/release-notes'
 import { markReleaseNotesSeen } from '../updates/release-notes-storage'
 import { APP_VERSION } from '../../shared/app-version'
 import { useUpdates } from '../updates/use-updates'
@@ -128,9 +138,11 @@ import type { MockServerDto } from '../../bindings/mock-servers'
 import type { FlowState } from '../flows/flows.types'
 import { useCollectionsState, type ImportOutcome } from './use-collections-state'
 import { useCollectionFavorites } from './use-collection-favorites'
+import { useBatchScripts } from './use-batch-scripts'
 import { useWorkspaceScriptTrust } from './use-workspace-script-trust'
-import { collectionOfRequest, collectionScriptsLock, scriptedRequests } from './script-trust'
+import { collectionOfRequest, collectionScriptsLock, scriptedItems } from './script-trust'
 import { ScriptTrustDialog } from './components/ScriptTrustDialog'
+import { NodeSettings } from './components/NodeSettings'
 import { useRequestDocs } from './use-request-docs'
 import { jsonBodySchema, parametersIn, schemaTypeLabel } from './schema-docs'
 import { parameterNameSuggestions, parameterValueSuggestions } from './schema-completions'
@@ -147,15 +159,19 @@ import { defaultGeneratedHeaders } from './generated-headers'
 import { cookieHeaderValue, cookiesFor } from './session-cookies'
 import { useSessionCookies } from './use-session-cookies'
 import { authenticationHeader, overwrittenHeaderName, toAuthenticationInput } from './authorization-state'
+import { FLOATING_FRAMES, isToolShown, type ToolId } from './tool-panels'
 import { useConsoleState, type ConsoleEntryInput } from './use-console-state'
+import { useToolPanels } from './use-tool-panels'
 import { useRecorderState } from './use-recorder-state'
 import type { ActiveComponentKind } from './history'
 import { useHistoryState } from './use-history-state'
 import { useOpenTabs } from './use-open-tabs'
+import { loadHiddenSidebarModules } from './sidebar-modules'
+import { useSidebarNavigation } from './use-sidebar-navigation'
 import type { OpenTabDescriptor } from './use-open-tabs'
 import { contentOf, isTabDirty, isTriedExampleTab, sameRequestContent, useWorkbenchState } from './use-workbench-state'
 import { useTabSession } from './use-tab-session'
-import { findExample, findInheritedAuthentication, findNode, findRequest, findRequestPath, sameExampleResponse } from './collection-tree'
+import { findExample, findInheritedAuthentication, findNode, findRequest, findRequestPath, inheritedScriptSources, sameExampleResponse } from './collection-tree'
 import type { RequestExample } from './collection-tree'
 import { exampleResponseFromExecution } from './example-response'
 import { ExampleResponsePanel } from './components/ExampleResponsePanel'
@@ -240,6 +256,15 @@ interface PendingLoadTestImport {
 /** Response value monitor preference, shared across all requests. */
 const VALUE_MONITOR_STORAGE_KEY = 'alcy:panel:value-monitor'
 const AGENT_OPEN_STORAGE_KEY = 'alcy:panel:agent-open'
+
+const AGENT_FLOATING_MIN_SIZE = { width: 300, height: 320 }
+const FLOATING_MARGIN_PX = 24
+
+/** First time detached: in the top right corner. */
+function initialAgentRect(bounds: PanelRect): PanelRect {
+  const width = 400
+  return { left: bounds.left + bounds.width - width - FLOATING_MARGIN_PX, top: bounds.top + FLOATING_MARGIN_PX, width, height: 600 }
+}
 
 function readAgentOpen(): boolean {
   try {
@@ -399,7 +424,12 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     }),
     [activeEnvironmentId, applyScriptChanges, applyScopedChanges],
   )
-  const workbench = useWorkbenchState(activeEnvironmentVariables, workspace.rootPath, collections.collections)
+  const workbench = useWorkbenchState(
+    activeEnvironmentVariables,
+    workspace.rootPath,
+    collections.collections,
+    environments.activeEnvironment?.name,
+  )
   const findReplace = useWorkspaceFindReplace({
     collections: collections.collections,
     commitCollections: collections.commitCollections,
@@ -409,6 +439,12 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     replaceTabDraft: workbench.replaceTabDraft,
     followSavedContent: workbench.followSavedContent,
   })
+  const addBatchScript = useBatchScripts({
+    rootPath: workspace.rootPath,
+    commitCollections: collections.commitCollections,
+    tabs: workbench.tabs,
+    replaceTabDraft: workbench.replaceTabDraft,
+  })
   // Collection/folder variables override environment values for highlighting, suggestions, sharing and HAR.
   const effectiveVariables = workbench.effectiveVariables
   const scriptCount = [workbench.preRequestScript, workbench.postResponseScript].filter((script) => script.trim() !== '').length
@@ -417,6 +453,8 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
   const activeTabId = workbench.activeTab.id
   // Scripts of a workspace or an imported collection the person has not trusted do not run (spec 0162).
   const scriptTrust = useWorkspaceScriptTrust(workspace.rootPath, collections.collections, collections.loaded)
+  /** Collection or folder whose scripts were opened from a request. */
+  const [scopeScriptsId, setScopeScriptsId] = useState<string | null>(null)
   const [scriptTrustReview, setScriptTrustReview] = useState<{ kind: 'workspace' } | { kind: 'collection'; id: string } | null>(null)
   const activeCollection = useMemo(() => collectionOfRequest(collections.collections, activeRequestId), [collections.collections, activeRequestId])
   const scriptsLockReason = collectionScriptsLock(scriptTrust.trust, activeCollection)
@@ -462,7 +500,30 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     }
   }, [workspace.rootPath])
   const consoleLog = useConsoleState()
-  const recorder = useRecorderState()
+  // The bottom panel's tools: together in it, side by side or each floating on its own (spec 0178).
+  const toolPanels = useToolPanels()
+  const { show: showToolPanel } = toolPanels
+  const showInterruptedRecording = useCallback(() => showToolPanel('recording'), [showToolPanel])
+  const recorder = useRecorderState(workspace.rootPath, showInterruptedRecording)
+  const { clear: endRecording, restoreInterrupted, discardInterrupted } = recorder
+  const handleRestoreRecording = async () => {
+    if (!(await restoreInterrupted())) showToast(t('devConsole.recorderRestoreError'), 'error')
+  }
+  const handleDiscardRecording = async () => {
+    if (!(await discardInterrupted())) showToast(t('devConsole.recorderDiscardError'), 'error')
+  }
+  // Leaving the workspace on purpose ends its recording; there is nothing to recover later.
+  const handleWorkspaceChange = useCallback(
+    (next: WorkspaceDto) => {
+      if (next.rootPath !== workspace.rootPath) endRecording()
+      onWorkspaceChange(next)
+    },
+    [endRecording, onWorkspaceChange, workspace.rootPath],
+  )
+  const handleExitToStartScreen = useCallback(() => {
+    endRecording()
+    onExitToStartScreen()
+  }, [endRecording, onExitToStartScreen])
   const harImport = useHarArchiveImport(recorder.importEntries)
   const { redactHarSensitiveData } = useSecurityPreferences()
   // Recorder display and export share a list so saved HAR files match visible entries.
@@ -506,17 +567,18 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     (anchor: DOMRect) => setNewRequestPopover({ id: crypto.randomUUID(), anchor, fromSidebar: true }),
     [],
   )
+  const [commandPalette, setCommandPalette] = useState<Pick<ComponentProps<typeof CommandPalette>, 'actions' | 'modules'> | null>(null)
   const closeNewRequestPopover = useCallback(() => setNewRequestPopover(null), [])
-  const [consoleOpen, setConsoleOpen] = useState(false)
-  const [consoleTab, setConsoleTab] = useState<ConsolePanelTab>('console')
+  const floatingStack = useFloatingStack(FLOATING_FRAMES)
+  const { raise: raiseFloating } = floatingStack
   const [harExporting, setHarExporting] = useState(false)
   const harExportingRef = useRef(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const { chatEnabled, contextOptionsEnabled, dock: agentDock, setDock: setAgentDock } = useAgentPreferences()
+  const { chatEnabled, contextOptionsEnabled, dock: agentDock, setDock: setAgentDock, toggleFloating: toggleAgentFloating } = useAgentPreferences()
   const agentEnabled = FEATURE_FLAGS.agent && chatEnabled
   // The agent panel keeps its place across restarts and workspaces; once shown it
   // stays mounted while hidden, so closing it keeps the chat (and a reply in flight).
-  // `agentOpen` is the panel beside or below the main area; docked on the left the chat is a
+  // `agentOpen` is the panel beside or below the main area, or floating; docked on the left the chat is a
   // sidebar module instead, shown while that module is (spec 0143).
   const [agentOpen, setAgentOpen] = useState(readAgentOpen)
   useEffect(() => {
@@ -527,6 +589,9 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     }
   }, [agentOpen])
   const agentInSidebar = agentDock === 'left'
+  const agentFloating = agentDock === 'floating'
+  const agentModuleLabel = agentEnabled && agentInSidebar ? t('agent.title') : null
+  const sidebarNavigation = useSidebarNavigation(agentModuleLabel)
   const agentShown = agentInSidebar ? !sidebarCollapsed && sidebarTab === 'agent' : agentOpen
   const [agentMounted, setAgentMounted] = useState(agentOpen)
   if (agentShown && !agentMounted) setAgentMounted(true)
@@ -553,6 +618,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     const { shown, inSidebar, sidebarTab: tab } = agentLayoutRef.current
     const open = typeof next === 'function' ? next(shown) : next
     setAgentMounted(true)
+    if (open) raiseFloating('agent')
     if (!inSidebar) {
       setAgentOpen(open)
     } else if (open) {
@@ -561,7 +627,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     } else if (tab === 'agent') {
       setSidebarCollapsed(true)
     }
-  }, [])
+  }, [raiseFloating])
   // "Mention in chat" in an item's menu brings up the chat holding the mention.
   useEffect(() => {
     if (!agentEnabled || !contextOptionsEnabled) return
@@ -688,14 +754,6 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     storageKey: 'alcy:panel:response-right',
   })
   const activeResponsePanel = effectiveResponseLayout === 'right' ? responsePanelRight : responsePanel
-  const consolePanel = useResizablePanel({
-    initialSize: 320,
-    minSize: 140,
-    maxSize: 480,
-    axis: 'vertical',
-    direction: 'reverse',
-    storageKey: 'alcy:panel:console',
-  })
   // Beside the main area the panel keeps its width; below it, its own height (spec 0143).
   const agentPanel = useResizablePanel({
     initialSize: 380,
@@ -716,16 +774,35 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
   const sidebarWrapperRef = useRef<HTMLDivElement | null>(null)
   const mainRef = useRef<HTMLElement | null>(null)
   const [agentWrapper, setAgentWrapper] = useState<HTMLDivElement | null>(null)
+  const agentWrapperRef = useRef<HTMLDivElement | null>(null)
+  const attachAgentWrapper = useCallback((element: HTMLDivElement | null) => {
+    agentWrapperRef.current = element
+    setAgentWrapper(element)
+  }, [])
   // Set by the agent sidebar module while it is shown (docked on the left).
   const [agentSidebarSlot, setAgentSidebarSlot] = useState<HTMLDivElement | null>(null)
   const agentPanelHost = useAgentPanelHost(agentInSidebar && agentSidebarSlot ? agentSidebarSlot : agentWrapper)
+  // The agent and bottom panels can also be detached and float over the workbench (specs 0173 and 0178).
+  const bodyRef = useRef<HTMLDivElement | null>(null)
+  const statusbarRef = useRef<HTMLElement | null>(null)
+  const floatingBounds = useFloatingBounds(bodyRef, statusbarRef)
+  const agentFloatingPanel = useFloatingPanel({
+    elementRef: agentWrapperRef,
+    bounds: floatingBounds,
+    minSize: AGENT_FLOATING_MIN_SIZE,
+    initialRect: initialAgentRect,
+    storageKey: 'alcy:panel:agent-floating-rect',
+  })
+  // Docked beside or below the main area, the panel's space counts as part of it.
+  const agentDockedElement = agentInSidebar || agentFloating ? null : agentWrapper
   // The panel moves around the main area, the sidebar included for the left side.
   const measureAgentDockRegion = useCallback(
-    () => unionRect([sidebarWrapperRef.current, mainRef.current, agentWrapper].map((element) => element?.getBoundingClientRect())),
-    [agentWrapper],
+    () => unionRect([sidebarWrapperRef.current, mainRef.current, agentDockedElement].map((element) => element?.getBoundingClientRect())),
+    [agentDockedElement],
   )
-  const agentDockPreviewRect = (dock: AgentDock): DockRect | null => {
-    if (dock === 'left') {
+  const measureAgentPanel = useCallback(() => unionRect([agentPanelHost.getBoundingClientRect()]), [agentPanelHost])
+  const agentDockPreviewRect = (side: PanelSide): PanelRect | null => {
+    if (side === 'left') {
       // Where the sidebar panel is, or would be once expanded, right of the rail.
       const sidebar = sidebarWrapperRef.current?.getBoundingClientRect()
       const rail = sidebarWrapperRef.current?.querySelector('.workbench-rail')?.getBoundingClientRect()
@@ -733,24 +810,29 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
       const width = sidebarCollapsed ? sidebarPanel.size : sidebar.right - rail.right
       return { left: rail.right, top: sidebar.top, width, height: sidebar.height }
     }
-    const area = unionRect([mainRef.current, agentInSidebar ? null : agentWrapper].map((element) => element?.getBoundingClientRect()))
-    return area && dockPreviewRect(dock, area, dock === 'bottom' ? agentBottomPanel.size : agentPanel.size)
+    const area = unionRect([mainRef.current, agentDockedElement].map((element) => element?.getBoundingClientRect()))
+    return area && dockPreviewRect(side, area, side === 'bottom' ? agentBottomPanel.size : agentPanel.size)
   }
-  const agentDockDrag = useAgentDockDrag({
+  const agentDockDrag = usePanelDockDrag({
+    place: agentDock,
+    sides: AGENT_SIDES,
     measureRegion: measureAgentDockRegion,
+    measurePanel: measureAgentPanel,
     previewRect: agentDockPreviewRect,
-    onDock: setAgentDock,
+    floating: agentFloatingPanel,
+    onPlace: setAgentDock,
   })
 
   const isResizingAny =
+    agentFloatingPanel.resizeCursor !== null ||
     agentPanel.isResizing ||
     agentBottomPanel.isResizing ||
     sidebarPanel.isResizing ||
     queryExplorerPanel.isResizing ||
     responsePanel.isResizing ||
-    responsePanelRight.isResizing ||
-    consolePanel.isResizing
-  const resizeCursor = responsePanel.isResizing || consolePanel.isResizing || agentBottomPanel.isResizing ? 'row-resize' : 'col-resize'
+    responsePanelRight.isResizing
+  const resizeCursor =
+    agentFloatingPanel.resizeCursor ?? (responsePanel.isResizing || agentBottomPanel.isResizing ? 'row-resize' : 'col-resize')
   const onToggleValueMonitor = useCallback(() => {
     setValueMonitorEnabled((current) => {
       try {
@@ -1200,20 +1282,25 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
       } else {
         showToast(t('devConsole.harExportError', { message: result.error.message }), 'error')
       }
+    } catch (error) {
+      // A recording too large to become a single text.
+      showToast(t('devConsole.harExportError', { message: error instanceof Error ? error.message : String(error) }), 'error')
     } finally {
       harExportingRef.current = false
       setHarExporting(false)
     }
   }, [recorderEntries, showToast, t])
 
-  // Status bar buttons select a console tab, or close the console when already active.
-  const openConsoleTab = (tab: ConsolePanelTab) => {
-    if (consoleOpen && consoleTab === tab) {
-      setConsoleOpen(false)
-      return
-    }
-    setConsoleOpen(true)
-    setConsoleTab(tab)
+  const isToolOpen = (tool: ToolId) => isToolShown(toolPanels.state, tool)
+  const raiseTool = (tool: ToolId) => raiseFloating(toolPanels.state.places[tool] === 'floating' ? tool : 'panel')
+  const openTool = (tool: ToolId) => {
+    toolPanels.show(tool)
+    raiseTool(tool)
+  }
+  // Status bar buttons show a tool wherever it was left, or close it when already on screen.
+  const toggleTool = (tool: ToolId) => {
+    toolPanels.toggle(tool)
+    raiseTool(tool)
   }
 
   const handleRestoreHistoryEntry = useCallback(
@@ -1589,6 +1676,10 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     return docs
   }, [requestDocs])
 
+  const inheritedScripts = useMemo(
+    () => inheritedScriptSources(collections.collections, activeRequestId),
+    [collections.collections, activeRequestId],
+  )
   const inheritedAuthentication = useMemo(
     () =>
       activeRequestId === null
@@ -1677,6 +1768,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
       onRename: collections.rename,
       onUpdateAuthentication: collections.updateAuthentication,
       onUpdateVariables: collections.updateVariables,
+      onUpdateScripts: collections.updateScripts,
       favoriteIds: collectionFavorites.favoriteIds,
       onSetFavorites: collectionFavorites.setFavorites,
       onAssignLabel: collections.assignLabel,
@@ -1685,6 +1777,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
       onRemoveLabel: collections.removeLabel,
       onRemove: collections.remove,
       onRemoveMany: collections.removeMany,
+      onAddBatchScript: addBatchScript,
       onMoveMany: collections.moveMany,
       onCopyItems: collections.copyItems,
       onPasteItems: collections.pasteItems,
@@ -1737,6 +1830,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
       collections.rename,
       collections.updateAuthentication,
       collections.updateVariables,
+      collections.updateScripts,
       collectionFavorites.favoriteIds,
       collectionFavorites.setFavorites,
       collections.assignLabel,
@@ -1745,6 +1839,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
       collections.removeLabel,
       collections.remove,
       collections.removeMany,
+      addBatchScript,
       collections.moveMany,
       collections.copyItems,
       collections.pasteItems,
@@ -2066,6 +2161,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
         if (!agentEnabled) return false
         return !hasOpenModal()
       case 'findReplace':
+      case 'openCommandPalette':
         return !hasOpenModal()
       case 'closeTab':
       case 'groupTabs':
@@ -2091,6 +2187,56 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
     const button = document.querySelector<HTMLElement>('.rw-open-tab-new')
     const main = document.querySelector<HTMLElement>('.rw-main')?.getBoundingClientRect()
     openNewRequestPopover(button?.getBoundingClientRect() ?? new DOMRect(main ? main.left + main.width / 2 : 0, main?.top ?? 0, 0, 0))
+  }
+  /** Lists only what works right now: actions available at this moment and visible modules. */
+  const openCommandPalette = () => {
+    const hiddenModules = loadHiddenSidebarModules()
+    setCommandPalette({
+      actions: SHORTCUT_ACTIONS.filter((action) => action !== 'openCommandPalette' && !isLocalAction(action) && shortcutAvailable(action)),
+      modules: sidebarNavigation.filter((module) => module.id === 'agent' || !hiddenModules.has(module.id)),
+    })
+  }
+  const runPaletteTarget = (target: PaletteTarget) => {
+    if (target.kind === 'request' || target.kind === 'flow' || target.kind === 'mockServer') {
+      // The item may already be the open tab, behind a review or a document.
+      for (const tab of pseudoTabs) tab.deactivate()
+    }
+    switch (target.kind) {
+      case 'action':
+        // Choosing it by name always means showing it; only the shortcut toggles.
+        if (target.action === 'findReplace') openTool('findReplace')
+        else runShortcut(target.action)
+        return
+      case 'module':
+        selectSidebarTab(target.module)
+        setSidebarCollapsed(false)
+        return
+      case 'settings':
+        setSettingsCategory(target.page)
+        setSettingsOpen(true)
+        return
+      case 'request': {
+        const request = findRequest(collections.collections, target.requestId)
+        if (request) handleOpenRequest(request.id, request.content, request.name)
+        return
+      }
+      case 'flow':
+        closeRunLogPreview()
+        openFlow(target.flowId)
+        return
+      case 'environment':
+        environments.setActiveEnvironmentId(target.environmentId)
+        showToast(t('commandPalette.environmentActivated', { name: environments.environments.find((environment) => environment.id === target.environmentId)?.name ?? '' }))
+        return
+      case 'mockServer':
+        openMockServer(target.serverId, target.name)
+        return
+    }
+  }
+  /** "Try it" in the release notes: always shows the feature, never toggles it off. */
+  const handleTryHighlight = (target: ReleaseHighlightTarget) => {
+    if (target.kind !== 'recorder') runPaletteTarget(target)
+    else openTool('recording')
   }
   const runShortcut = (action: ShortcutAction) => {
     switch (action) {
@@ -2125,7 +2271,10 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
         toggleAgentPanel()
         return
       case 'findReplace':
-        openConsoleTab('findReplace')
+        toggleTool('findReplace')
+        return
+      case 'openCommandPalette':
+        openCommandPalette()
         return
       case 'openSettings':
         setSettingsCategory('general')
@@ -2170,8 +2319,14 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
           <h1 className="app-titlebar-brand">Alcy</h1>
         </TitleBar>
         <div className="rw-workspace-loading" role="status" aria-live="polite">
-          <Spinner size={20} />
-          <span>{t('workbench.loadingWorkspace', { name: workspace.name })}</span>
+          <div className="rw-workspace-loading-rail" />
+          <div className="rw-workspace-loading-sidebar">
+            <span>{t('workbench.loadingWorkspace', { name: workspace.name })}</span>
+            <Skeleton rows={[58, 72, 44, 66, 38, 61]} />
+          </div>
+          <div className="rw-workspace-loading-main">
+            <Skeleton rows={[96, 32, 48, 27]} />
+          </div>
         </div>
       </div>
     )
@@ -2189,24 +2344,23 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
       )}
       <div className="rw-shell">
         <TitleBar>
+          <IconButton
+            icon={<PanelLeftIcon size={14} />}
+            label={sidebarCollapsed ? t('workbench.sidebarToggle.showAria') : t('workbench.sidebarToggle.hideAria')}
+            onClick={onToggleSidebarCollapsed}
+          />
           <WorkspaceMenu
             currentWorkspace={workspace}
             remoteLinked={versionControl.linkLoaded ? versionControl.link !== null : null}
-            onWorkspaceChange={onWorkspaceChange}
-            onExitToStartScreen={onExitToStartScreen}
+            onWorkspaceChange={handleWorkspaceChange}
+            onExitToStartScreen={handleExitToStartScreen}
             onLocalChange={notifyLocalChange}
           />
-          <h1 className="app-titlebar-brand">Alcy</h1>
-          <div className="rw-header-actions">
-            <IconButton
-              icon={<PanelLeftIcon size={14} />}
-              label={sidebarCollapsed ? t('workbench.sidebarToggle.showAria') : t('workbench.sidebarToggle.hideAria')}
-              onClick={onToggleSidebarCollapsed}
-            />
-          </div>
+          <h1 className="rw-visually-hidden">Alcy</h1>
+          <CommandPaletteTrigger open={commandPalette !== null} onOpen={openCommandPalette} />
         </TitleBar>
 
-        <div className={`rw-body rw-body--agent-${agentDock}`}>
+        <div ref={bodyRef} className={`rw-body rw-body--agent-${agentDock}`}>
           <div ref={sidebarWrapperRef} className="rw-sidebar-wrapper" style={{ width: sidebarCollapsed ? 'var(--workbench-rail-width)' : `calc(${sidebarPanel.size}px + var(--workbench-rail-width))` }}>
             <WorkbenchSidebar
               collapsed={sidebarCollapsed}
@@ -2223,7 +2377,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
               settingsCategory={settingsCategory}
               activeTab={sidebarTab}
               onActiveTabChange={selectSidebarTab}
-              agentModuleLabel={agentEnabled && agentInSidebar ? t('agent.title') : null}
+              agentModuleLabel={agentModuleLabel}
               agentSlotRef={setAgentSidebarSlot}
               versionControl={sidebarVersionControl}
               onOpenReleaseNotes={openReleaseNotes}
@@ -2307,7 +2461,11 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
                 onAddWebSocketRequest={() => workbench.newDraftTab('websocket', t('collections.newRequestName'))}
               />
             ) : openTabs.activeOpenTab?.kind === 'runner' || activeMockServerTab ? null : activeNotificationTab ? (
-              <NotificationDetails key={activeNotificationTab.id} notification={activeNotificationTab.notification} />
+              isReleaseNotes(activeNotificationTab.notification) ? (
+                <ReleaseNotes key={activeNotificationTab.id} lines={RELEASE_LINES} onTry={handleTryHighlight} />
+              ) : (
+                <NotificationDetails key={activeNotificationTab.id} notification={activeNotificationTab.notification} />
+              )
             ) : activeLoadRun && FEATURE_FLAGS.loadTesting ? (
               <LoadRunResults
                 key={`${workspace.rootPath}:${activeLoadRun.id}`}
@@ -2357,6 +2515,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
                 onChange={(nodes, edges) => flows.updateFlowGraph(activeFlow.id, nodes, edges)}
                 rootPath={workspace.rootPath}
                 environmentVariables={activeEnvironmentVariables}
+                environmentName={environments.activeEnvironment?.name}
                 onEnvironmentChanges={environments.applyScriptChanges}
                 onScopedChanges={collections.applyScopedChanges}
                 onRunFinished={refreshHistory}
@@ -2625,6 +2784,8 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
                           onPreRequestScriptChange={workbench.setPreRequestScript}
                           onPostResponseScriptChange={workbench.setPostResponseScript}
                           execution={workbench.execution}
+                          inherited={inheritedScripts}
+                          onOpenInherited={setScopeScriptsId}
                           lock={scriptsLock}
                         />
                       )}
@@ -2762,7 +2923,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
           </main>
           {agentEnabled && agentMounted && (
             <>
-              {agentOpen && !agentInSidebar && (
+              {agentOpen && !agentInSidebar && !agentFloating && (
                 <ResizeHandle
                   className="rw-agent-resize"
                   ariaLabel={t('workbench.resize.agent')}
@@ -2770,81 +2931,82 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
                   onPointerDown={agentDock === 'bottom' ? agentBottomPanel.startResizing : agentPanel.startResizing}
                 />
               )}
-              {/* Beside or below the main area; also where the chat waits, hidden, while not shown. */}
+              {/* Beside or below the main area, or floating; also where the chat waits, hidden, while not shown. */}
               <div
-                ref={setAgentWrapper}
-                className={`agent-panel-wrapper agent-panel-wrapper--${agentDock}`}
-                style={agentDock === 'bottom' ? { height: agentBottomPanel.size } : { width: agentPanel.size }}
+                ref={attachAgentWrapper}
+                className={`agent-panel-wrapper agent-panel-wrapper--${agentDock}${agentFloating ? ' floating-panel' : ''}`}
+                style={agentFloating ? { ...agentFloatingPanel.rect, ...floatingStack.styleOf('agent') } : agentDock === 'bottom' ? { height: agentBottomPanel.size } : { width: agentPanel.size }}
                 hidden={!agentOpen || agentInSidebar}
-              />
-              {/* Always rendered here, into one element moved between its places, so docking never remounts the chat. */}
-              {createPortal(
-                <AgentPanel
-                  rootPath={workspace.rootPath}
-                  host={agentHost}
-                  settingsOpen={settingsOpen}
-                  onOpenSettings={openAgentSettings}
-                  onClose={() => setAgentShown(false)}
-                  onHeaderPointerDown={agentDockDrag.startDrag}
-                />,
-                agentPanelHost,
-              )}
+                onPointerDownCapture={() => raiseFloating('agent')}
+                onFocusCapture={() => raiseFloating('agent')}
+              >
+                {/* Always rendered here, into one element moved between its places, so docking never remounts the chat. */}
+                {createPortal(
+                  <>
+                    <AgentPanel
+                      rootPath={workspace.rootPath}
+                      host={agentHost}
+                      settingsOpen={settingsOpen}
+                      onOpenSettings={openAgentSettings}
+                      onClose={() => setAgentShown(false)}
+                      floating={agentFloating}
+                      onToggleFloating={toggleAgentFloating}
+                      onHeaderPointerDown={agentDockDrag.startDrag}
+                    />
+                    {agentFloating && <FloatingPanelHandles onResizeStart={agentFloatingPanel.startResizing} />}
+                  </>,
+                  agentPanelHost,
+                )}
+              </div>
             </>
           )}
         </div>
 
-        {consoleOpen && (
-          <>
-            <ResizeHandle
-              ariaLabel={t('workbench.resize.console')}
-              orientation="horizontal"
-              onPointerDown={consolePanel.startResizing}
+        <ConsolePanel
+          panels={toolPanels}
+          bounds={floatingBounds}
+          stack={floatingStack}
+          entries={consoleLog.entries}
+          onClear={consoleLog.clear}
+          onRemove={consoleLog.remove}
+          recorder={{
+            recording: recorder.recording,
+            exporting: harExporting,
+            importing: harImport.importing,
+            redactingSensitive: redactHarSensitiveData,
+            entries: recorderEntries,
+            onStart: recorder.start,
+            onStop: recorder.stop,
+            onClear: recorder.clear,
+            onRemove: recorder.remove,
+            onSave: () => void handleSaveHar(),
+            onImport: () => void harImport.pickAndImport(),
+            onImportPaths: (paths) => void harImport.importPaths(paths),
+            interrupted: recorder.interrupted,
+            restoring: recorder.restoring,
+            onRestoreInterrupted: () => void handleRestoreRecording(),
+            onDiscardInterrupted: () => void handleDiscardRecording(),
+          }}
+          findReplace={
+            <FindReplacePanel
+              readSource={findReplace.readSource}
+              revision={findReplace.revision}
+              collections={collections.collections}
+              environments={environments.environments}
+              onReplace={findReplace.replace}
+              onOpen={openFindResult}
             />
-            <div className="rw-console-wrapper" style={{ height: consolePanel.size }}>
-              <ConsolePanel
-                entries={consoleLog.entries}
-                onClear={consoleLog.clear}
-                onRemove={consoleLog.remove}
-                onClose={() => setConsoleOpen(false)}
-                tab={consoleTab}
-                onTabChange={setConsoleTab}
-                recorder={{
-                  recording: recorder.recording,
-                  exporting: harExporting,
-                  importing: harImport.importing,
-                  redactingSensitive: redactHarSensitiveData,
-                  entries: recorderEntries,
-                  onStart: recorder.start,
-                  onStop: recorder.stop,
-                  onClear: recorder.clear,
-                  onRemove: recorder.remove,
-                  onSave: () => void handleSaveHar(),
-                  onImport: () => void harImport.pickAndImport(),
-                  onImportPaths: (paths) => void harImport.importPaths(paths),
-                }}
-                findReplace={
-                  <FindReplacePanel
-                    readSource={findReplace.readSource}
-                    revision={findReplace.revision}
-                    collections={collections.collections}
-                    environments={environments.environments}
-                    onReplace={findReplace.replace}
-                    onOpen={openFindResult}
-                  />
-                }
-              />
-            </div>
-          </>
-        )}
+          }
+        />
 
-        <footer className="rw-statusbar">
+        <footer ref={statusbarRef} className="rw-statusbar">
           <button
             type="button"
             className="rw-statusbar-recorder"
             data-recording={recorder.recording}
-            aria-pressed={consoleOpen && consoleTab === 'recording'}
+            aria-pressed={isToolOpen('recording')}
             aria-label={recorder.recording ? t('devConsole.recorderRecordingAria') : t('devConsole.recorderOpenAria')}
-            onClick={() => openConsoleTab('recording')}
+            onClick={() => toggleTool('recording')}
           >
             <span className="rw-statusbar-label">{t('devConsole.recorderTab')}</span>
             {recorder.entries.length > 0 && <span className="rw-statusbar-count">{recorder.entries.length}</span>}
@@ -2852,18 +3014,18 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
           <button
             type="button"
             className="rw-statusbar-console"
-            aria-expanded={consoleOpen && consoleTab === 'console'}
-            aria-label={consoleOpen && consoleTab === 'console' ? t('devConsole.closeAria') : t('devConsole.openAria')}
-            onClick={() => openConsoleTab('console')}
+            aria-expanded={isToolOpen('console')}
+            aria-label={isToolOpen('console') ? t('devConsole.closeAria') : t('devConsole.openAria')}
+            onClick={() => toggleTool('console')}
           >
             <span className="rw-statusbar-label">{t('devConsole.title')}</span>
           </button>
           <button
             type="button"
             className="rw-statusbar-console"
-            aria-expanded={consoleOpen && consoleTab === 'findReplace'}
-            aria-label={consoleOpen && consoleTab === 'findReplace' ? t('findReplace.closeAria') : t('findReplace.openAria')}
-            onClick={() => openConsoleTab('findReplace')}
+            aria-expanded={isToolOpen('findReplace')}
+            aria-label={isToolOpen('findReplace') ? t('findReplace.closeAria') : t('findReplace.openAria')}
+            onClick={() => toggleTool('findReplace')}
           >
             <span className="rw-statusbar-label">{t('findReplace.tab')}</span>
           </button>
@@ -2920,7 +3082,6 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
             )}
             {FEATURE_FLAGS.agent && (mcpBridge.status?.running || mcpBridge.calls.length > 0) && (
               <>
-                <span className="rw-statusbar-divider" aria-hidden="true" />
                 <McpActivityButton
                   calls={mcpBridge.calls}
                   pendingApprovals={mcpBridge.pendingApprovals}
@@ -2936,7 +3097,6 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
             )}
             {agentEnabled && (
               <>
-                <span className="rw-statusbar-divider" aria-hidden="true" />
                 <IconButton
                   icon={<RobotIcon size={14} />}
                   className="rw-statusbar-agent"
@@ -2951,7 +3111,26 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
         </footer>
 
         {isResizingAny && <div className="resize-drag-overlay" style={{ cursor: resizeCursor }} />}
-        <AgentDockOverlay preview={agentDockDrag.preview} />
+        <PanelDockOverlay
+          moving={agentDockDrag.moving}
+          preview={agentDockDrag.preview}
+          label={agentDockDrag.preview && t(`agent.dock.${agentDockDrag.preview.place}`)}
+        />
+
+        {commandPalette && (
+          <CommandPalette
+            rootPath={workspace.rootPath}
+            actions={commandPalette.actions}
+            modules={commandPalette.modules}
+            collections={collections.collections}
+            flows={flowsSlice.flows}
+            flowFolders={flows.folders}
+            environments={environments.environments}
+            activeEnvironmentId={environments.activeEnvironmentId}
+            onRun={runPaletteTarget}
+            onClose={() => setCommandPalette(null)}
+          />
+        )}
 
         {newRequestPopover && (
           <NewRequestPopover
@@ -3034,7 +3213,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
             title={t('scriptTrust.workspaceTitle')}
             description={t('scriptTrust.workspaceDescription')}
             origin={workspace.rootPath}
-            entries={collections.collections.flatMap((collection) => scriptedRequests(collection, [collection.name]))}
+            entries={collections.collections.flatMap((collection) => scriptedItems(collection))}
             confirmLabel={t('scriptTrust.trustWorkspace')}
             declineLabel={t('scriptTrust.doNotTrust')}
             onConfirm={() => {
@@ -3049,6 +3228,23 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
           />
         )}
 
+        {scopeScriptsId !== null && (
+          <NodeSettings
+            collections={collections.collections}
+            nodeId={scopeScriptsId}
+            initialTab="scripts"
+            environmentVariables={activeEnvironmentVariables}
+            workspaceScriptTrust={scriptTrust.trust}
+            onRename={collections.rename}
+            onUpdateAuthentication={collections.updateAuthentication}
+            onUpdateVariables={collections.updateVariables}
+            onUpdateScripts={collections.updateScripts}
+            onTrustWorkspaceScripts={() => setScriptTrustReview({ kind: 'workspace' })}
+            onTrustCollectionScripts={(id) => setScriptTrustReview({ kind: 'collection', id })}
+            onClose={() => setScopeScriptsId(null)}
+          />
+        )}
+
         {scriptTrustReview?.kind === 'collection' && (() => {
           const collection = collections.collections.find((node) => node.id === scriptTrustReview.id)
           if (!collection) return null
@@ -3056,7 +3252,7 @@ export function RequestWorkbench({ workspace, onWorkspaceChange, onExitToStartSc
             <ScriptTrustDialog
               title={t('scriptTrust.collectionTitle', { name: collection.name })}
               description={t('scriptTrust.collectionDescription')}
-              entries={scriptedRequests(collection, [collection.name])}
+              entries={scriptedItems(collection)}
               confirmLabel={t('scriptTrust.trustCollection')}
               declineLabel={t('common.cancel')}
               onConfirm={() => {

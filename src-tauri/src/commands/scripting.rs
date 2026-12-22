@@ -1,28 +1,37 @@
 //! Adapt commands to plain script values, run off async workers, and accumulate environment/scoped writes, logs and tests (spec 0054).
 
+use std::collections::HashSet;
+use std::future::Future;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use alcy_app::RequestExecutor;
+use alcy_app::{
+    NodeRunHistory, RequestExecutor, resolve_request_variables, resolve_template_for_display,
+};
 use alcy_domain::{
     BodyEncoding, Collection, Endpoint, EnvironmentVariable, ExecutionError, HeaderEntry,
-    HttpMethod, Request, Response, ScopedVariableChange, VariableScope, VariableScopeKind,
-    apply_scoped_changes, record_scoped_change, variable_scopes,
+    HttpMethod, InheritedScripts, Request, Response, ScopedVariableChange, VariableScope,
+    VariableScopeKind, apply_scoped_changes, record_scoped_change, variable_scopes,
 };
 use alcy_script_packages::{
     PackageCache, PackageError, esm_sh_client, fetch_from_esm_sh, resolve_packages,
 };
 use alcy_scripting::{
-    ScriptError, ScriptGrpcRequest, ScriptGrpcResponse, ScriptHeader, ScriptInput, ScriptIteration,
-    ScriptOutput, ScriptPackages, ScriptPhase, ScriptRequest, ScriptResponse, ScriptVariable,
-    ScriptWebSocketRequest, ScriptWebSocketResponse, npm_requests, run_script,
+    NextRequest, ScriptError, ScriptGrpcRequest, ScriptGrpcResponse, ScriptHeader, ScriptInfo,
+    ScriptInput, ScriptIteration, ScriptOutput, ScriptPackages, ScriptPhase, ScriptRequest,
+    ScriptResponse, ScriptSegment, ScriptVariable, ScriptWebSocketRequest, ScriptWebSocketResponse,
+    npm_requests,
 };
 use serde::Serialize;
+use tokio::sync::oneshot;
 
 use crate::commands::environments::EnvironmentVariableDto;
-use crate::commands::execute_graphql_request::HeaderInput;
+use crate::commands::execute_graphql_request::{HeaderInput, cancellation_signal};
 use crate::commands::execute_rest_request::HttpMethodInput;
+use crate::commands::execution_registry::ExecutionRegistry;
 use crate::commands::protocol_dispatching_executor::ProtocolDispatchingExecutor;
+use crate::commands::script_host::{ScriptNetwork, run_segments, script_cookies};
+use crate::commands::variable_scopes::with_scoped_variables;
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -188,6 +197,10 @@ pub(crate) struct ScriptEffects {
     /// Ephemeral state between phases/requests in one run.
     pub(crate) local_variables: Vec<ScriptVariable>,
     pub(crate) runtime_variables: Vec<ScriptVariable>,
+    /// The pre-request script asked not to send the request.
+    pub(crate) skip_request: bool,
+    /// Last destination a script gave to a collection run.
+    pub(crate) next_request: Option<NextRequest>,
 }
 
 impl ScriptEffects {
@@ -199,7 +212,30 @@ impl ScriptEffects {
             .collect()
     }
 
+    /// `variables` with the ones scripts keep in memory on top, which also
+    /// resolve in the request being sent.
+    pub(crate) fn overlay(
+        &self,
+        mut variables: Vec<EnvironmentVariableDto>,
+    ) -> Vec<EnvironmentVariableDto> {
+        for variable in self.runtime_variables.iter().chain(&self.local_variables) {
+            match variables.iter_mut().find(|v| v.name == variable.name) {
+                Some(existing) => existing.value = variable.value.clone(),
+                None => variables.push(EnvironmentVariableDto {
+                    name: variable.name.clone(),
+                    value: variable.value.clone(),
+                    sensitive: false,
+                }),
+            }
+        }
+        variables
+    }
+
     fn record(&mut self, output: &ScriptOutput, scopes: &[VariableScope]) {
+        self.skip_request |= output.skip_request;
+        if output.next_request.is_some() {
+            self.next_request = output.next_request.clone();
+        }
         for change in scoped_changes_of(output, scopes) {
             record_scoped_change(&mut self.scoped_changes, change);
         }
@@ -373,15 +409,63 @@ async fn script_packages(source: &str) -> Result<ScriptPackages, PackageError> {
     .await
 }
 
+/// What the scripts of one send share, besides their own source.
+#[derive(Clone, Default)]
+pub(crate) struct ScriptRun<'a> {
+    pub inherited: InheritedScripts,
+    /// Name of the active environment, empty without one.
+    pub environment_name: String,
+    pub iteration: ScriptIteration,
+    /// True inside a collection run.
+    pub runner: bool,
+    /// Without it, `al.sendRequest` and cookies are refused.
+    pub network: Option<ScriptNetwork<'a>>,
+}
+
+impl ScriptRun<'_> {
+    fn info(&self) -> ScriptInfo {
+        ScriptInfo {
+            request_id: self.inherited.request_id.clone(),
+            request_name: self.inherited.path.last().cloned().unwrap_or_default(),
+            path: self.inherited.path.clone(),
+            environment_name: self.environment_name.clone(),
+            runner: self.runner,
+        }
+    }
+
+    fn cookies(&self, url: &str) -> Vec<ScriptVariable> {
+        self.network
+            .and_then(|network| network.cookies)
+            .map(|jar| script_cookies(jar, url))
+            .unwrap_or_default()
+    }
+}
+
+/// The segments with the names the interpreter shows in errors.
+pub(crate) fn labelled(segments: Vec<alcy_domain::ScriptSegment>) -> Vec<ScriptSegment> {
+    segments
+        .into_iter()
+        .map(|segment| ScriptSegment {
+            label: segment.label(),
+            source: segment.source,
+        })
+        .collect()
+}
+
 async fn run_blocking(
     phase: ScriptPhase,
-    source: String,
+    segments: Vec<ScriptSegment>,
     mut input: ScriptInput,
+    network: Option<ScriptNetwork<'_>>,
 ) -> Result<ScriptOutput, ScriptError> {
     // Packages are downloaded here, asynchronously and outside the
     // interpreter, which never touches the network.
+    let sources: Vec<&str> = segments
+        .iter()
+        .map(|segment| segment.source.as_str())
+        .collect();
     input.packages = Arc::new(
-        script_packages(&source)
+        script_packages(&sources.join("\n"))
             .await
             .map_err(|error| ScriptError {
                 phase,
@@ -389,50 +473,118 @@ async fn run_blocking(
                 line: None,
             })?,
     );
-    tauri::async_runtime::spawn_blocking(move || run_script(phase, &source, &input))
-        .await
-        .unwrap_or_else(|error| {
-            Err(ScriptError {
-                phase,
-                message: format!("falha ao executar o script: {error}"),
-                line: None,
-            })
+    run_segments(phase, segments, input, network).await
+}
+
+/// `url` with its variables, to find the cookies that go with it.
+fn resolved_url(
+    url: &str,
+    environment: &[EnvironmentVariableDto],
+    scopes: &[VariableScope],
+) -> String {
+    let variables: Vec<EnvironmentVariable> = with_scoped_variables(environment, scopes)
+        .into_iter()
+        .filter_map(|variable| EnvironmentVariable::new(variable.name, variable.value, false).ok())
+        .collect();
+    resolve_template_for_display(url, &variables)
+}
+
+/// The pre-request phase of an interactive send, which the request's cancel
+/// command also stops. A script that skips the request ends the send.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn pre_request_phase<E>(
+    registry: &ExecutionRegistry,
+    execution_id: &str,
+    run: &ScriptRun<'_>,
+    source: &str,
+    request: &mut ScriptedRequest,
+    environment: &mut Vec<EnvironmentVariableDto>,
+    scopes: &mut [VariableScope],
+    effects: &mut ScriptEffects,
+) -> Result<(), E>
+where
+    E: From<ScriptErrorOutput> + From<ExecutionError>,
+{
+    stoppable(
+        registry,
+        execution_id,
+        run_pre_request(run, source, request, environment, scopes, effects),
+    )
+    .await
+    .ok_or(ExecutionError::Cancelled)??;
+    if effects.skip_request {
+        return Err(ScriptErrorOutput {
+            phase: ScriptPhase::PreRequest.as_str().to_string(),
+            message: "requisição não enviada: o script chamou skipRequest".to_string(),
+        }
+        .into());
+    }
+    Ok(())
+}
+
+/// The post-response phase of an interactive send. Its failure, or its
+/// cancellation, does not discard the response.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn post_response_phase(
+    registry: &ExecutionRegistry,
+    execution_id: &str,
+    run: &ScriptRun<'_>,
+    source: &str,
+    request: &ScriptedRequest,
+    response: &Response,
+    environment: &[EnvironmentVariableDto],
+    scopes: &[VariableScope],
+    effects: &mut ScriptEffects,
+) -> Option<ScriptErrorOutput> {
+    stoppable(
+        registry,
+        execution_id,
+        run_post_response(run, source, request, response, environment, scopes, effects),
+    )
+    .await
+    .unwrap_or_else(|| {
+        Err(ScriptErrorOutput {
+            phase: ScriptPhase::PostResponse.as_str().to_string(),
+            message: ExecutionError::Cancelled.to_string(),
         })
+    })
+    .err()
+}
+
+/// `None` when the cancel command arrived before `work` finished.
+async fn stoppable<T>(
+    registry: &ExecutionRegistry,
+    execution_id: &str,
+    work: impl Future<Output = T>,
+) -> Option<T> {
+    let (sender, receiver) = oneshot::channel();
+    registry.register(execution_id.to_string(), sender);
+    let result = tokio::select! {
+        result = work => Some(result),
+        () = cancellation_signal(receiver) => None,
+    };
+    registry.remove(execution_id);
+    result
 }
 
 /// Run pre-request scripts, apply request/environment/scope edits, and accumulate effects.
 pub(crate) async fn run_pre_request(
+    run: &ScriptRun<'_>,
     source: &str,
     request: &mut ScriptedRequest,
     environment: &mut Vec<EnvironmentVariableDto>,
     scopes: &mut [VariableScope],
-    effects: &mut ScriptEffects,
-) -> Result<(), ScriptErrorOutput> {
-    run_pre_request_in(
-        source,
-        request,
-        environment,
-        scopes,
-        &ScriptIteration::default(),
-        effects,
-    )
-    .await
-}
-
-/// Run pre-request logic within a runner iteration.
-pub(crate) async fn run_pre_request_in(
-    source: &str,
-    request: &mut ScriptedRequest,
-    environment: &mut Vec<EnvironmentVariableDto>,
-    scopes: &mut [VariableScope],
-    iteration: &ScriptIteration,
     effects: &mut ScriptEffects,
 ) -> Result<(), ScriptErrorOutput> {
     effects.local_variables.clear();
-    if source.trim().is_empty() {
+    let segments = labelled(run.inherited.pre_request(source));
+    if segments.is_empty() {
         return Ok(());
     }
+    let cookies = run.cookies(&resolved_url(&request.url, environment, scopes));
     let input = ScriptInput {
+        info: run.info(),
+        cookies,
         request: ScriptRequest {
             grpc: request.grpc.clone(),
             websocket: request.websocket.clone(),
@@ -447,10 +599,10 @@ pub(crate) async fn run_pre_request_in(
         folder: script_folder_scope(scopes),
         local: effects.local_variables.clone(),
         runtime: effects.runtime_variables.clone(),
-        iteration: iteration.clone(),
+        iteration: run.iteration.clone(),
         packages: Default::default(),
     };
-    let output = run_blocking(ScriptPhase::PreRequest, source.to_string(), input).await?;
+    let output = run_blocking(ScriptPhase::PreRequest, segments, input, run.network).await?;
 
     request.grpc = output.request.grpc.clone();
     request.websocket = output.request.websocket.clone();
@@ -492,7 +644,7 @@ pub(crate) async fn run_pre_request_in(
     Ok(())
 }
 
-fn status_text(status: u16) -> &'static str {
+pub(crate) fn status_text(status: u16) -> &'static str {
     match status {
         101 => "Switching Protocols",
         200 => "OK",
@@ -518,6 +670,7 @@ fn status_text(status: u16) -> &'static str {
 
 /// Run post-response logic with read-only requests and accumulate effects.
 pub(crate) async fn run_post_response(
+    run: &ScriptRun<'_>,
     source: &str,
     request: &ScriptedRequest,
     response: &Response,
@@ -525,32 +678,19 @@ pub(crate) async fn run_post_response(
     scopes: &[VariableScope],
     effects: &mut ScriptEffects,
 ) -> Result<(), ScriptErrorOutput> {
-    run_post_response_in(
-        source,
-        request,
-        response,
-        environment,
-        scopes,
-        &ScriptIteration::default(),
-        effects,
-    )
-    .await
-}
-
-/// Run post-response logic within a runner iteration.
-pub(crate) async fn run_post_response_in(
-    source: &str,
-    request: &ScriptedRequest,
-    response: &Response,
-    environment: &[EnvironmentVariableDto],
-    scopes: &[VariableScope],
-    iteration: &ScriptIteration,
-    effects: &mut ScriptEffects,
-) -> Result<(), ScriptErrorOutput> {
-    if source.trim().is_empty() {
+    let segments = labelled(run.inherited.post_response(source));
+    if segments.is_empty() {
         return Ok(());
     }
+    let cookies = run.cookies(
+        &response
+            .final_url
+            .clone()
+            .unwrap_or_else(|| resolved_url(&request.url, environment, scopes)),
+    );
     let input = ScriptInput {
+        info: run.info(),
+        cookies,
         request: ScriptRequest {
             grpc: request.grpc.clone(),
             websocket: request.websocket.clone(),
@@ -610,10 +750,10 @@ pub(crate) async fn run_post_response_in(
         folder: script_folder_scope(scopes),
         local: effects.local_variables.clone(),
         runtime: effects.runtime_variables.clone(),
-        iteration: iteration.clone(),
+        iteration: run.iteration.clone(),
         packages: Default::default(),
     };
-    let output = run_blocking(ScriptPhase::PostResponse, source.to_string(), input).await?;
+    let output = run_blocking(ScriptPhase::PostResponse, segments, input, run.network).await?;
     effects.local_variables = output.local.clone();
     effects.runtime_variables = output.runtime.clone();
     effects.record(&output, scopes);
@@ -626,6 +766,7 @@ pub(crate) struct ScriptingExecutor<'a> {
     inner: ProtocolDispatchingExecutor<'a>,
     /// Collections provide saved-request collection/folder script scopes.
     collections: &'a [Collection],
+    environment_name: String,
     environment: Mutex<Vec<EnvironmentVariableDto>>,
     effects: Mutex<ScriptEffects>,
 }
@@ -639,9 +780,16 @@ impl<'a> ScriptingExecutor<'a> {
         Self {
             inner,
             collections,
+            environment_name: String::new(),
             environment: Mutex::new(environment),
             effects: Mutex::new(ScriptEffects::default()),
         }
+    }
+
+    /// Name of the active environment, for scripts that ask for it.
+    pub(crate) fn with_environment_name(mut self, name: String) -> Self {
+        self.environment_name = name;
+        self
     }
 
     /// Snapshot saved-request scopes with writes already accumulated in this run.
@@ -719,8 +867,23 @@ impl<'a> ScriptingExecutor<'a> {
         request_id: Option<&str>,
         request: &Request,
     ) -> Result<Response, ExecutionError> {
-        if request.pre_request_script.trim().is_empty()
-            && request.post_response_script.trim().is_empty()
+        let run = ScriptRun {
+            inherited: request.inherited_scripts.clone(),
+            environment_name: self.environment_name.clone(),
+            network: Some(ScriptNetwork {
+                rest: self.inner.rest,
+                cookies: None,
+            }),
+            ..ScriptRun::default()
+        };
+        if run
+            .inherited
+            .pre_request(&request.pre_request_script)
+            .is_empty()
+            && run
+                .inherited
+                .post_response(&request.post_response_script)
+                .is_empty()
         {
             return self.inner.execute(request).await;
         }
@@ -733,6 +896,7 @@ impl<'a> ScriptingExecutor<'a> {
         };
         let mut scripted = ScriptedRequest::from_request(request);
         run_pre_request(
+            &run,
             &request.pre_request_script,
             &mut scripted,
             &mut environment,
@@ -742,7 +906,27 @@ impl<'a> ScriptingExecutor<'a> {
         .await
         .map_err(script_failure)?;
 
-        let effective = scripted.apply_to(request)?;
+        if local.skip_request {
+            self.merge(local);
+            return Err(ExecutionError::Script(
+                "requisição não enviada: o script chamou skipRequest".to_string(),
+            ));
+        }
+
+        // The flow resolved the templates before the script; what it has just
+        // written fills the ones left.
+        let variables: Vec<EnvironmentVariable> = local
+            .overlay(with_scoped_variables(&environment, &scopes))
+            .into_iter()
+            .filter_map(|v| EnvironmentVariable::new(v.name, v.value, v.sensitive).ok())
+            .collect();
+        let effective = resolve_request_variables(
+            &scripted.apply_to(request)?,
+            &variables,
+            &NodeRunHistory::new(),
+            &HashSet::new(),
+        )
+        .map_err(|error| ExecutionError::InvalidRequest(error.to_string()))?;
 
         // Completed pre-scripts retain effects even when sending fails.
         let response = match self.inner.execute(&effective).await {
@@ -754,6 +938,7 @@ impl<'a> ScriptingExecutor<'a> {
         };
 
         run_post_response(
+            &run,
             &request.post_response_script,
             &scripted,
             &response,

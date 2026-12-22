@@ -297,7 +297,7 @@ function ResultRow({
       <span className="runner-result-main">
         <span className="runner-result-name">{step.name || t('runner.detail.missingRequest')}</span>
         <span className="runner-result-url">
-          {step.outcome === 'skipped' ? t('runner.results.notRun') : (step.errorMessage ?? step.resolvedUrl)}
+          {step.outcome === 'skipped' ? t(step.neverRan ? 'runner.results.notRun' : 'runner.results.skippedByScript') : (step.errorMessage ?? step.resolvedUrl)}
         </span>
       </span>
       <span className="runner-result-meta">
@@ -427,7 +427,7 @@ function StepDetail({
       : []),
   ]
 
-  if (step.outcome === 'skipped') {
+  if (step.neverRan) {
     return (
       <div className="runner-detail">
         {header}
@@ -439,6 +439,7 @@ function StepDetail({
   return (
     <div className="runner-detail">
       {header}
+      {step.outcome === 'skipped' && <p className="runner-muted">{t('runner.detail.skippedByScript')}</p>}
 
       <dl className="runner-summary runner-summary-items runner-detail-facts">
         {facts.map((fact) => (

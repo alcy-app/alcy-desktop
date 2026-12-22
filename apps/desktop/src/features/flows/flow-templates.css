@@ -48,8 +48,8 @@
   box-shadow: 0 0 0 1px var(--accent);
 }
 
-.flow-template-card:has(.flow-template-card-select:focus-visible) {
-  outline: 2px solid var(--accent);
+.flow-template-card:has(.flow-template-card-select:focus-visible:not(:where([data-quiet-focus]))) {
+  outline: var(--focus-ring);
   outline-offset: 2px;
 }
 

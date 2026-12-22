@@ -2,8 +2,8 @@
 .ui-textarea,
 .ui-select {
   width: 100%;
-  background: var(--bg);
-  border: 1px solid var(--border);
+  background: var(--control-bg);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-md);
   padding: var(--space-1) var(--space-2);
   color: var(--text);
@@ -12,7 +12,7 @@
   min-height: var(--control-height-md);
   transition:
     border-color var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out);
+    box-shadow var(--duration-fast) var(--ease-out);
 }
 
 .ui-input::placeholder,
@@ -23,14 +23,16 @@
 .ui-input:hover:not(:disabled),
 .ui-textarea:hover:not(:disabled),
 .ui-select:hover:not(:disabled) {
-  border-color: var(--border-strong);
+  border-color: var(--control-border-hover);
 }
 
 /* Repeat :not(:disabled) so focus wins over the more specific hover rule (0,3,0 vs 0,2,0) while the pointer remains over the field. */
 .ui-input:focus:not(:disabled),
 .ui-textarea:focus:not(:disabled),
 .ui-select:focus:not(:disabled) {
-  border-color: var(--accent-strong);
+  border-color: var(--focus);
+  /* Containers that draw the outline themselves set --field-halo. */
+  box-shadow: var(--field-halo, var(--focus-halo));
 }
 
 .ui-input:focus-visible,
@@ -42,7 +44,7 @@
 .ui-input:disabled,
 .ui-textarea:disabled,
 .ui-select:disabled {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
   cursor: default;
 }
 

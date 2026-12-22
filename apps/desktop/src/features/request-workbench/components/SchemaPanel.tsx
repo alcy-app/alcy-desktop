@@ -5,7 +5,7 @@ import { Badge } from '../../../shared/ui/Badge'
 import { Button } from '../../../shared/ui/Button'
 import { EmptyState } from '../../../shared/ui/EmptyState'
 import { Input } from '../../../shared/ui/Input'
-import { Spinner } from '../../../shared/ui/icons'
+import { Skeleton } from '../../../shared/ui/Skeleton'
 import { describeSchemaError, schemaErrorDetail } from '../schema-error-messages'
 import { FailureMessage } from './FailureMessage'
 import type { SchemaLoadState } from '../request-workbench.types'
@@ -154,10 +154,7 @@ export function SchemaPanel({ schema, onLoad, onCancel }: SchemaPanelProps) {
   if (schema.status === 'loading') {
     return (
       <div className="rw-panel schema-panel">
-        <p className="rw-status-message rw-status-message--row">
-          <Spinner size={12} />
-          {t('schema.loading')}
-        </p>
+        <Skeleton label={t('schema.loading')} rows={[38, 62, 51, 70, 44, 57]} />
         <button type="button" className="rw-link-button" onClick={onCancel}>
           {t('common.cancel')}
         </button>

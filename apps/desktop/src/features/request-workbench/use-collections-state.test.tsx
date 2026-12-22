@@ -102,6 +102,42 @@ describe('useCollectionsState — rótulos', () => {
   })
 })
 
+describe('useCollectionsState — scripts of collections and folders', () => {
+  beforeEach(() => {
+    listCollections.mockReset()
+    saveCollections.mockReset().mockResolvedValue({ ok: true })
+  })
+
+  it('keeps them when something else is saved, edits them, and adds no field without scripts', async () => {
+    const folder = (id: string, scripts = {}) => ({ id, name: id, folders: [], requests: [], authentication: { type: 'inherit' }, variables: [], ...scripts })
+    listCollections.mockResolvedValue({
+      ok: true,
+      value: [
+        {
+          ...folder('c1', { preRequestScript: 'pre()', postScriptOrder: 'innerFirst' }),
+          folders: [folder('f1', { preRequestScript: '', postResponseScript: 'post()' }), folder('f2', { preRequestScript: '', postResponseScript: '' })],
+        },
+      ],
+    })
+    const { result } = renderHook(() => useCollectionsState('/workspace', vi.fn()), { wrapper })
+    await waitFor(() => expect(result.current.loaded).toBe(true))
+
+    act(() => result.current.rename('f2', 'Renamed'))
+    await waitFor(() => expect(saveCollections).toHaveBeenCalledTimes(1))
+    const saved = saveCollections.mock.calls[0][1][0]
+    expect(saved).toMatchObject({ preRequestScript: 'pre()', postScriptOrder: 'innerFirst' })
+    expect(saved.folders[0].postResponseScript).toBe('post()')
+    expect(saved.folders[1]).not.toHaveProperty('preRequestScript')
+
+    act(() => result.current.updateScripts('c1', { preRequestScript: '', postResponseScript: 'after()', postScriptOrder: '' }))
+    await waitFor(() => expect(saveCollections).toHaveBeenCalledTimes(2))
+    const edited = saveCollections.mock.calls[1][1][0]
+    expect(edited.postResponseScript).toBe('after()')
+    expect(edited).not.toHaveProperty('preRequestScript')
+    expect(edited).not.toHaveProperty('postScriptOrder')
+  })
+})
+
 describe('useCollectionsState — folder export', () => {
   it('exports only the selected subtree and deduplicates descendants in batch export', async () => {
     const nested = { id: 'f2', name: 'Nested', folders: [], requests: [], variables: [], authentication: { type: 'inherit' } }

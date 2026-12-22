@@ -1,0 +1,140 @@
+/* Option list shared by Select and OptionSelect, in a portal placed by useSelectPopup. */
+.ui-select-popup {
+  position: fixed;
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  max-width: min(420px, calc(100vw - 16px));
+  overflow: hidden;
+  background: var(--surface-overlay);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  color: var(--text);
+  font-size: var(--font-size-md);
+  animation: ui-select-popup-in var(--duration-fast) var(--ease-out);
+}
+
+.ui-select-popup--static {
+  animation: none;
+}
+
+.ui-select-popup-query {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: var(--space-2);
+  min-height: var(--control-height-md);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-heading);
+  white-space: pre;
+}
+
+.ui-select-popup-query > svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.ui-select-popup-list {
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.ui-select-popup-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  min-height: var(--control-height-sm);
+  padding: 4px var(--space-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+/* Group heading, drawn above the first option of each group. */
+.ui-select-popup-option[data-group]::before {
+  content: attr(data-group);
+  /* Makes up for the negative margins: any space left on this line would pull
+     the option's label, which shrinks to nothing, up into it. */
+  flex: 0 0 calc(100% + var(--space-2) * 2);
+  margin: -4px calc(var(--space-2) * -1) 4px;
+  padding: 6px var(--space-2) 2px;
+  background: var(--surface-overlay);
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.ui-select-popup-option[data-active] {
+  background: var(--control-hover-bg);
+  color: var(--text-heading);
+}
+
+.ui-select-popup-option[aria-selected='true'] {
+  color: var(--accent-strong);
+  font-weight: var(--font-weight-medium);
+}
+
+.ui-select-popup-option[aria-disabled] {
+  color: var(--text-muted);
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+.ui-select-popup-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-select-popup-option > svg {
+  flex-shrink: 0;
+}
+
+.ui-select-popup-empty {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* Method lists keep the color the method has everywhere else. */
+.ui-select-popup-option[data-method] .ui-select-popup-label {
+  font-weight: var(--font-weight-semibold);
+}
+
+.ui-select-popup-option[data-method='get'] .ui-select-popup-label {
+  color: var(--method-get);
+}
+
+.ui-select-popup-option[data-method='post'] .ui-select-popup-label {
+  color: var(--method-post);
+}
+
+.ui-select-popup-option[data-method='put'] .ui-select-popup-label {
+  color: var(--method-put);
+}
+
+.ui-select-popup-option[data-method='patch'] .ui-select-popup-label {
+  color: var(--method-patch);
+}
+
+.ui-select-popup-option[data-method='delete'] .ui-select-popup-label {
+  color: var(--method-delete);
+}
+
+/* Movement starts where the trigger is, so the list reads as coming out of it. */
+@keyframes ui-select-popup-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}

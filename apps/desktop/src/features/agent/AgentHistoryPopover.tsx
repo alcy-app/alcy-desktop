@@ -4,6 +4,7 @@ import { useLanguage } from '../../shared/i18n/use-language'
 import { IconButton } from '../../shared/ui/IconButton'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { ClockIcon, SearchIcon, Spinner, TrashIcon } from '../../shared/ui/icons'
+import { useExitMotionRef } from '../../shared/ui/motion/exit-motion'
 import { agentErrorMessage } from './use-agent-session'
 
 interface AgentHistoryPopoverProps {
@@ -23,6 +24,7 @@ export function AgentHistoryPopover({ rootPath, activeSessionId, onOpen, onDelet
   const [query, setQuery] = useState('')
   const [sessions, setSessions] = useState<Sessions>({ status: 'loading' })
   const rootRef = useRef<HTMLDivElement>(null)
+  const exitRef = useExitMotionRef(rootRef)
 
   useEffect(() => {
     let cancelled = false
@@ -72,7 +74,7 @@ export function AgentHistoryPopover({ rootPath, activeSessionId, onOpen, onDelet
 
   return (
     <div
-      ref={rootRef}
+      ref={exitRef}
       className="agent-history"
       role="dialog"
       aria-label={t('agent.history.title')}

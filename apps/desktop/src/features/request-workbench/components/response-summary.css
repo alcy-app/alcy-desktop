@@ -1,0 +1,217 @@
+/* Status, time, size and connection of the displayed response. */
+.rw-response-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.rw-response-summary--error {
+  color: var(--error);
+}
+
+.rw-response-status {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  min-height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-sm);
+  background: var(--control-active-bg);
+  color: var(--text-muted);
+  font-weight: var(--font-weight-semibold);
+}
+
+.rw-response-status--success {
+  background: var(--success-soft);
+  color: var(--success-on-soft);
+}
+
+.rw-response-status--redirect {
+  background: var(--info-soft);
+  color: var(--info-on-soft);
+}
+
+.rw-response-status--neutral {
+  color: var(--text);
+}
+
+.rw-response-status--warning {
+  background: var(--warning-soft);
+  color: var(--warning-on-soft);
+}
+
+.rw-response-status--error {
+  background: var(--error-soft);
+  color: var(--error-on-soft);
+}
+
+.rw-response-metric {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Connection globe in the response summary (ResponseNetworkBadge). */
+.rw-network-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.rw-network-badge:hover,
+.rw-network-badge:focus-visible {
+  background: var(--control-hover-bg);
+  color: var(--text);
+}
+
+.rw-network-badge--warning,
+.rw-network-badge--warning:hover,
+.rw-network-badge--warning:focus-visible {
+  background: var(--warning-soft);
+  color: var(--warning-on-soft);
+}
+
+/* Same surface as .ui-tooltip; non-interactive. */
+.rw-network-card {
+  position: fixed;
+  z-index: var(--z-drag-preview);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 280px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-overlay);
+  box-shadow: var(--shadow-md);
+  color: var(--text);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+  pointer-events: none;
+  animation: ui-tooltip-in var(--duration-fast) var(--ease-out);
+}
+
+.rw-network-card-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--warning-on-soft);
+}
+
+.rw-network-card-warning svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.rw-network-card-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+
+.rw-network-card-list dt {
+  color: var(--text-muted);
+}
+
+.rw-network-card-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Total time over a bar split between the first byte and the download. */
+.rw-response-timing {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  min-height: 20px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: default;
+}
+
+.rw-response-timing:hover,
+.rw-response-timing:focus-visible {
+  background: var(--control-hover-bg);
+}
+
+.rw-response-timing-bar {
+  display: flex;
+  gap: 1px;
+  width: 56px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+}
+
+.rw-response-timing-bar > span {
+  flex-basis: 0;
+  min-width: 1px;
+}
+
+/* Same colors as the phases in the HAR recorder. */
+.rw-response-timing-wait {
+  background: var(--label-green);
+}
+
+.rw-response-timing-download {
+  background: var(--label-blue);
+}
+
+.rw-response-timing-list dd {
+  text-align: right;
+}
+
+.rw-response-timing-list dt::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: var(--radius-xs);
+}
+
+.rw-response-timing-list dt[data-part='wait']::before {
+  background: var(--label-green);
+}
+
+.rw-response-timing-list dt[data-part='download']::before {
+  background: var(--label-blue);
+}
+
+.rw-response-timing-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.rw-response-idle-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}

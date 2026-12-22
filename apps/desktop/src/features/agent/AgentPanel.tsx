@@ -3,7 +3,7 @@ import { useLanguage } from '../../shared/i18n/use-language'
 import { Button } from '../../shared/ui/Button'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { IconButton } from '../../shared/ui/IconButton'
-import { ClockIcon, CloseIcon, GearIcon, PlusIcon, SparkleIcon, Spinner } from '../../shared/ui/icons'
+import { ClockIcon, CloseIcon, DetachPanelIcon, DockPanelIcon, GearIcon, PlusIcon, RobotIcon, Spinner } from '../../shared/ui/icons'
 import type { WorkbenchAgentHost } from './agent-host'
 import { AgentComposer } from './AgentComposer'
 import { AgentHistoryPopover } from './AgentHistoryPopover'
@@ -25,12 +25,16 @@ interface AgentPanelProps {
   settingsOpen: boolean
   onOpenSettings: () => void
   onClose: () => void
-  /** Pressing the header (outside its buttons) starts moving the panel to another side. */
+  /** The panel is detached, floating over the window. */
+  floating?: boolean
+  /** Detaches the panel, or docks it back. */
+  onToggleFloating?: () => void
+  /** Pressing the header (outside its buttons) starts moving the panel. */
   onHeaderPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void
 }
 
-/** Chat with the agent, docked beside or below the main area of the workbench (ADR 0064, spec 0143). */
-export function AgentPanel({ rootPath, host, settingsOpen, onOpenSettings, onClose, onHeaderPointerDown }: AgentPanelProps) {
+/** Chat with the agent, docked around the main area of the workbench or floating over it (ADR 0064, specs 0143 and 0173). */
+export function AgentPanel({ rootPath, host, settingsOpen, onOpenSettings, onClose, floating = false, onToggleFloating, onHeaderPointerDown }: AgentPanelProps) {
   const { t } = useLanguage()
   const { state, reload, setActiveProvider } = useAgentSettings()
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -70,7 +74,7 @@ export function AgentPanel({ rootPath, host, settingsOpen, onOpenSettings, onClo
     <>
       {providers.length > 0 && (
         <AgentPillPicker
-          options={providers.map((candidate) => ({ id: candidate.id, label: `${candidate.label} · ${candidate.model}`, icon: <SparkleIcon size={12} /> }))}
+          options={providers.map((candidate) => ({ id: candidate.id, label: `${candidate.label} · ${candidate.model}`, icon: <RobotIcon size={12} /> }))}
           selectedId={provider?.id ?? null}
           triggerLabel={provider?.label ?? t('agent.chooseProvider')}
           ariaLabel={t('agent.providerAria')}
@@ -86,7 +90,7 @@ export function AgentPanel({ rootPath, host, settingsOpen, onOpenSettings, onClo
 
   return (
     <aside className="agent-panel" aria-label={t('agent.title')}>
-      <header className={`agent-panel-header${onHeaderPointerDown ? ' agent-panel-header--draggable' : ''}`} onPointerDown={onHeaderPointerDown}>
+      <header className={`agent-panel-header${onHeaderPointerDown ? ' panel-drag-header' : ''}`} onPointerDown={onHeaderPointerDown}>
         <h2 className="agent-panel-title" title={session.title ?? undefined}>
           {session.title ?? t('agent.newChat')}
         </h2>
@@ -101,6 +105,13 @@ export function AgentPanel({ rootPath, host, settingsOpen, onOpenSettings, onClo
             onClick={() => setHistoryOpen((open) => !open)}
           />
           <IconButton icon={<GearIcon size={13} />} label={t('agent.settings')} onClick={onOpenSettings} />
+          {onToggleFloating && (
+            <IconButton
+              icon={floating ? <DockPanelIcon size={13} /> : <DetachPanelIcon size={13} />}
+              label={floating ? t('panelDock.attach') : t('panelDock.detach')}
+              onClick={onToggleFloating}
+            />
+          )}
           <IconButton icon={<CloseIcon size={13} />} label={t('agent.close')} onClick={onClose} />
         </div>
         {historyOpen && (
@@ -126,7 +137,7 @@ export function AgentPanel({ rootPath, host, settingsOpen, onOpenSettings, onClo
       ) : provider === null ? (
         <div className="agent-panel-placeholder agent-panel-setup">
           <EmptyState
-            icon={<SparkleIcon size={20} />}
+            icon={<RobotIcon size={20} />}
             title={t('agent.setup.title')}
             description={state.status === 'error' ? state.message : providers.length > 0 ? t('agent.setup.choose') : t('agent.setup.description')}
             action={providers.length === 0 && <Button onClick={onOpenSettings}>{t('agent.setup.action')}</Button>}
@@ -134,7 +145,7 @@ export function AgentPanel({ rootPath, host, settingsOpen, onOpenSettings, onClo
         </div>
       ) : session.items.length === 0 ? (
         <div className="agent-panel-placeholder agent-panel-welcome">
-          <EmptyState icon={<SparkleIcon size={20} />} title={t('agent.empty.title')} description={t('agent.empty.description')} />
+          <EmptyState icon={<RobotIcon size={20} />} title={t('agent.empty.title')} description={t('agent.empty.description')} />
           <div className="agent-suggestions" aria-label={t('agent.suggestions.aria')}>
             {(['create', 'explain', 'auth'] as const).map((suggestion) => (
               <Button key={suggestion} variant="ghost" className="agent-suggestion" onClick={() => {

@@ -33,6 +33,8 @@ pub enum RecordedStepOutcome {
     Failed,
     Error,
     Cancelled,
+    /// Not sent because a script asked so; does not count as a failure.
+    Skipped,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -153,11 +155,12 @@ impl CollectionRunRecord {
     pub fn status(&self) -> CollectionRunStatus {
         if self.cancelled {
             CollectionRunStatus::Cancelled
-        } else if self
-            .steps
-            .iter()
-            .any(|step| step.outcome != RecordedStepOutcome::Passed)
-        {
+        } else if self.steps.iter().any(|step| {
+            !matches!(
+                step.outcome,
+                RecordedStepOutcome::Passed | RecordedStepOutcome::Skipped
+            )
+        }) {
             CollectionRunStatus::Failed
         } else {
             CollectionRunStatus::Completed

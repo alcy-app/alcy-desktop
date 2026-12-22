@@ -1,0 +1,433 @@
+/* Review of an import: items on the left, what the selected one brings on the right. */
+.import-modal--split {
+  width: min(1120px, calc(100vw - 32px));
+  height: calc(92vh - 32px);
+}
+
+.import-review {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.import-review-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--space-4);
+  min-height: 0;
+}
+
+.import-review-body--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.import-review-items {
+  min-height: 0;
+  padding-right: var(--space-2);
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+
+.import-review-item,
+.import-scripts-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.import-review-item {
+  padding: var(--space-2);
+}
+
+.import-review-item:hover,
+.import-scripts-row:hover {
+  background: var(--control-hover-bg);
+}
+
+.import-review-item[aria-current='true'],
+.import-scripts-row[aria-current='true'] {
+  background: var(--accent-softer);
+  color: var(--text-heading);
+}
+
+.import-review-item-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.import-review-item-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.import-review-item-text strong {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.import-review-item-text small {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.import-review-item-ok {
+  display: inline-flex;
+  color: var(--success);
+}
+
+.import-review-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 0;
+}
+
+.import-review-details-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.import-review-details-header > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.import-review-details-header h3 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-heading);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.import-review-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.import-review-panel--scroll {
+  padding-right: 2px;
+  overflow-y: auto;
+}
+
+.import-review-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.import-review-check {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.import-review-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+.import-review-notice svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warning);
+}
+
+.import-review-facts {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.import-review-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+}
+
+.import-review-facts > div + div {
+  border-left: 1px solid var(--border-subtle);
+}
+
+.import-review-facts dt {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.import-review-facts dd {
+  margin: 0;
+  color: var(--text-heading);
+  font-size: var(--font-size-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.import-review-actions {
+  flex-shrink: 0;
+  align-items: center;
+  margin-top: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.import-review-blocked {
+  margin-right: auto;
+  color: var(--error);
+  font-size: var(--font-size-sm);
+}
+
+/* What did not come over as it was. */
+.import-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.import-notes-clear {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.import-notes-clear svg {
+  color: var(--success);
+}
+
+.import-notes-group-header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--text-heading);
+  font-size: var(--font-size-sm);
+}
+
+.import-notes-group ul {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import-notes-group li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 3px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--font-size-sm);
+}
+
+.import-notes-path {
+  min-width: 0;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.import-notes-group code {
+  margin-left: auto;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.import-notes-more {
+  margin-top: var(--space-1);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.import-notes-more:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Scripts: how each one was converted. */
+.import-scripts {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.import-scripts > * {
+  flex-shrink: 0;
+}
+
+.import-scripts-trust {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+  font-size: var(--font-size-sm);
+}
+
+.import-scripts-trust > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warning);
+}
+
+.import-scripts-trust > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.import-scripts-trust p {
+  margin: 0;
+}
+
+.import-scripts-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.import-scripts-list {
+  max-height: 30%;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.import-scripts-row {
+  min-height: 32px;
+  padding: 4px var(--space-2);
+  border-radius: 0;
+  font-size: var(--font-size-sm);
+}
+
+.import-scripts-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.import-scripts-meta {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.import-scripts-code {
+  display: flex;
+  flex: 1 0 180px;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+.import-scripts-notes {
+  max-height: 72px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  font-size: var(--font-size-sm);
+  list-style: none;
+}
+
+.import-scripts-notes span {
+  margin-right: var(--space-2);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.import-scripts-panes {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+.import-scripts-panes--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.import-scripts-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.import-scripts-pane h4 {
+  flex: none;
+  margin: 0;
+  padding: 4px var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+/* The variables list takes the height the panel leaves. */
+.import-review-panel > .import-variables {
+  flex: 1;
+  min-height: 0;
+  margin-top: 0;
+}
+
+.import-review-panel .import-variables-list {
+  flex: 1;
+  max-height: none;
+  min-height: 0;
+}
+
+.import-notes-modal-body {
+  max-height: 60vh;
+  overflow-y: auto;
+}

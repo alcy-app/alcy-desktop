@@ -27,12 +27,12 @@
   --xy-background-pattern-color: var(--border-strong);
   --xy-edge-stroke: var(--text-muted);
   --xy-edge-stroke-width: 1.5;
-  --xy-edge-stroke-selected: var(--accent-strong);
-  --xy-connectionline-stroke: var(--accent-strong);
-  --xy-handle-background-color: var(--accent);
+  --xy-edge-stroke-selected: var(--focus);
+  --xy-connectionline-stroke: var(--focus);
+  --xy-handle-background-color: var(--focus);
   --xy-handle-border-color: var(--surface-raised);
-  --xy-selection-background-color: var(--accent-softer);
-  --xy-selection-border: 1px dashed var(--accent);
+  --xy-selection-background-color: var(--focus-soft);
+  --xy-selection-border: 1px dashed var(--focus);
   --xy-controls-button-background-color: var(--surface-raised);
   --xy-controls-button-background-color-hover: var(--surface-overlay);
   --xy-controls-button-color: var(--text-muted);
@@ -344,9 +344,9 @@
 }
 
 .flow-node--active {
-  border-color: var(--node-tone, var(--accent-strong));
+  border-color: var(--node-tone, var(--info));
   box-shadow:
-    0 0 0 3px color-mix(in srgb, var(--node-tone, var(--accent-strong)) 28%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--node-tone, var(--info)) 28%, transparent),
     var(--shadow-md);
 }
 
@@ -368,7 +368,7 @@
    no zoom. `prefers-reduced-motion` já neutraliza a animação (index.css). */
 .flow-node--active,
 .flow-node--visited {
-  background-image: linear-gradient(90deg, transparent 0%, var(--accent-soft) 50%, transparent 100%);
+  background-image: linear-gradient(90deg, transparent 0%, var(--info-soft) 50%, transparent 100%);
   background-repeat: no-repeat;
   background-size: 60% 100%;
   background-position: 250% 0;
@@ -557,24 +557,43 @@
 }
 
 .flow-node-method--get {
-  --method-color: var(--success);
+  --method-color: var(--method-get);
 }
 
 .flow-node-method--post {
-  --method-color: var(--warning);
+  --method-color: var(--method-post);
+}
+
+.flow-node-method--put {
+  --method-color: var(--method-put);
+}
+
+.flow-node-method--patch {
+  --method-color: var(--method-patch);
 }
 
 .flow-node-method--delete {
-  --method-color: var(--error);
+  --method-color: var(--method-delete);
+}
+
+.flow-node-method--head {
+  --method-color: var(--method-head);
+}
+
+.flow-node-method--options {
+  --method-color: var(--method-options);
 }
 
 .flow-node-method--graphql {
-  --method-color: var(--accent-strong);
+  --method-color: var(--protocol-graphql);
 }
 
-.flow-node-method--grpc,
 .flow-node-method--websocket {
-  --method-color: var(--info);
+  --method-color: var(--protocol-websocket);
+}
+
+.flow-node-method--grpc {
+  --method-color: var(--protocol-grpc);
 }
 
 .flow-node-url {
@@ -605,7 +624,7 @@
 }
 
 .flow-url-variable {
-  color: var(--accent);
+  color: var(--variable);
 }
 
 .flow-node-cta {
@@ -827,7 +846,6 @@ div.flow-note-text {
 
 .flow-canvas-experimental-badge {
   pointer-events: none;
-  text-transform: uppercase;
 }
 
 .flow-add-menu-button {
@@ -883,8 +901,6 @@ div.flow-note-text {
   padding: 0 var(--space-1);
   color: var(--text-muted);
   font-size: var(--font-size-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .flow-block-palette-item {
@@ -997,7 +1013,7 @@ div.flow-note-text {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--font-size-sm);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 /* Painel inspetor de node (NodeInspectorPanel) — ancorado na borda direita do canvas. */
@@ -1069,8 +1085,6 @@ div.flow-note-text {
 .flow-inspector-field-label {
   color: var(--text-muted);
   font-size: var(--font-size-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .flow-inspector-request-summary {
@@ -1136,8 +1150,6 @@ div.flow-note-text {
   margin: 0;
   color: var(--text-muted);
   font-size: var(--font-size-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .flow-inspector-variable-row {
@@ -1159,7 +1171,7 @@ div.flow-note-text {
 }
 
 .flow-inspector-variable-reference {
-  color: var(--accent-strong);
+  color: var(--variable);
   font-family: var(--font-mono);
   font-size: var(--font-size-sm);
 }
@@ -1217,13 +1229,13 @@ div.flow-note-text {
 }
 
 .flow-edge-delete:hover {
-  background: var(--error);
+  background: var(--error-solid);
   border-color: var(--error);
 }
 
 .flow-edge-delete:hover::before,
 .flow-edge-delete:hover::after {
-  background: var(--on-accent);
+  background: var(--on-status);
 }
 
 /* Rótulo do ramo ("Verdadeiro"/"Falso"/"Sucesso"/"Falha"/"Loop"/"Fim") numa
@@ -1303,7 +1315,7 @@ div.flow-note-text {
    em trânsito sobrescreve a percorrida. */
 .flow-edge-glow {
   fill: none;
-  stroke: var(--accent-strong);
+  stroke: var(--info);
   stroke-width: 9px;
   stroke-linecap: round;
   opacity: 0.3;
@@ -1312,7 +1324,7 @@ div.flow-note-text {
 
 .flow-edge-comet {
   fill: none;
-  stroke: var(--accent-strong);
+  stroke: var(--info);
   stroke-width: 3.5px;
   stroke-linecap: round;
   stroke-dasharray: 14 200;
@@ -1336,12 +1348,12 @@ div.flow-note-text {
 }
 
 .react-flow__edge-path.flow-edge--traversed {
-  stroke: var(--accent-strong);
+  stroke: var(--info);
   stroke-width: 2.5px;
 }
 
 .react-flow__edge-path.flow-edge--active {
-  stroke: var(--accent-strong);
+  stroke: var(--info);
   stroke-width: 2.5px;
   stroke-dasharray: 6 6;
   animation: flow-edge-flow 0.6s linear infinite;

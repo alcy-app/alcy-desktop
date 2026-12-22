@@ -69,6 +69,9 @@ export interface FolderDto {
   authentication: AuthenticationInput
   /** Ausente em DTOs antigos. */
   variables?: ScopedVariableDto[]
+  /** Scripts the requests inside inherit (ADR 0085). */
+  preRequestScript?: string
+  postResponseScript?: string
 }
 
 /** Paleta fixa de cores de rótulo (ADR 0060), legível nos temas claro e escuro. */
@@ -80,6 +83,9 @@ export interface CollectionLabelDto {
   color: LabelColor
 }
 
+/** Order of the inherited post-response scripts: `''` runs collection, folders, request; `innerFirst` the reverse. */
+export type PostScriptOrder = '' | 'innerFirst'
+
 export interface CollectionDto {
   id: string
   name: string
@@ -88,6 +94,10 @@ export interface CollectionDto {
   authentication: AuthenticationInput
   /** Ausente em DTOs antigos. */
   variables?: ScopedVariableDto[]
+  /** Scripts the requests inside inherit (ADR 0085). */
+  preRequestScript?: string
+  postResponseScript?: string
+  postScriptOrder?: PostScriptOrder
   /** Ausente em DTOs antigos e em collections sem rótulos. */
   labels?: CollectionLabelDto[]
   /** Imported without trusting its scripts (spec 0162). A save keeps the value on disk; only

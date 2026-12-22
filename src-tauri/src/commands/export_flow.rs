@@ -3,8 +3,9 @@ use std::path::{Path, PathBuf};
 use alcy_app::{FlowExportContext, FlowExportRequest, PreparedFlowExport, prepare_flow_export};
 use alcy_domain::{
     EnvironmentVariable, FlowNodeKind, effective_authentication, find_saved_request,
-    merge_variables, variable_scopes,
+    inherited_scripts, merge_variables, variable_scopes,
 };
+use alcy_scripting::join_segments;
 use alcy_storage::{CollectionsStore, LocalSecrets};
 use serde::{Deserialize, Serialize};
 
@@ -14,6 +15,7 @@ use super::flows::{FlowInput, FlowsError, flow_from_input, flow_to_dto};
 use super::save_dialog::{
     SaveFilter, SaveOutcome, choose_save_path, record_saved_export, safe_file_name,
 };
+use super::scripting::labelled;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -87,6 +89,15 @@ fn prepare(
         {
             let mut saved = saved.clone();
             saved.request.authentication = effective_authentication(&collections, request_id);
+            // The file has no collection to inherit from: the request carries
+            // the whole chain.
+            let inherited = inherited_scripts(&collections, request_id);
+            saved.request.pre_request_script = join_segments(&labelled(
+                inherited.pre_request(&saved.request.pre_request_script),
+            ));
+            saved.request.post_response_script = join_segments(&labelled(
+                inherited.post_response(&saved.request.post_response_script),
+            ));
             context.requests.insert(
                 request_id.clone(),
                 FlowExportRequest {

@@ -6,8 +6,8 @@ use alcy_app::{
 use alcy_domain::{
     Authentication, BodyPayload, Endpoint, EndpointError, EnvironmentVariable,
     EnvironmentVariableError, ExecutionError, FormDataField, FormDataFieldValue, HeaderEntry,
-    HeaderError, HttpMethod, ProtocolId, RawBodyLanguage, Request, RequestDocument, RouteParameter,
-    UrlEncodedField, strip_json_comments,
+    HeaderError, HttpMethod, InheritedScripts, ProtocolId, RawBodyLanguage, Request,
+    RequestDocument, RouteParameter, UrlEncodedField, strip_json_comments,
 };
 use alcy_rest::ReqwestRestExecutor;
 use serde::{Deserialize, Serialize};
@@ -25,10 +25,12 @@ use crate::commands::execution_registry::ExecutionRegistry;
 use crate::commands::failure_cause::{InvalidRequestCause, NetworkCauseOutput};
 use crate::commands::general_settings::{HistoryPreferences, HistoryPreferencesState};
 use crate::commands::response_body_cache::ResponseBodyCache;
-use crate::commands::script_trust::{ScriptsSkippedOutput, withhold_untrusted_send_scripts};
+use crate::commands::script_host::ScriptNetwork;
+use crate::commands::script_trust::{ScriptsSkippedOutput, prepare_send_scripts};
 use crate::commands::scripting::{
     EnvironmentChangeOutput, ExecutionFailure, ScopedChangeOutput, ScriptEffects,
-    ScriptErrorOutput, ScriptTestOutput, ScriptedRequest, run_post_response, run_pre_request,
+    ScriptErrorOutput, ScriptRun, ScriptTestOutput, ScriptedRequest, post_response_phase,
+    pre_request_phase,
 };
 use crate::commands::session_cookies::SessionCookies;
 use crate::commands::usage_events::{request_answered, request_failed};
@@ -223,6 +225,12 @@ pub struct ExecuteRestRequestInput {
     pub pre_request_script: String,
     #[serde(default)]
     pub post_response_script: String,
+    /// Filled by the command from the saved collection, never by the caller.
+    #[serde(skip)]
+    pub inherited_scripts: InheritedScripts,
+    /// Name of the active environment, for scripts that ask for it.
+    #[serde(default)]
+    pub environment_name: String,
     /// One-shot unlimited resend; absence preserves response size limits.
     #[serde(default)]
     pub ignore_response_size_limit: bool,
@@ -637,7 +645,7 @@ pub async fn execute_rest_request(
         &secrets,
     )
     .await;
-    let scripts_skipped = withhold_untrusted_send_scripts(
+    let (inherited_scripts, scripts_skipped) = prepare_send_scripts(
         &script_trust,
         &secrets,
         &input.root_path,
@@ -646,6 +654,7 @@ pub async fn execute_rest_request(
         &mut input.post_response_script,
     )
     .await;
+    input.inherited_scripts = inherited_scripts;
     let execution_id = input.execution_id.clone();
     let started = std::time::Instant::now();
     let method = input.method.as_str().to_ascii_uppercase();
@@ -731,7 +740,19 @@ async fn execute_rest_request_inner(
         body: script_body_text(&input.body),
         headers: input.headers.clone(),
     };
-    run_pre_request(
+    let script_run = ScriptRun {
+        inherited: std::mem::take(&mut input.inherited_scripts),
+        environment_name: std::mem::take(&mut input.environment_name),
+        network: Some(ScriptNetwork {
+            rest: executor,
+            cookies: Some(cookies),
+        }),
+        ..ScriptRun::default()
+    };
+    pre_request_phase::<ExecuteRestRequestError>(
+        registry,
+        &execution_id,
+        &script_run,
         &input.pre_request_script,
         &mut scripted,
         &mut input.environment_variables,
@@ -739,7 +760,7 @@ async fn execute_rest_request_inner(
         &mut effects,
     )
     .await
-    .map_err(|error| ExecutionFailure::new(error, ScriptEffects::default()))?;
+    .map_err(|error| ExecutionFailure::new(error, std::mem::take(&mut effects)))?;
     input.endpoint_url = scripted.url.clone();
     apply_scripted_body(&mut input.body, scripted.body.clone());
     input.headers = scripted.headers.clone();
@@ -748,7 +769,8 @@ async fn execute_rest_request_inner(
     }
     // Scripts receive environment/scopes separately; interpolation overlays them (ADR 0031).
     let environment = input.environment_variables.clone();
-    input.environment_variables = with_scoped_variables(&input.environment_variables, &scopes);
+    input.environment_variables =
+        effects.overlay(with_scoped_variables(&input.environment_variables, &scopes));
     let redacted_input =
         redact_sensitive_variables(&input.environment_variables).map(|environment_variables| {
             ExecuteRestRequestInput {
@@ -804,7 +826,10 @@ async fn execute_rest_request_inner(
         Err(error) => return Err(ExecutionFailure::new(error, effects)),
     };
     cookies.remember(executable.endpoint.url(), &response);
-    let script_error = run_post_response(
+    let script_error = post_response_phase(
+        registry,
+        &execution_id,
+        &script_run,
         &post_script,
         &scripted,
         &response,
@@ -812,8 +837,7 @@ async fn execute_rest_request_inner(
         &scopes,
         &mut effects,
     )
-    .await
-    .err();
+    .await;
 
     let headers = response
         .headers
@@ -910,6 +934,8 @@ mod tests {
             variable_scopes: vec![],
             pre_request_script: String::new(),
             post_response_script: String::new(),
+            inherited_scripts: Default::default(),
+            environment_name: String::new(),
             ignore_response_size_limit: false,
         }
     }
@@ -2338,5 +2364,161 @@ mod tests {
 
     fn fs_cleanup(root_path: &str) {
         std::fs::remove_dir_all(root_path).ok();
+    }
+    fn inherited(pre: &str, post: &str) -> InheritedScripts {
+        let request = alcy_domain::SavedRequest::new(
+            "r",
+            "Pedido",
+            Request::new(
+                Endpoint::new("https://api.example.com").unwrap(),
+                RequestDocument::new(ProtocolId::Rest, ""),
+                "",
+                vec![],
+                Authentication::None,
+            ),
+        )
+        .unwrap();
+        let collection = alcy_domain::Collection::new("c", "Loja", vec![], vec![request])
+            .unwrap()
+            .with_scripts(
+                alcy_domain::ScopeScripts {
+                    pre_request: pre.to_string(),
+                    post_response: post.to_string(),
+                },
+                alcy_domain::PostScriptOrder::OuterFirst,
+            );
+        alcy_domain::inherited_scripts(&[collection], "r")
+    }
+
+    async fn run_inner(
+        input: ExecuteRestRequestInput,
+        registry: &ExecutionRegistry,
+        jar: &CookieJar,
+    ) -> Result<ExecuteRestRequestOutput, ExecutionFailure<ExecuteRestRequestError>> {
+        execute_rest_request_inner(
+            input,
+            registry,
+            &ReqwestRestExecutor::new(),
+            &ResponseBodyCache::default(),
+            jar,
+            HistoryPreferences::default(),
+            &crate::commands::test_secrets::test_secrets(),
+            &crate::commands::body_files::NO_BODY_FILES,
+        )
+        .await
+    }
+
+    /// The usual imported case: the collection's script logs in, keeps the
+    /// token and the request, which has no script, uses it.
+    #[tokio::test]
+    async fn an_inherited_script_fetches_a_token_for_the_request() {
+        use wiremock::matchers::{body_string, header, path};
+
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/login"))
+            .and(body_string("user=ana"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .insert_header("set-cookie", "sid=abc; Path=/")
+                    .set_body_string("{\"token\":\"t1\"}"),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/orders/7"))
+            .and(header("authorization", "Bearer t1"))
+            .and(header("cookie", "sid=abc"))
+            .respond_with(ResponseTemplate::new(200).set_body_string("{}"))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let mut input = valid_input();
+        input.endpoint_url = "{{base}}/orders/{{orderId}}".to_string();
+        input.environment_name = "Dev".to_string();
+        input.environment_variables = vec![EnvironmentVariableDto {
+            name: "base".to_string(),
+            value: server.uri(),
+            sensitive: false,
+        }];
+        input.headers = vec![HeaderInput {
+            name: "Authorization".to_string(),
+            value: "Bearer {{token}}".to_string(),
+            enabled: true,
+        }];
+        input.inherited_scripts = inherited(
+            "const pm = al.compat('postman');
+             pm.variables.set('orderId', pm.environment.name === 'Dev' ? '7' : '0');
+             pm.sendRequest({ url: '{{base}}/login', method: 'POST',
+                 body: { mode: 'urlencoded', urlencoded: [{ key: 'user', value: 'ana' }] } },
+                 (err, res) => pm.environment.set('token', res.json().token));",
+            "al.test('cookie', () => al.expect(al.compat('postman').cookies.get('sid')).to.equal('abc'));",
+        );
+
+        let output = run_inner(input, &ExecutionRegistry::default(), &CookieJar::default())
+            .await
+            .unwrap();
+
+        assert_eq!(output.status_code, 200);
+        assert_eq!(output.script_error, None);
+        assert_eq!(output.test_results.len(), 1);
+        assert!(output.test_results[0].passed, "{:?}", output.test_results);
+        assert_eq!(output.environment_changes[0].name, "token");
+        assert_eq!(output.script_logs.len(), 1);
+        assert!(!output.script_logs[0].contains("login"));
+    }
+
+    #[tokio::test]
+    async fn cancelling_stops_a_script_waiting_for_the_network() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(200).set_delay(Duration::from_secs(20)))
+            .mount(&server)
+            .await;
+        let mut input = valid_input();
+        input.endpoint_url = server.uri();
+        input.pre_request_script = format!("await al.sendRequest('{}');", server.uri());
+        let execution_id = input.execution_id.clone();
+        let registry = ExecutionRegistry::default();
+        let jar = CookieJar::default();
+        let started = std::time::Instant::now();
+
+        let (result, ()) = tokio::join!(run_inner(input, &registry, &jar), async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            registry.cancel(&execution_id);
+        });
+
+        assert_eq!(
+            result.unwrap_err().error,
+            ExecuteRestRequestError::from(ExecutionError::Cancelled)
+        );
+        assert!(started.elapsed() < Duration::from_secs(10));
+        assert!(!registry.has_active());
+    }
+
+    #[tokio::test]
+    async fn a_script_can_keep_the_request_from_being_sent() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(0)
+            .mount(&server)
+            .await;
+        let mut input = valid_input();
+        input.endpoint_url = server.uri();
+        input.inherited_scripts = inherited("al.execution.skipRequest();", "");
+        input.pre_request_script = "al.environment.set('own', 1);".to_string();
+
+        let failure = run_inner(input, &ExecutionRegistry::default(), &CookieJar::default())
+            .await
+            .unwrap_err();
+
+        assert!(matches!(
+            failure.error,
+            ExecuteRestRequestError::Script { ref message, .. } if message.contains("skipRequest")
+        ));
+        assert!(failure.environment_changes.is_empty());
     }
 }

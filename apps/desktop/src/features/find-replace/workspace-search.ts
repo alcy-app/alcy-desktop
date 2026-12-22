@@ -179,7 +179,17 @@ function scopedVariableFields<T extends { variables: { name: string; value: stri
 }
 
 function nodeFields(node: TreeNode): TextField<TreeNode>[] {
-  return [nameField<TreeNode>(), ...scopedVariableFields(node)]
+  return [
+    nameField<TreeNode>(),
+    ...scopedVariableFields(node),
+    // Only existing scripts: an empty one has nothing to find.
+    ...(node.preRequestScript
+      ? [field<TreeNode>('script.pre', 'scripts', 'preRequestScript', (n) => n.preRequestScript ?? '', (n, text) => ({ ...n, preRequestScript: text }))]
+      : []),
+    ...(node.postResponseScript
+      ? [field<TreeNode>('script.post', 'scripts', 'postResponseScript', (n) => n.postResponseScript ?? '', (n, text) => ({ ...n, postResponseScript: text }))]
+      : []),
+  ]
 }
 
 function requestFields(request: RequestSummary): TextField<RequestSummary>[] {

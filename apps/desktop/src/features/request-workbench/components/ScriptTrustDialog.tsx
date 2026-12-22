@@ -3,25 +3,18 @@ import { useLanguage } from '../../../shared/i18n/use-language'
 import { Button } from '../../../shared/ui/Button'
 import { ChevronDownIcon, ChevronRightIcon, LockIcon } from '../../../shared/ui/icons'
 import { Modal } from '../../../shared/ui/Modal'
-import type { RequestSummary } from '../collection-tree'
-import { npmPackages } from '../script-trust'
+import { npmPackages, type ScriptedItem } from '../script-trust'
 import './script-trust.css'
 
-/** Requests listed in the review; a workspace or collection with more shows how many were left out. */
+/** Items listed in the review; a workspace or collection with more shows how many were left out. */
 const MAX_LISTED = 200
-
-export interface ScriptTrustEntry {
-  /** Collection and folder names leading to the request. */
-  path: string[]
-  request: RequestSummary
-}
 
 interface ScriptTrustDialogProps {
   title: string
   description: string
   /** Where the scripts come from (git remote or folder), when known. */
   origin?: string
-  entries: ScriptTrustEntry[]
+  entries: ScriptedItem[]
   confirmLabel: string
   declineLabel: string
   onConfirm: () => void
@@ -40,7 +33,7 @@ export function ScriptTrustDialog({ title, description, origin, entries, confirm
   const confirmed = useRef(false)
   const listed = entries.slice(0, MAX_LISTED)
   const packages = useMemo(
-    () => npmPackages(entries.flatMap(({ request }) => [request.content.preRequestScript, request.content.postResponseScript])),
+    () => npmPackages(entries.flatMap((entry) => [entry.preRequestScript, entry.postResponseScript])),
     [entries],
   )
 
@@ -78,14 +71,14 @@ export function ScriptTrustDialog({ title, description, origin, entries, confirm
           </button>
           {showScripts && (
             <ul className="script-trust-list">
-              {listed.map(({ path, request }) => (
-                <li key={request.id} className="script-trust-item">
-                  <strong className="script-trust-item-name">{[...path, request.name].join(' / ')}</strong>
-                  {request.content.preRequestScript.trim() !== '' && (
-                    <ScriptCode label={t('scripts.preRequest')} code={request.content.preRequestScript} />
+              {listed.map(({ id, path, preRequestScript, postResponseScript }) => (
+                <li key={id} className="script-trust-item">
+                  <strong className="script-trust-item-name">{path.join(' / ')}</strong>
+                  {preRequestScript.trim() !== '' && (
+                    <ScriptCode label={t('scripts.preRequest')} code={preRequestScript} />
                   )}
-                  {request.content.postResponseScript.trim() !== '' && (
-                    <ScriptCode label={t('scripts.postResponse')} code={request.content.postResponseScript} />
+                  {postResponseScript.trim() !== '' && (
+                    <ScriptCode label={t('scripts.postResponse')} code={postResponseScript} />
                   )}
                 </li>
               ))}

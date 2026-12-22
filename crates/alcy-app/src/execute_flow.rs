@@ -5,7 +5,7 @@ use std::time::Duration;
 use alcy_domain::{
     Authentication, Collection, Condition, EnvironmentVariable, ExecutionError, Flow, FlowNodeKind,
     MockCallCountOperator, Request, Response, effective_authentication, find_saved_request,
-    merge_variables, variable_scopes,
+    inherited_scripts, merge_variables, variable_scopes,
 };
 use futures_util::StreamExt;
 use futures_util::stream::FuturesUnordered;
@@ -374,6 +374,7 @@ where
                     let mut request_to_run = saved_request.request.clone();
                     request_to_run.authentication =
                         effective_authentication(collections, request_id);
+                    request_to_run.inherited_scripts = inherited_scripts(collections, request_id);
                     // Overlay environment with this request collection/folder variables (ADR 0031).
                     let variables = with_run_variables(
                         &merge_variables(

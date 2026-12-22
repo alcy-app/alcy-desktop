@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
-import type { ImportedCollectionDataDto } from './import-collections'
+import type { ImportedCollectionDataDto, ImportScriptSummaryDto, ImportWarningDto } from './import-collections'
+import { invokeResult, type CommandResult } from './invoke-result'
 import type { CollectionsError } from './list-collections'
 
 export interface PreparedImportDto {
@@ -12,15 +13,45 @@ export interface PreparedImportDto {
   environmentCount: number
   supportsDocumentation: boolean
   scriptCount: number
+  scriptSummary: ImportScriptSummaryDto
+  /** The first scripts, without their code: `getPreparedImportScript` reads one at a time. */
+  scripts: ImportScriptDto[]
   /** Body file fields pointing outside the workspace: blocked until the
    * file is picked again (spec 0163). */
   outsideFileCount: number
   warningCount: number
+  /** The first warnings of `warningCount`. */
+  warnings: ImportWarningDto[]
   /** Variables the review offers (spec 0130). */
   variables: ImportVariableCandidateDto[]
   /** Imported environment and collection names, by index. */
   environmentNames: string[]
   collectionNames: string[]
+}
+
+export interface ImportScriptDto {
+  index: number
+  owner: 'collection' | 'folder' | 'request'
+  phase: 'preRequest' | 'postResponse'
+  /** Names from the collection to the owner, joined with ` / `. */
+  path: string
+  status: 'converted' | 'compatible' | 'needsReview'
+  usesNetwork: boolean
+}
+
+export interface ImportScriptNoteDto {
+  kind: 'syntaxError' | 'notAnalyzed' | 'unsupported' | 'unknownModule' | 'network' | 'npmPackage' | 'globals'
+  /** Line of the original script; `0` when the note is about the whole script. */
+  line: number
+  api: string
+}
+
+export interface ImportScriptCodeDto {
+  original: string
+  converted: string
+  /** The review cuts very long scripts; the import keeps them whole. */
+  truncated: boolean
+  notes: ImportScriptNoteDto[]
 }
 
 export type ImportVariableOriginDto =
@@ -101,10 +132,15 @@ export async function commitPreparedImport(
   }
 }
 
+/** Original and converted code of one script of a prepared import. */
+export function getPreparedImportScript(id: string, index: number): Promise<CommandResult<ImportScriptCodeDto, CollectionsError>> {
+  return invokeResult('get_prepared_import_script', { input: { id, index } })
+}
+
 export async function discardPreparedImport(id: string): Promise<void> {
   try {
     await invoke('discard_prepared_import', { input: { id } })
   } catch {
-    // A sessão é temporária e também expira pelo limite do backend.
+    // The session is temporary and also expires by the backend's limit.
   }
 }

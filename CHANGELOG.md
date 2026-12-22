@@ -8,6 +8,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Added
 
+- **Paleta de comandos**: Ctrl+Shift+P, ou o campo na barra de título, encontra requisições, flows, ambientes, mock servers e configurações, e executa ações sem tirar as mãos do teclado.
+- A resposta mostra quanto do tempo foi espera até o primeiro byte e quanto foi download.
 - **Localizar e substituir no workspace**: nova aba no painel inferior (Ctrl+Shift+F) que busca um texto em collections, ambientes e abas abertas e o substitui só nos campos escolhidos. Autenticação e valores sensíveis ficam de fora da busca.
 - Opção para sempre abrir itens da barra lateral em novas abas, mantendo as abas abertas anteriormente.
 - **Git**: os ambientes entram nos commits e chegam completos a quem clonar o workspace. A opção vem marcada ao iniciar o Git e, num repositório que ainda não os versiona, fica em "Versionar ambientes", no menu do repositório.
@@ -24,9 +26,23 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - **Runner**: opção "Guardar corpo das requisições" mostra, em cada requisição do run, o corpo que foi enviado, com as variáveis resolvidas e os segredos mascarados. Também aparece no histórico e nos relatórios exportados.
 - **Abrir HAR no gravador**: abra ou arraste um arquivo `.har` para o painel do Gravador HAR e inspecione as chamadas ali mesmo, sem criar collection.
 - O Gravador HAR ganhou uma linha do tempo e a aba "Tempo", que mostram onde cada chamada gastou tempo, da conexão ao download.
+- **Painéis flutuantes**: o chat do agente e o painel inferior podem ser destacados e ficar flutuando sobre a janela, no lugar e no tamanho que você quiser. Use o botão no cabeçalho do painel ou arraste-o pelo cabeçalho; para encaixar de volta, arraste até a borda.
+- **Painel inferior dividido**: arraste a aba do Console, do Gravador HAR ou do Localizar e substituir para o lado direito do painel e veja duas ferramentas ao mesmo tempo. Arrastada para fora, a aba vira uma janela só dela.
+- **Script em lote**: escreva um script de pré-requisição ou pós-resposta uma vez e adicione-o a todas as requisições de uma collection, pasta ou seleção. Dá para desfazer logo depois.
+- **Revisão da importação**: antes de importar, veja o que vem de cada arquivo, compare cada script original com a versão do Alcy e saiba o que ficou de fora ou precisa de ajuste.
+- **Scripts em collections e pastas**: escreva um script uma vez, nas configurações da collection ou pasta, e ele roda em todas as requisições de dentro. A aba Scripts da requisição mostra o que ela herda.
+- **Scripts que fazem requisições**: `al.sendRequest` busca um token, por exemplo, antes do envio. Os scripts também aceitam `await` e podem pular o envio ou escolher a próxima requisição do runner.
+- Variáveis dinâmicas como `{{$guid}}` e `{{$timestamp}}` recebem um valor novo a cada envio.
+- **Recuperação da gravação HAR**: se o Alcy fechar inesperadamente durante uma gravação, o Gravador HAR pergunta ao reabrir se você quer recuperar as chamadas ou descartá-las.
 
 ### Changed
 
+- Scripts do Postman, Insomnia e Bruno são convertidos para código legível do Alcy. Os que usam formas sem conversão direta são mantidos e rodam em modo compatível.
+- Autenticação e scripts de collections e pastas importadas ficam na própria collection ou pasta, em vez de copiados em cada requisição.
+- **Visual renovado**: telas mais organizadas, animações discretas e cores próprias para cada método, protocolo e status. O roxo agora marca só a ação principal e o que está selecionado.
+- A tela inicial abre com os workspaces recentes em primeiro plano.
+- A aba de novidades da versão mostra os principais recursos com imagens e animações, e permite filtrar e buscar as mudanças, inclusive das versões anteriores.
+- As listas de seleção seguem o tema do app e podem ser filtradas digitando.
 - O Gravador HAR guarda até 1000 capturas (antes eram 500).
 - O atalho para buscar nas collections passa a ser Ctrl+K; Ctrl+Shift+F agora abre o localizar e substituir.
 - Com parte do texto selecionada, Ctrl+/ e Ctrl+; comentam só o trecho selecionado (`/* */`), não mais a linha inteira.
@@ -38,6 +54,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Fixed
 
+- Importar do Postman, Insomnia ou Bruno não perde mais parâmetros de path, arquivos de formulário, exemplos de resposta, scripts, variáveis nem a ordem das requisições.
+- Clicar em um botão com o Shift pressionado não deixa mais uma borda de seleção em volta dele. A borda continua aparecendo ao navegar pelo teclado.
 - Segurar o campo de nome de uma requisição, pasta ou collection não inicia mais o arraste do item, então dá para selecionar o texto normalmente.
 - Fazer pull com mesclagem num workspace git que não versiona ambientes não apaga mais os ambientes de quem os versiona.
 - Trocar o ambiente ativo, abrir um flow sem editá-lo ou renomear o apelido do workspace não marca mais alterações para commit no Git.
@@ -52,6 +70,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Nomes de variáveis, URLs e outros valores técnicos não recebem mais sublinhados do corretor ortográfico nos flows e nos editores de requisições, variáveis e mocks.
 - Descartar alterações no Git atualiza na hora as requisições que estão abertas em abas, sem precisar fechá-las e abri-las de novo; edições ainda não salvas são mantidas.
 - A aba de revisão do Git fecha sozinha depois de um commit, de um descarte, de restaurar uma versão do histórico ou de concluir ou cancelar uma mesclagem.
+- Uma falha na interface não deixa mais a janela escura e travada: o Alcy percebe que ela parou de funcionar e a reinicia sozinho.
+- Gravações HAR longas ou com respostas grandes não esgotam mais a memória nem deixam o app cada vez mais lento.
 
 ### Security
 

@@ -11,17 +11,21 @@
 
 .ui-empty-state-icon {
   color: var(--text-muted);
-  opacity: 0.55;
 }
 
 .ui-empty-state-title {
   margin: 0;
   font-size: var(--font-size-md);
-  color: var(--text-muted);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-heading);
+  text-wrap: balance;
 }
 
 .ui-empty-state-description {
+  max-width: 44ch;
   margin: 0;
   font-size: var(--font-size-sm);
+  line-height: var(--leading-normal);
+  text-wrap: pretty;
   color: var(--text-muted);
 }

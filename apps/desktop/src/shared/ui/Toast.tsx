@@ -1,28 +1,32 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useLanguage } from '../i18n/use-language'
-import { ToastContext, type ToastKind } from './toast-context'
+import { ToastContext, type ToastAction, type ToastKind } from './toast-context'
 import { AlertIcon, CheckIcon, CloseIcon } from './icons'
 import { IconButton } from './IconButton'
+import { useFlip } from './motion/use-flip'
 import { logger } from '../logging/logger'
 import './toast.css'
 
 const SUCCESS_AUTO_DISMISS_MS = 3000
+/** Time to read the message and reach the button. */
+const ACTION_AUTO_DISMISS_MS = 10000
 const LEAVE_ANIMATION_MS = 200
 
 interface ToastMessage {
   id: number
   kind: ToastKind
   text: string
-  /** Quantas vezes a mesma mensagem foi mostrada enquanto estava na tela. */
+  action?: ToastAction
+  /** How many times the same message was shown while on screen. */
   count: number
   leaving: boolean
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([])
-  // Espelho síncrono de `toasts`: chamadas seguidas no mesmo tick (ex.: um
-  // lote de importação) precisam enxergar o toast que a anterior criou.
+  // Synchronous mirror of `toasts`: calls in the same tick (such as an import
+  // batch) need to see the toast the previous one created.
   const toastsRef = useRef<ToastMessage[]>([])
   const dismissTimersRef = useRef(new Map<number, number>())
   const nextIdRef = useRef(0)
@@ -45,12 +49,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   )
 
   const showToast = useCallback(
-    (text: string, kind: ToastKind = 'success') => {
-      // Todo erro mostrado ao usuário fica no log local, para diagnóstico.
+    (text: string, kind: ToastKind = 'success', action?: ToastAction) => {
+      // Every error shown to the user goes to the local log, for diagnosis.
       if (kind === 'error') logger.warn('toast', text)
-      // A mesma mensagem ainda na tela se junta à existente (com contador)
-      // em vez de empilhar um toast idêntico por ocorrência.
-      const existing = toastsRef.current.find((toast) => !toast.leaving && toast.kind === kind && toast.text === text)
+      // A message still on screen joins the existing toast (with a count)
+      // instead of stacking an identical one per occurrence. A toast with an
+      // action stays apart: each button acts on its own occurrence.
+      const existing = action
+        ? undefined
+        : toastsRef.current.find((toast) => !toast.leaving && !toast.action && toast.kind === kind && toast.text === text)
       let id: number
       if (existing) {
         id = existing.id
@@ -58,13 +65,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       } else {
         nextIdRef.current += 1
         id = nextIdRef.current
-        update((current) => [...current, { id, kind, text, count: 1, leaving: false }])
+        update((current) => [...current, { id, kind, text, action, count: 1, leaving: false }])
       }
       if (kind === 'success') {
         window.clearTimeout(dismissTimersRef.current.get(id))
         dismissTimersRef.current.set(
           id,
-          window.setTimeout(() => dismiss(id), SUCCESS_AUTO_DISMISS_MS),
+          window.setTimeout(() => dismiss(id), action ? ACTION_AUTO_DISMISS_MS : SUCCESS_AUTO_DISMISS_MS),
         )
       }
     },
@@ -83,12 +90,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 function ToastViewport({ toasts, onDismiss }: { toasts: ToastMessage[]; onDismiss: (id: number) => void }) {
   const { t } = useLanguage()
+  const viewportRef = useRef<HTMLDivElement>(null)
+  useFlip(viewportRef, toasts.map((toast) => toast.id).join(), 'bottom')
 
   return createPortal(
-    <div className="ui-toasts" aria-live="polite">
+    <div ref={viewportRef} className="ui-toasts" aria-live="polite">
       {toasts.map((toast) => (
         <div
           key={toast.id}
+          data-flip-id={toast.id}
           className={`ui-toast ui-toast--${toast.kind}${toast.leaving ? ' ui-toast--leaving' : ''}`}
           role={toast.kind === 'error' ? 'alert' : 'status'}
         >
@@ -102,6 +112,19 @@ function ToastViewport({ toasts, onDismiss }: { toasts: ToastMessage[]; onDismis
             <span className="ui-toast-count" aria-label={t('toasts.repeatedCount', { count: toast.count })}>
               ×{toast.count}
             </span>
+          )}
+          {toast.action && (
+            <button
+              type="button"
+              className="ui-toast-action"
+              disabled={toast.leaving}
+              onClick={() => {
+                toast.action?.onSelect()
+                onDismiss(toast.id)
+              }}
+            >
+              {toast.action.label}
+            </button>
           )}
           <IconButton icon={<CloseIcon size={11} />} label={t('common.dismiss')} onClick={() => onDismiss(toast.id)} />
         </div>

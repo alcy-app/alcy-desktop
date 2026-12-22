@@ -185,12 +185,12 @@ describe('ResponsePanel — histórico de envios', () => {
 
     fireEvent.click(pastRows(menu)[1])
 
-    expect(await screen.findByText('HTTP 404')).toBeInTheDocument()
+    expect(await screen.findByText('404 Not Found')).toBeInTheDocument()
     expect(getHistoryEntry).toHaveBeenCalledWith('/ws', 'previous')
     expect(screen.getByText(/Exibindo o envio de/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Voltar para a atual' }))
-    expect(await screen.findByText('HTTP 200')).toBeInTheDocument()
+    expect(await screen.findByText('200 OK')).toBeInTheDocument()
   })
 
   it('mostra o resumo e oferece a configuração quando o envio não guardou a resposta', async () => {
@@ -229,7 +229,7 @@ describe('ResponsePanel — histórico de envios', () => {
     // Como num envio comum, o resumo e as abas continuam; o aviso fica no lugar do conteúdo.
     const body = await screen.findByRole('tabpanel', { name: 'Body' })
     expect(within(body).getByText('Resposta não armazenada')).toBeInTheDocument()
-    expect(screen.getByText('HTTP 201')).toBeInTheDocument()
+    expect(screen.getByText('201 Created')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Headers' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Copiar resposta' })).toBeDisabled()
 
@@ -276,7 +276,7 @@ describe('ResponsePanel — histórico de envios', () => {
     expect(screen.queryByText(/As respostas são/)).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Fechar comparação' }))
-    expect(await screen.findByText('HTTP 200')).toBeInTheDocument()
+    expect(await screen.findByText('200 OK')).toBeInTheDocument()
   })
 
   it('explica quando o corpo não tem diferenças', async () => {

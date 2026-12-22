@@ -4,7 +4,10 @@
 
 use std::path::{Path, PathBuf};
 
-use alcy_domain::{ScriptsSkipReason, WorkspaceScriptTrust, scripts_skip_reason};
+use alcy_domain::{
+    InheritedScripts, ScriptsSkipReason, WorkspaceScriptTrust, inherited_scripts,
+    scripts_skip_reason,
+};
 use alcy_storage::{CollectionsStore, LocalSecrets, ScriptTrustStore, StorageError};
 use serde::{Deserialize, Serialize};
 
@@ -133,58 +136,75 @@ pub async fn set_collection_script_trust(
     crate::logging::logged("alcy::scripts", "collection script trust", result)
 }
 
-/// Why the scripts of the saved request `request_id` must not run in this
-/// send, or `None` when they may (or there are none). Unsaved tabs run
-/// their scripts: the person wrote them.
-pub(crate) async fn scripts_skip_reason_for(
+/// What the scripts of a saved request inherit and why none of them must run
+/// in this send, if so. Unsaved tabs inherit nothing and run their scripts:
+/// the person wrote them.
+async fn inherited_and_skip_reason(
     trust: &ScriptTrustStore,
     secrets: &LocalSecrets,
     root_path: &str,
     request_id: Option<&str>,
-) -> Option<ScriptsSkipReason> {
-    let request_id = request_id?.to_string();
+) -> (InheritedScripts, Option<ScriptsSkipReason>) {
+    let Some(request_id) = request_id.map(str::to_string) else {
+        return (InheritedScripts::default(), None);
+    };
     let root = PathBuf::from(root_path);
     let trust = trust.clone();
     let secrets = secrets.clone();
+    let unknown = || {
+        (
+            InheritedScripts::default(),
+            Some(ScriptsSkipReason::Collection),
+        )
+    };
     tauri::async_runtime::spawn_blocking(move || {
         let workspace = trust.workspace(&root);
-        if workspace != WorkspaceScriptTrust::Trusted {
-            return Some(ScriptsSkipReason::Workspace);
-        }
         match CollectionsStore::new(root, secrets).load() {
-            Ok(collections) => scripts_skip_reason(workspace, &collections, Some(&request_id)),
+            Ok(collections) => (
+                inherited_scripts(&collections, &request_id),
+                scripts_skip_reason(workspace, &collections, Some(&request_id)),
+            ),
             // Without the file there is no way to know the mark: do not run.
-            Err(_) => Some(ScriptsSkipReason::Collection),
+            Err(_) if workspace == WorkspaceScriptTrust::Trusted => unknown(),
+            Err(_) => (
+                InheritedScripts::default(),
+                Some(ScriptsSkipReason::Workspace),
+            ),
         }
     })
     .await
-    .unwrap_or(Some(ScriptsSkipReason::Collection))
+    .unwrap_or_else(|_| unknown())
 }
 
-/// Clears the scripts of an interactive send when they are not trusted, so
-/// the request goes out without them, and says which ones were dropped.
-pub(crate) async fn withhold_untrusted_send_scripts(
+/// Resolves the scripts of an interactive send: the inherited ones and
+/// whether any may run. When they are not trusted, clears the request's own,
+/// so that it goes out without scripts, and says which phases were dropped.
+pub(crate) async fn prepare_send_scripts(
     trust: &ScriptTrustStore,
     secrets: &LocalSecrets,
     root_path: &str,
     request_id: Option<&str>,
     pre_request_script: &mut String,
     post_response_script: &mut String,
-) -> Option<ScriptsSkippedOutput> {
-    let pre_request = !pre_request_script.trim().is_empty();
-    let post_response = !post_response_script.trim().is_empty();
-    if !pre_request && !post_response {
-        return None;
-    }
-    let reason = scripts_skip_reason_for(trust, secrets, root_path, request_id).await?;
+) -> (InheritedScripts, Option<ScriptsSkippedOutput>) {
+    let (inherited, reason) =
+        inherited_and_skip_reason(trust, secrets, root_path, request_id).await;
+    let pre_request = !inherited.pre_request(pre_request_script).is_empty();
+    let post_response = !inherited.post_response(post_response_script).is_empty();
+    let Some(reason) = reason.filter(|_| pre_request || post_response) else {
+        return (inherited, None);
+    };
     pre_request_script.clear();
     post_response_script.clear();
     log::info!(target: "alcy::scripts", "scripts skipped (not trusted: {})", reason.as_str());
-    Some(ScriptsSkippedOutput::new(
-        reason,
-        pre_request,
-        post_response,
-    ))
+    (
+        inherited.without_scripts(),
+        Some(ScriptsSkippedOutput::new(
+            reason,
+            pre_request,
+            post_response,
+        )),
+    )
 }
 
 async fn run_blocking<T, F>(work: F) -> Result<T, ScriptTrustCommandError>
@@ -206,7 +226,8 @@ mod tests {
     use super::*;
     use crate::commands::test_secrets::test_secrets;
     use alcy_domain::{
-        Authentication, Collection, Endpoint, ProtocolId, Request, RequestDocument, SavedRequest,
+        Authentication, Collection, Endpoint, PostScriptOrder, ProtocolId, Request,
+        RequestDocument, SavedRequest, ScopeScripts,
     };
     use std::fs;
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -260,7 +281,7 @@ mod tests {
     ) -> (Option<ScriptsSkippedOutput>, String, String) {
         let mut pre = pre.to_string();
         let mut post = post.to_string();
-        let skipped = withhold_untrusted_send_scripts(
+        let (_, skipped) = prepare_send_scripts(
             trust,
             &test_secrets(),
             &root.to_string_lossy(),
@@ -327,6 +348,7 @@ mod tests {
             Authentication::None,
         );
         crate::commands::scripting::run_pre_request(
+            &crate::commands::scripting::ScriptRun::default(),
             source,
             &mut crate::commands::scripting::ScriptedRequest::from_request(&request),
             &mut Vec::new(),
@@ -368,5 +390,53 @@ mod tests {
         let (skipped, _, _) = withhold(&trust, &root, Some("request-1"), " ", "").await;
 
         assert_eq!(skipped, None);
+    }
+    /// A request with no script of its own still inherits the ones of its
+    /// collection, which need the same trust.
+    #[tokio::test]
+    async fn inherited_scripts_need_trust_too() {
+        for (marked, trusted, runs) in [
+            (false, true, true),
+            (true, true, false),
+            (false, false, false),
+        ] {
+            let (root, trust) = setup(marked);
+            if trusted {
+                trust.set_workspace(&root, true).unwrap();
+            }
+            let store = CollectionsStore::new(root.clone(), test_secrets());
+            let collections = store
+                .load()
+                .unwrap()
+                .into_iter()
+                .map(|collection| {
+                    collection.with_scripts(
+                        ScopeScripts {
+                            pre_request: "al.x = 1".to_string(),
+                            post_response: String::new(),
+                        },
+                        PostScriptOrder::OuterFirst,
+                    )
+                })
+                .collect::<Vec<_>>();
+            store.save(&collections).unwrap();
+
+            let (inherited, skipped) = prepare_send_scripts(
+                &trust,
+                &test_secrets(),
+                &root.to_string_lossy(),
+                Some("request-1"),
+                &mut String::new(),
+                &mut String::new(),
+            )
+            .await;
+
+            assert_eq!(inherited.has_pre_request(), runs);
+            assert_eq!(inherited.path, ["API", "Ping"]);
+            assert_eq!(skipped.is_none(), runs);
+            if let Some(skipped) = skipped {
+                assert!(skipped.pre_request && !skipped.post_response);
+            }
+        }
     }
 }

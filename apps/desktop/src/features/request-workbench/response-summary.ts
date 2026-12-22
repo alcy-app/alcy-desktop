@@ -2,8 +2,7 @@ import type { InvalidRequestCause, NetworkCause } from '../../bindings/execute-g
 import type { TranslationKey, TranslationParams } from '../../shared/i18n/translations'
 import type { ExecutionFailure } from './request-workbench.types'
 
-/** Textos do resumo da resposta — compartilhados pelo painel de resposta e
- * pela imagem de compartilhamento (`screenshot/`). */
+/** Texts of the response summary, shared by the response panel and the share image (`screenshot/`). */
 
 type Translate = (key: TranslationKey, params?: TranslationParams) => string
 
@@ -15,8 +14,14 @@ export function formatSize(bytes: number): string {
   return `${(bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0)} MB`
 }
 
-/** Tempo decorrido de um envio em andamento: décimos de segundo até 1 min
- * (`2.4 s`), depois minutos e segundos (`1m 05s`). */
+/** Duration of a finished send: `240 ms`, `1.24 s`, then as elapsed time. */
+export function formatDuration(ms: number): string {
+  if (ms < 1_000) return `${Math.round(ms)} ms`
+  return ms < 60_000 ? `${(ms / 1_000).toFixed(2)} s` : formatElapsed(ms)
+}
+
+/** Elapsed time of a send in progress: tenths of a second up to 1 min
+ * (`2.4 s`), then minutes and seconds (`1m 05s`). */
 export function formatElapsed(ms: number): string {
   const safe = Math.max(0, ms)
   if (safe < 60_000) return `${(Math.floor(safe / 100) / 10).toFixed(1)} s`
@@ -26,9 +31,9 @@ export function formatElapsed(ms: number): string {
   return `${minutes}m ${String(seconds).padStart(2, '0')}s`
 }
 
-/** Tamanho em MB binários (1 MB = 1024 × 1024 bytes), na mesma unidade da
- * configuração de limite de resposta — `formatSize` usa base 1000 e mostraria
- * o limite padrão de 50 MB como "52 MB". */
+/** Size in binary MB (1 MB = 1024 × 1024 bytes), the unit of the response
+ * limit setting: `formatSize` is base 1000 and would show the default 50 MB
+ * limit as "52 MB". */
 export function formatMegabytes(bytes: number): string {
   const megabytes = bytes / (1024 * 1024)
   const rounded = Math.round(megabytes * 10) / 10

@@ -150,20 +150,35 @@ p {
 }
 
 .wc-method--get {
-  color: var(--success);
+  color: var(--method-get);
+}
+
+.wc-method--post {
+  color: var(--method-post);
+}
+
+.wc-method--put {
+  color: var(--method-put);
+}
+
+.wc-method--patch {
+  color: var(--method-patch);
 }
 
 .wc-method--delete {
-  color: var(--error);
+  color: var(--method-delete);
 }
 
-.wc-method--put,
-.wc-method--patch {
-  color: var(--warning);
+.wc-method--head {
+  color: var(--method-head);
+}
+
+.wc-method--options {
+  color: var(--method-options);
 }
 
 .wc-method--graphql {
-  color: var(--accent);
+  color: var(--protocol-graphql);
 }
 
 /* Editor */

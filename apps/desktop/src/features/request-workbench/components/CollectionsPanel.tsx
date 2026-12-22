@@ -23,6 +23,7 @@ import { EmptyState } from '../../../shared/ui/EmptyState'
 import {
   ChevronRightIcon,
   CheckIcon,
+  CodeIcon,
   AlertIcon,
   CloseIcon,
   CollapseAllIcon,
@@ -57,15 +58,15 @@ import {
   nestedChangeKinds,
   toggleTreeSelection,
   topLevelSelection,
-  variablesAboveNode,
   visibleItemIds,
   withDescendants,
 } from '../collection-tree'
 import type { RequestContent, RequestExample, RequestProtocol, RequestSummary, TreeNode } from '../collection-tree'
-import type { AlphabeticalSortDirection } from '../collection-tree'
+import type { AlphabeticalSortDirection, NodeScripts } from '../collection-tree'
 import type { ImportOutcome } from '../use-collections-state'
 import type { WorkspaceScriptTrust } from '../../../bindings/script-trust'
 import { nodeHasScripts } from '../script-trust'
+import { batchScriptTargets, type BatchScriptChange } from '../batch-scripts'
 import {
   filterCollections,
   hasCollectionFilters,
@@ -77,12 +78,12 @@ import {
 } from '../collection-labels'
 import { discardPreparedImport, type ImportVariableSelectionDto, type PrepareImportResult } from '../../../bindings/prepared-import'
 import { importVariableSelections, type ExistingEnvironmentTarget } from '../import-variables'
-import type { PreparedImportSelection } from './ImportCollectionModal'
+import { importFormatLabel, reviewPoints, type PreparedImportSelection } from '../import-review'
 import { CollectionLabelsModal, LabelDot } from './CollectionLabelsModal'
 import { ImportProgressModal } from './ImportProgressModal'
 import { MoveRequestModal } from './MoveRequestModal'
 import { NewRequestPopover } from './NewRequestPopover'
-import { NodeSettingsModal } from './NodeSettingsModal'
+import { NodeSettings } from './NodeSettings'
 import { RemoveNodeModal } from './RemoveNodeModal'
 import { ExampleBadge, RequestMethodBadge } from './RequestMethodBadge'
 import './collections-panel.css'
@@ -91,6 +92,13 @@ import './collection-labels.css'
 
 // Load the import UI in its own chunk, outside app startup.
 const ImportCollectionModal = lazy(() => import('./ImportCollectionModal').then((module) => ({ default: module.ImportCollectionModal })))
+
+const ImportNotesModal = lazy(() => import('./ImportNotesModal').then((module) => ({ default: module.ImportNotesModal })))
+
+// The script editor is only needed once the modal opens.
+const BatchScriptModal = lazy(() => import('./BatchScriptModal').then((module) => ({ default: module.BatchScriptModal })))
+
+const EMPTY_BATCH_SCRIPT: BatchScriptChange = { phase: 'pre', script: '', mode: 'after' }
 
 /** A collection is a root folder; dragging onto it reorders collections rather than nesting a folder. */
 type NodeKind = 'request' | 'folder' | 'collection' | 'example'
@@ -145,6 +153,7 @@ interface CollectionsPanelProps {
   onRename: (id: string, name: string) => void
   onUpdateAuthentication: (id: string, authentication: AuthenticationInput) => void
   onUpdateVariables: (id: string, variables: ScopedVariableDto[]) => void
+  onUpdateScripts: (id: string, scripts: NodeScripts) => void
   /** Machine-local favorite collections appear first (ADR 0060). */
   favoriteIds: ReadonlySet<string>
   /** Toggle one or more favorites. existingIds lets the favorite state discard removed collections. */
@@ -157,6 +166,8 @@ interface CollectionsPanelProps {
   onRemove: (id: string) => void
   /** Remove the normalized selection together (spec 0104). */
   onRemoveMany: (ids: string[]) => void
+  /** Add one script to many requests; resolves to whether it was saved. */
+  onAddBatchScript: (requestIds: string[], change: BatchScriptChange) => Promise<boolean>
   /** Move selected folders and requests to targetParentId together (spec 0104). */
   onMoveMany: (ids: string[], targetParentId: string) => void
   /** Ctrl+C: keep these items to paste later. */
@@ -708,6 +719,7 @@ interface FolderRowProps {
   onRun: (id: string) => void
   onGenerateFlow: (id: string) => void
   onOpenSettings: (id: string) => void
+  onAddScript: (id: string) => void
   nextSortDirectionFor: (id: string) => AlphabeticalSortDirection
   onSort: (id: string) => void
   onToggleMenu: (id: string) => void
@@ -789,6 +801,7 @@ function FolderRow({
   onRun,
   onGenerateFlow,
   onOpenSettings,
+  onAddScript,
   nextSortDirectionFor,
   onSort,
   onToggleMenu,
@@ -1044,6 +1057,14 @@ function FolderRow({
                 onCloseMenu()
               }}
             />
+            <MenuItem
+              label={t('batchScript.menuItem')}
+              disabled={!containsRequest(node)}
+              onSelect={() => {
+                onAddScript(node.id)
+                onCloseMenu()
+              }}
+            />
             {FEATURE_FLAGS.webclientExport ? (
               <MenuItem
                 label={t('collections.exportMenuItem')}
@@ -1121,6 +1142,7 @@ function FolderRow({
               onRun={onRun}
               onGenerateFlow={onGenerateFlow}
               onOpenSettings={onOpenSettings}
+              onAddScript={onAddScript}
               nextSortDirectionFor={nextSortDirectionFor}
               onSort={onSort}
               onToggleMenu={onToggleMenu}
@@ -1196,6 +1218,7 @@ export function CollectionsPanel({
   onRename,
   onUpdateAuthentication,
   onUpdateVariables,
+  onUpdateScripts,
   favoriteIds,
   onSetFavorites,
   onAssignLabel,
@@ -1204,6 +1227,7 @@ export function CollectionsPanel({
   onRemoveLabel,
   onRemove,
   onRemoveMany,
+  onAddBatchScript,
   onMoveMany,
   onCopyItems,
   onPasteItems,
@@ -1249,6 +1273,7 @@ export function CollectionsPanel({
   const closeAddRequestPopover = useCallback(() => setAddRequestTarget(null), [])
   const [moveRequestId, setMoveRequestId] = useState<string | null>(null)
   const [settingsNodeId, setSettingsNodeId] = useState<string | null>(null)
+  const [notesJobId, setNotesJobId] = useState<string | null>(null)
   const [importModalOpen, setImportModalOpen] = useState(false)
   const [importJobs, setImportJobs] = useState<Array<PreparedImportSelection & { status: 'pending' | 'running' | 'success' | 'error' | 'cancelled'; message?: string }>>([])
   const [importProgressOpen, setImportProgressOpen] = useState(false)
@@ -1295,6 +1320,15 @@ export function CollectionsPanel({
   const [selectionMode, setSelectionMode] = useState(false)
   const [pendingBatchRemove, setPendingBatchRemove] = useState(false)
   const [batchMoveOpen, setBatchMoveOpen] = useState(false)
+  /** Items whose requests receive a script; `null` keeps the modal closed. */
+  const [batchScriptIds, setBatchScriptIds] = useState<string[] | null>(null)
+  /** Survives closing the modal, so a stray Esc or outside click does not lose the script. */
+  const [batchScriptDraft, setBatchScriptDraft] = useState(EMPTY_BATCH_SCRIPT)
+  const batchTargets = useMemo(
+    () => (batchScriptIds === null ? [] : batchScriptTargets(collections, batchScriptIds, workspaceScriptTrust)),
+    [collections, batchScriptIds, workspaceScriptTrust],
+  )
+  const lockedCollectionIds = [...new Set(batchTargets.filter((target) => target.locked).map((target) => target.collectionId))]
   const selection = useMemo(() => topLevelSelection(collections, selectedIds), [collections, selectedIds])
   const isCollectionId = (id: string) => collections.some((collection) => collection.id === id)
   const selectionHasCollection = selection.some(isCollectionId)
@@ -1364,6 +1398,7 @@ export function CollectionsPanel({
 
   // Committing a large import takes a while: a blocking modal shows it until
   // the user sends it to the background, where the status bar keeps it.
+  const notesJob = importJobs.find((job) => job.summary.id === notesJobId)
   const activeImport = importJobs.find((job) => job.status === 'running') ?? importJobs.find((job) => job.status === 'pending')
   const completedImports = importJobs.filter((job) => job.status !== 'pending' && job.status !== 'running').length
 
@@ -1886,6 +1921,12 @@ export function CollectionsPanel({
               onClick={() => onExportCollections(selection)}
             />
             <IconButton
+              icon={<CodeIcon size={13} />}
+              label={t('batchScript.selectionAction')}
+              disabled={selectionRemovalCounts.requests === 0}
+              onClick={() => setBatchScriptIds(selection)}
+            />
+            <IconButton
               icon={<StarIcon size={13} filled={selectionAllFavorite} />}
               label={t(selectionAllFavorite ? 'collections.selectionUnfavorite' : 'collections.selectionFavorite')}
               aria-pressed={selectionAllFavorite}
@@ -1982,6 +2023,7 @@ export function CollectionsPanel({
                 onRun={onRunCollection}
                 onGenerateFlow={onGenerateFlow}
                 onOpenSettings={setSettingsNodeId}
+                onAddScript={(id) => setBatchScriptIds([id])}
                 nextSortDirectionFor={nextSortDirection}
                 onSort={sortChildren}
                 onToggleMenu={toggleMenu}
@@ -2028,7 +2070,18 @@ export function CollectionsPanel({
                   <div className="collections-import-progress-row" key={job.summary.id} data-status={job.status}>
                     {job.status === 'running' || job.status === 'pending' ? <Spinner size={14} /> : job.status === 'success' ? <CheckIcon size={14} /> : <AlertIcon size={14} />}
                     <span title={job.source}>{job.source}</span>
-                    <small>{job.summary.format}</small>
+                    <small>{importFormatLabel(job.summary.format)}</small>
+                    {job.status === 'error' && job.message && <small className="collections-import-progress-note">{job.message}</small>}
+                    {job.status === 'success' && (
+                      <small className="collections-import-progress-note">
+                        {reviewPoints(job.summary) === 0 ? t('collections.importDone') : (
+                          <>
+                            {t('collections.importDonePoints', { count: reviewPoints(job.summary) })}{' '}
+                            <button type="button" className="collections-import-progress-link" onClick={() => setNotesJobId(job.summary.id)}>{t('collections.importShowNotes')}</button>
+                          </>
+                        )}
+                      </small>
+                    )}
                   </div>
                 ))}
               </div>
@@ -2087,27 +2140,27 @@ export function CollectionsPanel({
         />
       )}
 
-      {settingsNodeId !== null &&
-        (() => {
-          const node = findNode(collections, settingsNodeId)
-          if (!node) return null
-          return (
-            <NodeSettingsModal
-              kind={collections.some((collection) => collection.id === node.id) ? 'collection' : 'folder'}
-              nodeId={node.id}
-              name={node.name}
-              authentication={node.authentication}
-              variables={node.variables}
-              environmentVariables={variablesAboveNode(environmentVariables, collections, node.id)}
-              onSave={({ name, authentication, variables }) => {
-                if (name !== node.name) onRename(node.id, name)
-                onUpdateAuthentication(node.id, authentication)
-                onUpdateVariables(node.id, variables)
-              }}
-              onClose={() => setSettingsNodeId(null)}
-            />
-          )
-        })()}
+      {settingsNodeId !== null && (
+        <NodeSettings
+          collections={collections}
+          nodeId={settingsNodeId}
+          environmentVariables={environmentVariables}
+          workspaceScriptTrust={workspaceScriptTrust}
+          onRename={onRename}
+          onUpdateAuthentication={onUpdateAuthentication}
+          onUpdateVariables={onUpdateVariables}
+          onUpdateScripts={onUpdateScripts}
+          onTrustWorkspaceScripts={onTrustWorkspaceScripts}
+          onTrustCollectionScripts={onTrustCollectionScripts}
+          onClose={() => setSettingsNodeId(null)}
+        />
+      )}
+
+      {notesJob && (
+        <Suspense fallback={null}>
+          <ImportNotesModal name={notesJob.summary.title || notesJob.source} summary={notesJob.summary} onClose={() => setNotesJobId(null)} />
+        </Suspense>
+      )}
 
       {labelsModal !== null && (labelsModal.collectionIds.length === 0 || labelsModalTargets.length > 0) && (
         <CollectionLabelsModal
@@ -2146,6 +2199,32 @@ export function CollectionsPanel({
             onImportPrepared={(items) => { discardFailedImports(); void runPreparedImports(items) }}
             existingEnvironments={importEnvironmentTargets}
             scriptsCanBeTrusted={workspaceScriptTrust === 'trusted'}
+          />
+        </Suspense>
+      )}
+
+      {batchScriptIds !== null && (
+        <Suspense fallback={null}>
+          <BatchScriptModal
+            targets={batchTargets}
+            initialChange={batchScriptDraft}
+            onChange={setBatchScriptDraft}
+            onTrustScripts={
+              workspaceScriptTrust !== 'trusted'
+                ? onTrustWorkspaceScripts
+                : lockedCollectionIds.length === 1
+                  ? () => onTrustCollectionScripts(lockedCollectionIds[0])
+                  : undefined
+            }
+            onApply={async (requestIds, change) => {
+              const applied = await onAddBatchScript(requestIds, change)
+              if (applied) {
+                setBatchScriptDraft(EMPTY_BATCH_SCRIPT)
+                clearSelection()
+              }
+              return applied
+            }}
+            onClose={() => setBatchScriptIds(null)}
           />
         </Suspense>
       )}

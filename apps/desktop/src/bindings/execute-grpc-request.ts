@@ -19,6 +19,8 @@ export interface GrpcMetadataEntry {
 }
 
 export interface ExecuteGrpcRequestInput extends GrpcConnectionInput {
+  /** Name of the active environment, for scripts that ask for it. */
+  environmentName?: string
   executionId: string
   preRequestScript: string
   postResponseScript: string

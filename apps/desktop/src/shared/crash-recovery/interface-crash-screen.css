@@ -1,0 +1,12 @@
+.interface-crash-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.interface-crash-screen-content {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+}

@@ -1,14 +1,16 @@
 //! Pre-request/post-response scripting using global al and plain host input/output values (spec 0054, ADR 0018).
 
-use std::rc::Rc;
 use std::sync::Arc;
 
-use boa_engine::{Context, JsError, JsValue, Source};
 use thiserror::Error;
 
+mod host;
 mod packages;
+mod runtime;
 
+pub use host::{OfflineHost, ScriptHost, ScriptHttpRequest, ScriptHttpResponse, ScriptReply};
 pub use packages::{NPM_PREFIX, ScriptPackages, npm_requests, resolve_specifier};
+pub use runtime::{ScriptSegment, join_segments, run_scripts};
 
 /// Limites defensivos do runtime e dos dados que atravessam o interpretador.
 const LOOP_ITERATION_LIMIT: u64 = 1_000_000;
@@ -125,8 +127,32 @@ impl Default for ScriptIteration {
     }
 }
 
+/// Names a script can read about what is running.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ScriptInfo {
+    pub request_id: String,
+    pub request_name: String,
+    /// Collection, folders and request, by name.
+    pub path: Vec<String>,
+    pub environment_name: String,
+    /// True inside a collection run.
+    pub runner: bool,
+}
+
+/// Where a collection run goes after this request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NextRequest {
+    /// Name or id of the request to run.
+    Request(String),
+    EndIteration,
+    StopRun,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScriptInput {
+    pub info: ScriptInfo,
+    /// Cookies of the request's URL.
+    pub cookies: Vec<ScriptVariable>,
     pub request: ScriptRequest,
     pub response: Option<ScriptResponse>,
     /// Ambiente ativo (escopo global), exposto como `al.environment`.
@@ -176,8 +202,11 @@ pub struct ScriptOutput {
     pub local: Vec<ScriptVariable>,
     pub runtime: Vec<ScriptVariable>,
     pub logs: Vec<String>,
-    /// Testes registrados por `al.test`, em ordem.
+    /// Tests registered with `al.test`, in order.
     pub tests: Vec<ScriptTestResult>,
+    /// The script asked not to send the request.
+    pub skip_request: bool,
+    pub next_request: Option<NextRequest>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -192,613 +221,23 @@ pub struct ScriptError {
 /// natives in `packages`. Bundled libraries are evaluated as CommonJS modules
 /// the first time they are required; npm packages as ES modules. Either way
 /// the result is cached for the rest of the run.
-const REQUIRE_PRELUDE: &str = r#"
-var crypto = {
-  getRandomValues: function (array) {
-    if (!array || typeof array.byteLength !== 'number' || array instanceof Float32Array || array instanceof Float64Array) {
-      throw new TypeError('crypto.getRandomValues espera um array de inteiros tipado');
-    }
-    var bytes = __randomBytes(array.byteLength);
-    var view = new Uint8Array(array.buffer, array.byteOffset, array.byteLength);
-    for (var i = 0; i < bytes.length; i++) view[i] = bytes[i];
-    return array;
-  }
-};
-var require = (function () {
-  var cache = {};
-  return function require(name) {
-    name = String(name);
-    if (Object.prototype.hasOwnProperty.call(cache, name)) return cache[name];
-    var exported;
-    if (name.indexOf('npm:') === 0) {
-      exported = __requireNpm(name.slice(4).trim());
-    } else {
-      var source = __bundledSource(name);
-      if (source === undefined) {
-        throw new Error("módulo '" + name + "' não encontrado; disponíveis: lodash, crypto-js, moment, uuid ou 'npm:<pacote>@<versão>'");
-      }
-      var module = { exports: {} };
-      var factory = (0, eval)('(function (module, exports) {\n' + source + '\n})');
-      factory.call(module.exports, module, module.exports);
-      exported = module.exports;
-    }
-    cache[name] = exported;
-    return exported;
-  };
-})();
-"#;
+const REQUIRE_PRELUDE: &str = include_str!("js/require.js");
 
 /// Pure JavaScript prelude constructing al over injected JSON host values; no I/O.
-const PRELUDE: &str = r#"
-var al = (function (host) {
-  var logs = [];
-  var changed = [];
-  var changedCollection = [];
-  var changedFolder = [];
-  var tests = [];
-  var request = host.request;
-  var headerIndex = function (name) {
-    var lower = String(name).toLowerCase();
-    for (var i = 0; i < request.headers.length; i++) {
-      if (request.headers[i].name.toLowerCase() === lower) return i;
-    }
-    return -1;
-  };
-  // Postman passes headers and query params as one { key, value } object.
-  var keyed = function (name, value) {
-    return name !== null && typeof name === 'object' ? [name.key, name.value] : [name, value];
-  };
-  var readOnly = host.phase === 'postResponse';
-  var guard = function () {
-    if (readOnly) throw new Error('al.request é somente leitura no script de pós-resposta');
-  };
-  var requestApi = {
-    get url() { return request.url; },
-    set url(v) { guard(); request.url = String(v); },
-    get method() { return request.method; },
-    set method(v) { guard(); request.method = String(v).toLowerCase(); },
-    get body() { return request.body; },
-    set body(v) { guard(); request.body = String(v); },
-    query: {
-      get: function (name) { var query=request.url.split('?')[1]||''; query=query.split('#')[0]; var parts=query.split('&'); for(var i=0;i<parts.length;i++){var pair=parts[i].split('=');if(decodeURIComponent(pair[0])===String(name))return decodeURIComponent(pair.slice(1).join('='));} return undefined; },
-      has: function (name) { return this.get(name) !== undefined; },
-      set: function (name, value) { guard(); var pair=keyed(name, value); name=pair[0]; value=pair[1]; this.remove(name); var hash=''; var hashAt=request.url.indexOf('#'); if(hashAt>=0){hash=request.url.slice(hashAt);request.url=request.url.slice(0,hashAt);} request.url += (request.url.indexOf('?')>=0?'&':'?')+encodeURIComponent(String(name))+'='+encodeURIComponent(String(value)); request.url+=hash; },
-      add: function (name, value) { guard(); var o=name; if(typeof o==='object'){for(var k in o)this.set(k,o[k]);}else this.set(name,value); },
-      remove: function (name) { guard(); var hash=''; var hashAt=request.url.indexOf('#'); if(hashAt>=0){hash=request.url.slice(hashAt);request.url=request.url.slice(0,hashAt);} var pieces=request.url.split('?'); if(pieces.length<2)return; var kept=pieces[1].split('&').filter(function(p){return decodeURIComponent(p.split('=')[0])!==String(name);}); request.url=pieces[0]+(kept.length?'?'+kept.join('&'):'')+hash; },
-      toObject: function () { var o={}; var query=request.url.split('?')[1]||''; query.split('#')[0].split('&').forEach(function(p){if(!p)return;var pair=p.split('=');o[decodeURIComponent(pair[0])]=decodeURIComponent(pair.slice(1).join('='));}); return o; }
-    },
-    headers: {
-      get: function (name) {
-        var i = headerIndex(name);
-        return i < 0 ? undefined : request.headers[i].value;
-      },
-      set: function (name, value) {
-        guard();
-        var pair = keyed(name, value);
-        var i = headerIndex(pair[0]);
-        if (i < 0) request.headers.push({ name: String(pair[0]), value: String(pair[1]) });
-        else request.headers[i].value = String(pair[1]);
-      },
-      remove: function (name) {
-        guard(); var i = headerIndex(name); if (i >= 0) request.headers.splice(i, 1);
-      },
-      has: function (name) { return headerIndex(name) >= 0; },
-      toObject: function () { var o = {}; for (var i=0;i<request.headers.length;i++) o[request.headers[i].name]=request.headers[i].value; return o; },
-      setAll: function (values) { guard(); for (var k in values) this.set(k, values[k]); },
-      removeAll: function () { guard(); request.headers.splice(0, request.headers.length); }
-    },
-    getUrl: function () { return request.url; }, setUrl: function (v) { requestApi.url = v; },
-    getMethod: function () { return request.method; }, setMethod: function (v) { requestApi.method = v; },
-    getBody: function () { return request.body; }, setBody: function (v) { requestApi.body = typeof v === 'string' ? v : JSON.stringify(v); },
-    json: function () { return JSON.parse(request.body); },
-    setJson: function (v) { requestApi.body = JSON.stringify(v); }
-  };
-  if (request.grpc) {
-    requestApi.grpc = {
-      get service() { return request.grpc.service; },
-      set service(v) { guard(); request.grpc.service = String(v); },
-      get method() { return request.grpc.method; },
-      set method(v) { guard(); request.grpc.method = String(v); },
-      get message() { return JSON.parse(request.body); },
-      set message(v) { guard(); request.body = JSON.stringify(v); },
-      metadata: requestApi.headers
-    };
-  }
-  if (request.websocket) {
-    requestApi.websocket = {
-      get subprotocols() { return request.websocket.subprotocols.slice(); },
-      set subprotocols(v) {
-        guard();
-        request.websocket.subprotocols = (Array.isArray(v) ? v : [v]).map(function (item) { return String(item); });
-      },
-      get message() { return request.body; },
-      set message(v) { guard(); request.body = typeof v === 'string' ? v : JSON.stringify(v); }
-    };
-  }
-  var responseApi;
-  if (host.response) {
-    var res = host.response;
-    responseApi = {
-      status: res.status,
-      statusText: res.statusText || '', time: res.time, size: res.size || (res.body ? res.body.length : 0),
-      url: res.url || request.url, body: res.body,
-      getStatus: function () { return this.status; }, getStatusText: function () { return this.statusText; },
-      getTime: function () { return this.time; }, getSize: function () { return this.size; },
-      getUrl: function () { return this.url; }, getBody: function () { return this.body; },
-      headers: {
-        get: function (name) {
-          var lower = String(name).toLowerCase();
-          for (var i = 0; i < res.headers.length; i++) {
-            if (res.headers[i].name.toLowerCase() === lower) return res.headers[i].value;
-          }
-          return undefined;
-        },
-        has: function (name) { return this.get(name) !== undefined; },
-        toObject: function () { var o={}; for(var i=0;i<res.headers.length;i++)o[res.headers[i].name]=res.headers[i].value; return o; }
-      },
-      text: function () {
-        if (res.body === null) throw new Error('a resposta é binária e não pode ser lida como texto');
-        return res.body;
-      },
-      // Parse anew on each call so scripts can mutate their copy without affecting later json() results.
-      json: function () { return JSON.parse(this.text()); }
-    };
-  }
-  if (responseApi && host.response.grpc) responseApi.grpc = host.response.grpc;
-  if (responseApi && host.response.websocket) responseApi.websocket = host.response.websocket;
-  // Null vars means missing scope: get returns undefined, set throws.
-  var makeScope = function (vars, changedNames, missing) {
-    return {
-      get: function (name) {
-        if (!vars) return undefined;
-        var v = vars[String(name)];
-        return v === undefined ? undefined : v;
-      },
-      set: function (name, value) {
-        if (!vars) throw new Error(missing);
-        name = String(name);
-        vars[name] = typeof value === 'string' ? value : JSON.stringify(value);
-        if (changedNames.indexOf(name) < 0) {
-          if (changedNames.length >= 10000) throw new Error('limite de alterações do script excedido');
-          changedNames.push(name);
-        }
-      },
-      has: function (name) { return !!vars && Object.prototype.hasOwnProperty.call(vars, String(name)); },
-      unset: function (name) {
-        if (!vars) throw new Error(missing);
-        name = String(name); delete vars[name];
-        if (changedNames.indexOf(name) < 0) changedNames.push(name);
-      },
-      clear: function () {
-        if (!vars) throw new Error(missing);
-        var keys = Object.keys(vars); for (var i = 0; i < keys.length; i++) this.unset(keys[i]);
-      },
-      toObject: function () { var copy = {}; if (vars) for (var k in vars) copy[k] = vars[k]; return copy; },
-      replaceIn: function (text) {
-        return String(text).replace(/\{\{([^}]+)\}\}/g, function (_, name) {
-          var value = vars && vars[String(name).trim()]; return value === undefined ? _ : value;
-        });
-      }
-    };
-  };
-  var environmentApi = makeScope(host.environment, changed, null);
-  var collectionApi = makeScope(host.collection, changedCollection,
-    'al.collection: a requisição não está salva em uma coleção');
-  var folderApi = makeScope(host.folder, changedFolder,
-    'al.folder: a requisição não está em uma pasta');
-  var format = function (v) {
-    if (typeof v === 'string') return v;
-    try { return JSON.stringify(v); } catch (e) { return String(v); }
-  };
-  var show = function (v) {
-    if (v === undefined) return 'undefined';
-    if (typeof v === 'function') return 'function';
-    try {
-      var s = JSON.stringify(v);
-      return s === undefined ? String(v) : s;
-    } catch (e) { return String(v); }
-  };
-  var deepEqual = function (a, b) {
-    if (a === b) return true;
-    if (typeof a === 'number' && typeof b === 'number' && a !== a && b !== b) return true;
-    if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
-    if (Array.isArray(a) !== Array.isArray(b)) return false;
-    var ka = Object.keys(a);
-    var kb = Object.keys(b);
-    if (ka.length !== kb.length) return false;
-    for (var i = 0; i < ka.length; i++) {
-      if (!Object.prototype.hasOwnProperty.call(b, ka[i])) return false;
-      if (!deepEqual(a[ka[i]], b[ka[i]])) return false;
-    }
-    return true;
-  };
-  var readPath = function (target, path) {
-    var parts = Array.isArray(path)
-      ? path
-      : String(path).replace(/\[(\d+)\]/g, '.$1').split('.');
-    var current = target;
-    for (var i = 0; i < parts.length; i++) {
-      if (current === null || current === undefined) return { found: false };
-      var boxed = Object(current);
-      if (!(parts[i] in boxed)) return { found: false };
-      current = boxed[parts[i]];
-    }
-    return { found: true, value: current };
-  };
-  var assertionError = function (message) {
-    var error = new Error(message);
-    error.name = 'AssertionError';
-    return error;
-  };
-  var makeExpect = function (actual, negated) {
-    var check = function (pass, message, negatedMessage) {
-      if (pass === negated) throw assertionError(negated ? negatedMessage : message);
-    };
-    var got = function () { return ', recebido ' + show(actual); };
-    var matchers = {
-      toBe: function (expected) {
-        check(actual === expected,
-          'esperado ' + show(expected) + got(),
-          'esperado valor diferente de ' + show(expected));
-      },
-      toEqual: function (expected) {
-        check(deepEqual(actual, expected),
-          'esperado igual a ' + show(expected) + got(),
-          'esperado diferente de ' + show(expected));
-      },
-      toBeTruthy: function () {
-        check(!!actual, 'esperado valor verdadeiro' + got(), 'esperado valor falso' + got());
-      },
-      toBeFalsy: function () {
-        check(!actual, 'esperado valor falso' + got(), 'esperado valor verdadeiro' + got());
-      },
-      toBeDefined: function () {
-        check(actual !== undefined, 'esperado valor definido', 'esperado undefined' + got());
-      },
-      toBeNull: function () {
-        check(actual === null, 'esperado null' + got(), 'esperado valor diferente de null');
-      },
-      toContain: function (item) {
-        var pass;
-        if (typeof actual === 'string') pass = actual.indexOf(String(item)) >= 0;
-        else if (Array.isArray(actual)) {
-          pass = false;
-          for (var i = 0; i < actual.length; i++) {
-            if (deepEqual(actual[i], item)) { pass = true; break; }
-          }
-        } else throw assertionError('toContain espera texto ou lista' + got());
-        check(pass,
-          'esperado conter ' + show(item) + got(),
-          'esperado não conter ' + show(item) + got());
-      },
-      toMatch: function (pattern) {
-        var regex = pattern instanceof RegExp ? pattern : new RegExp(String(pattern));
-        check(regex.test(String(actual)),
-          'esperado corresponder a ' + String(regex) + got(),
-          'esperado não corresponder a ' + String(regex) + got());
-      },
-      toBeGreaterThan: function (n) {
-        check(actual > n, 'esperado maior que ' + show(n) + got(), 'esperado não ser maior que ' + show(n) + got());
-      },
-      toBeLessThan: function (n) {
-        check(actual < n, 'esperado menor que ' + show(n) + got(), 'esperado não ser menor que ' + show(n) + got());
-      },
-      toHaveLength: function (n) {
-        var length = actual === null || actual === undefined ? undefined : actual.length;
-        check(length === n,
-          'esperado tamanho ' + show(n) + ', recebido ' + show(length),
-          'esperado tamanho diferente de ' + show(n));
-      },
-      toHaveProperty: function (path, value) {
-        var result = readPath(actual, path);
-        if (arguments.length < 2) {
-          check(result.found,
-            'esperado ter a propriedade ' + show(path),
-            'esperado não ter a propriedade ' + show(path));
-        } else {
-          check(result.found && deepEqual(result.value, value),
-            'esperado ' + show(path) + ' igual a ' + show(value) +
-              (result.found ? ', recebido ' + show(result.value) : ', mas a propriedade não existe'),
-            'esperado ' + show(path) + ' diferente de ' + show(value));
-        }
-      }
-    };
-    matchers.equal = matchers.toBe; matchers.eql = matchers.toEqual;
-    matchers.include = matchers.toContain; matchers.match = matchers.toMatch;
-    matchers.above = matchers.toBeGreaterThan; matchers.below = matchers.toBeLessThan;
-    matchers.lengthOf = matchers.toHaveLength; matchers.property = matchers.toHaveProperty;
-    matchers.oneOf = function (values) { var pass=false; for(var i=0;i<values.length;i++){if(deepEqual(actual,values[i])){pass=true;break;}} check(pass, 'esperado pertencer à lista' + got(), 'esperado não pertencer à lista' + got()); };
-    matchers.a = matchers.an = function (kind) { var type = Array.isArray(actual) ? 'array' : typeof actual; check(type === String(kind).toLowerCase(), 'esperado tipo ' + kind + got(), 'esperado tipo diferente de ' + kind); };
-    matchers.equals = matchers.toBe; matchers.eqls = matchers.toEqual;
-    matchers.contain = matchers.contains = matchers.includes = matchers.toContain;
-    matchers.greaterThan = matchers.gt = matchers.toBeGreaterThan;
-    matchers.lessThan = matchers.lt = matchers.toBeLessThan;
-    matchers.least = matchers.gte = function (n) { check(actual >= n, 'esperado no mínimo ' + show(n) + got(), 'esperado menor que ' + show(n) + got()); };
-    matchers.most = matchers.lte = function (n) { check(actual <= n, 'esperado no máximo ' + show(n) + got(), 'esperado maior que ' + show(n) + got()); };
-    // Every matcher returns the chain, as in `.to.be.an('array').that.is.not.empty`.
-    Object.keys(matchers).forEach(function (key) {
-      var matcher = matchers[key];
-      matchers[key] = function () { matcher.apply(matchers, arguments); return matchers; };
-    });
-    matchers.deep = { equal: matchers.toEqual, equals: matchers.toEqual, eql: matchers.toEqual, include: matchers.toContain, contain: matchers.toContain };
-    ['to', 'be', 'been', 'is', 'that', 'which', 'and', 'has', 'have', 'with', 'at', 'of', 'same', 'does', 'still', 'also'].forEach(function (word) { matchers[word] = matchers; });
-    // Reading these properties is the assertion, so they must not resolve to undefined and pass.
-    var state = function (name, pass, expected) {
-      Object.defineProperty(matchers, name, { get: function () {
-        check(pass(), 'esperado ' + expected + got(), 'esperado diferente de ' + expected);
-        return matchers;
-      } });
-    };
-    state('true', function () { return actual === true; }, 'true');
-    state('false', function () { return actual === false; }, 'false');
-    state('null', function () { return actual === null; }, 'null');
-    state('undefined', function () { return actual === undefined; }, 'undefined');
-    state('NaN', function () { return actual !== actual; }, 'NaN');
-    state('ok', function () { return !!actual; }, 'valor verdadeiro');
-    state('exist', function () { return actual !== null && actual !== undefined; }, 'valor existente');
-    state('empty', function () {
-      if (actual === null || actual === undefined) return false;
-      return (typeof actual === 'string' || Array.isArray(actual) ? actual.length : Object.keys(actual).length) === 0;
-    }, 'valor vazio');
-    if (!negated) matchers.not = makeExpect(actual, true);
-    return matchers;
-  };
-  var makeResponseAssertions = function (negated) {
-    var check = function (pass, message) {
-      if (pass === negated) throw assertionError((negated ? 'não esperado ' : 'esperado ') + message);
-    };
-    var assertions = {
-      status: function (expected) {
-        var actual = typeof expected === 'number' ? responseApi.status : responseApi.statusText;
-        check(actual === expected, 'status ' + show(expected) + ', recebido ' + show(actual));
-      },
-      header: function (name, value) {
-        var actual = responseApi.headers.get(name);
-        var pass = actual !== undefined && (arguments.length < 2 || actual === String(value));
-        check(pass, 'cabeçalho ' + show(name) + (arguments.length < 2 ? '' : ' igual a ' + show(value)) + ', recebido ' + show(actual));
-      },
-      body: function (expected) {
-        var actual = responseApi.body;
-        var pass = arguments.length === 0 ? !!actual : expected instanceof RegExp ? expected.test(String(actual)) : actual === expected;
-        check(pass, 'corpo ' + (arguments.length === 0 ? 'preenchido' : show(expected)) + ', recebido ' + show(actual));
-      },
-      jsonBody: function (path, value) {
-        var parsed = responseApi.json();
-        if (arguments.length === 0) return;
-        var result = readPath(parsed, path);
-        var pass = result.found && (arguments.length < 2 || deepEqual(result.value, value));
-        check(pass, 'JSON com ' + show(path) + (arguments.length < 2 ? '' : ' igual a ' + show(value)));
-      }
-    };
-    var statusRanges = { info: [100, 199], success: [200, 299], redirection: [300, 399], clientError: [400, 499], serverError: [500, 599], error: [400, 599], ok: [200, 200], accepted: [202, 202], badRequest: [400, 400], unauthorized: [401, 401], forbidden: [403, 403], notFound: [404, 404], rateLimited: [429, 429] };
-    Object.keys(statusRanges).forEach(function (name) {
-      Object.defineProperty(assertions, name, { get: function () {
-        var range = statusRanges[name];
-        check(responseApi.status >= range[0] && responseApi.status <= range[1], 'resposta ' + name + ', recebido status ' + responseApi.status);
-        return assertions;
-      } });
-    });
-    Object.defineProperty(assertions, 'withBody', { get: function () { check(!!responseApi.body, 'resposta com corpo'); return assertions; } });
-    Object.defineProperty(assertions, 'json', { get: function () { responseApi.json(); return assertions; } });
-    assertions.to = assertions.be = assertions.have = assertions;
-    if (!negated) assertions.not = makeResponseAssertions(true);
-    return assertions;
-  };
-  if (responseApi) responseApi.to = makeResponseAssertions(false);
-  var iteration = host.iteration;
-  var localVariables = host.local;
-  var runtimeVariables = host.runtime;
-  var localScope = makeScope(localVariables, [], null);
-  var variablesApi = {
-    get: function (name) {
-      if (localScope.has(name)) return localScope.get(name);
-      if (folderApi.has(name)) return folderApi.get(name);
-      if (collectionApi.has(name)) return collectionApi.get(name);
-      return environmentApi.get(name);
-    },
-    set: localScope.set, has: function (name) { return this.get(name) !== undefined; },
-    unset: localScope.unset, clear: localScope.clear, toObject: function () {
-      var result = environmentApi.toObject(); var layers = [collectionApi.toObject(), folderApi.toObject(), localScope.toObject()];
-      for (var i=0;i<layers.length;i++) for(var key in layers[i]) result[key]=layers[i][key]; return result;
-    },
-    replaceIn: function (text) { var self=this; return String(text).replace(/\{\{([^}]+)\}\}/g, function (_, name) { var value=self.get(String(name).trim()); return value === undefined ? _ : value; }); }
-  };
-  var runtimeApi = makeScope(runtimeVariables, [], null);
-  var api = {
-    request: requestApi,
-    environment: environmentApi,
-    collection: collectionApi,
-    folder: folderApi,
-    variables: variablesApi, runtime: runtimeApi,
-    info: { phase: host.phase, iteration: iteration.index, iterationCount: iteration.count },
-    iteration: { index: iteration.index, count: iteration.count },
-    iterationData: {
-      get: function (name) {
-        var v = iteration.data[String(name)];
-        return v === undefined ? undefined : v;
-      },
-      toObject: function () {
-        var copy = {};
-        for (var k in iteration.data) copy[k] = iteration.data[k];
-        return copy;
-      }
-    },
-    test: function (name, fn) {
-      if (tests.length >= 10000) throw new Error('limite de testes do script excedido');
-      var entry = { name: String(name), passed: true, message: null };
-      try {
-        if (typeof fn !== 'function') throw new Error('al.test espera uma função');
-        fn();
-      } catch (e) {
-        entry.passed = false;
-        entry.message = e && e.message !== undefined ? String(e.message) : String(e);
-      }
-      tests.push(entry);
-    },
-    expect: function (actual) { return makeExpect(actual, false); },
-    unsupported: function (name) { throw new Error('API incompatível no sandbox: ' + String(name)); },
-    unsupportedCommand: function (name) { return function () { throw new Error('API incompatível no sandbox: ' + String(name)); }; },
-    console: { log: function () {
-      if (logs.length >= 1000) return;
-      var parts = [];
-      for (var i = 0; i < arguments.length; i++) parts.push(format(arguments[i]));
-      var message = parts.join(' ');
-      if (message.length > 16384) message = message.slice(0, 16384) + '…';
-      logs.push(message);
-    } }
-  };
-  api.console.info = api.console.log; api.console.warn = api.console.log; api.console.error = api.console.log;
-  if (responseApi) api.response = responseApi;
-  api.require = require;
-  api.__state = function () {
-    return JSON.stringify({
-      request: request,
-      environment: host.environment,
-      changed: changed,
-      collection: host.collection,
-      changedCollection: changedCollection,
-      folder: host.folder,
-      changedFolder: changedFolder,
-      local: localVariables,
-      runtime: runtimeVariables,
-      logs: logs,
-      tests: tests
-    });
-  };
-  return api;
-})(JSON.parse(__hostJson));
-"#;
+const PRELUDE: &str = include_str!("js/al.js");
 
-/// Runs a script on its own thread, with a native stack large enough for
-/// the interpreter (see [`SCRIPT_THREAD_STACK_BYTES`]), and waits for it.
+/// Runs a single script without network or cookies.
 pub fn run_script(
     phase: ScriptPhase,
     source: &str,
     input: &ScriptInput,
 ) -> Result<ScriptOutput, ScriptError> {
-    let fail = |message: String| ScriptError {
+    run_scripts(
         phase,
-        message,
-        line: None,
-    };
-    std::thread::scope(|scope| {
-        std::thread::Builder::new()
-            .name("alcy-script".to_string())
-            .stack_size(SCRIPT_THREAD_STACK_BYTES)
-            .spawn_scoped(scope, || execute(phase, source, input))
-            .map_err(|error| fail(format!("falha ao iniciar o script: {error}")))?
-            .join()
-            .unwrap_or_else(|_| Err(fail("o script terminou inesperadamente".to_string())))
-    })
-}
-
-fn execute(
-    phase: ScriptPhase,
-    source: &str,
-    input: &ScriptInput,
-) -> Result<ScriptOutput, ScriptError> {
-    let fail = |message: String, line: Option<u32>| ScriptError {
-        phase,
-        message,
-        line,
-    };
-
-    if source.len() > MAX_SCRIPT_SOURCE_BYTES {
-        return Err(fail(
-            format!(
-                "código excede o limite de {} KiB",
-                MAX_SCRIPT_SOURCE_BYTES / 1024
-            ),
-            None,
-        ));
-    }
-
-    let loader = Rc::new(packages::PackageLoader::new(input.packages.clone()));
-    let mut context = Context::builder()
-        .module_loader(loader.clone())
-        .build()
-        .map_err(|error| fail(error.to_string(), None))?;
-    let _active_loader = packages::ActiveLoader::set(loader);
-    packages::register_natives(&mut context)
-        .map_err(|error| fail(describe(&error, &mut context), None))?;
-    context
-        .runtime_limits_mut()
-        .set_loop_iteration_limit(LOOP_ITERATION_LIMIT);
-    context
-        .runtime_limits_mut()
-        .set_recursion_limit(RECURSION_LIMIT);
-    context
-        .runtime_limits_mut()
-        .set_stack_size_limit(STACK_SIZE_LIMIT);
-
-    // Body bytes bound context JSON from below. Reject oversized bodies before constructing a context that multiplies memory use only to reject it afterward.
-    let raw_bodies_len = input.request.body.len()
-        + input
-            .response
-            .as_ref()
-            .and_then(|response| response.body.as_ref())
-            .map_or(0, String::len);
-    let host_json = if raw_bodies_len > MAX_SCRIPT_INPUT_BYTES {
-        None
-    } else {
-        Some(host_json(phase, input))
-    };
-    let Some(host_json) = host_json.filter(|json| json.len() <= MAX_SCRIPT_INPUT_BYTES) else {
-        return Err(fail(
-            format!(
-                "contexto excede o limite de {} MiB",
-                MAX_SCRIPT_INPUT_BYTES / (1024 * 1024)
-            ),
-            None,
-        ));
-    };
-    let host_literal = serde_json::Value::String(host_json).to_string();
-    context
-        .eval(Source::from_bytes(&format!(
-            "var __hostJson = {host_literal};"
-        )))
-        .map_err(|error| fail(describe(&error, &mut context), None))?;
-    context
-        .eval(Source::from_bytes(REQUIRE_PRELUDE))
-        .map_err(|error| fail(describe(&error, &mut context), None))?;
-    context
-        .eval(Source::from_bytes(PRELUDE))
-        .map_err(|error| fail(describe(&error, &mut context), None))?;
-
-    // Evaluate user source separately from prelude so errors refer to user code.
-    context.eval(Source::from_bytes(source)).map_err(|error| {
-        let message = describe(&error, &mut context);
-        fail(message, None)
-    })?;
-
-    let state = context
-        .eval(Source::from_bytes("al.__state()"))
-        .map_err(|error| fail(describe(&error, &mut context), None))?;
-    let state_json = state
-        .as_string()
-        .map(|s| s.to_std_string_escaped())
-        .ok_or_else(|| fail("estado do script inválido".to_string(), None))?;
-    if state_json.len() > MAX_SCRIPT_OUTPUT_BYTES {
-        return Err(fail(
-            format!(
-                "resultado excede o limite de {} MiB",
-                MAX_SCRIPT_OUTPUT_BYTES / (1024 * 1024)
-            ),
-            None,
-        ));
-    }
-    parse_state(&state_json).ok_or_else(|| fail("estado do script inválido".to_string(), None))
-}
-
-fn describe(error: &JsError, context: &mut Context) -> String {
-    match error.try_native(context) {
-        Ok(native) => native.to_string(),
-        Err(_) => error
-            .as_opaque()
-            .map(JsValue::display)
-            .map(|d| d.to_string())
-            .unwrap_or_else(|| "erro desconhecido".to_string()),
-    }
+        &[ScriptSegment::own(source)],
+        input,
+        Arc::new(OfflineHost),
+    )
 }
 
 /// The received WebSocket messages, from the body the executor writes: the
@@ -871,6 +310,16 @@ fn host_json(phase: ScriptPhase, input: &ScriptInput) -> String {
     }
     json!({
         "phase": phase.as_str(),
+        "info": {
+            "requestId": input.info.request_id,
+            "requestName": input.info.request_name,
+            "path": input.info.path,
+            "environmentName": input.info.environment_name,
+            "runner": input.info.runner,
+        },
+        "cookies": input.cookies.iter()
+            .map(|cookie| json!({ "name": cookie.name, "value": cookie.value }))
+            .collect::<Vec<_>>(),
         "request": {
             "grpc": input.request.grpc.as_ref().map(|grpc| json!({ "service": grpc.service, "method": grpc.method })),
             "websocket": input.request.websocket.as_ref().map(|websocket| json!({ "subprotocols": websocket.subprotocols })),
@@ -897,6 +346,7 @@ fn host_json(phase: ScriptPhase, input: &ScriptInput) -> String {
 fn parse_state(json: &str) -> Option<ScriptOutput> {
     let value: serde_json::Value = serde_json::from_str(json).ok()?;
     let request = value.get("request")?;
+    let execution = value.get("execution")?;
     let headers = request
         .get("headers")?
         .as_array()?
@@ -1009,6 +459,16 @@ fn parse_state(json: &str) -> Option<ScriptOutput> {
         runtime,
         logs: strings("logs")?,
         tests,
+        skip_request: execution.get("skip")?.as_bool()?,
+        next_request: execution.get("hasNext")?.as_bool()?.then(|| {
+            match execution.get("next").and_then(|next| next.as_str()) {
+                Some(name) => NextRequest::Request(name.to_string()),
+                None if execution.get("stop").and_then(|stop| stop.as_bool()) == Some(true) => {
+                    NextRequest::StopRun
+                }
+                None => NextRequest::EndIteration,
+            }
+        }),
     })
 }
 
@@ -1018,6 +478,8 @@ mod tests {
 
     fn input() -> ScriptInput {
         ScriptInput {
+            info: ScriptInfo::default(),
+            cookies: Vec::new(),
             request: ScriptRequest {
                 grpc: None,
                 websocket: None,

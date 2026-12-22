@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { formatCombo, type ShortcutAction } from '../shortcuts/shortcuts'
 import { useShortcuts } from '../shortcuts/use-shortcuts'
 import { CheckIcon, EllipsisIcon } from './icons'
+import { moveMenuFocus } from './menu-keys'
+import { useExitMotionRef } from './motion/exit-motion'
 import { useTooltip } from './use-tooltip'
 import { OverlayMotionContext } from './overlay-motion-context'
 import './buttons.css'
@@ -15,6 +17,7 @@ interface OptionsMenuProps {
   onClose: () => void
   children: ReactNode
   icon?: ReactNode
+  disabled?: boolean
   /** Extra host class for feature-specific positioning and visibility. */
   wrapperClassName?: string
   buttonClassName?: string
@@ -38,6 +41,7 @@ export function OptionsMenu({
   onClose,
   children,
   icon = <EllipsisIcon size={12} />,
+  disabled = false,
   wrapperClassName,
   buttonClassName,
   buttonDataState,
@@ -50,6 +54,7 @@ export function OptionsMenu({
   const hostRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const animateOverlay = useContext(OverlayMotionContext)
+  const exitRef = useExitMotionRef(menuRef, animateOverlay)
 
   useLayoutEffect(() => {
     if (!isOpen || !menuPortal) return
@@ -128,7 +133,7 @@ export function OptionsMenu({
 
   const menu = isOpen ? (
     <div
-      ref={menuRef}
+      ref={exitRef}
       className={['ui-menu', menuClassName, menuPortal ? 'ui-menu--portal' : null, !animateOverlay ? 'ui-menu--static' : null].filter(Boolean).join(' ')}
       role="menu"
       aria-label={label}
@@ -139,7 +144,9 @@ export function OptionsMenu({
         if (event.key === 'Escape') {
           onClose()
           hostRef.current?.querySelector('button')?.focus({ preventScroll: true })
+          return
         }
+        moveMenuFocus(event)
       }}
     >
       {children}
@@ -155,6 +162,7 @@ export function OptionsMenu({
         aria-haspopup="true"
         aria-expanded={isOpen}
         aria-label={label}
+        disabled={disabled}
         {...triggerProps}
         onClick={(event) => {
           event.stopPropagation()

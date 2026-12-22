@@ -645,7 +645,7 @@ function RequestLoadFields({ config, onChange }: { config: LoadConfig; onChange:
     <div className="flow-inspector-condition">
       <Field label={t('flows.loadNode.request.method')}>
         {(id) => <Select id={id} value={asString(config.method, 'GET')} onChange={(event) => onChange({ ...config, method: event.target.value })}>
-          {['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].map((method) => <option key={method} value={method}>{method}</option>)}
+          {['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].map((method) => <option key={method} value={method} data-method={method.toLowerCase()}>{method}</option>)}
         </Select>}
       </Field>
       <Field label={t('flows.loadNode.request.url')}>

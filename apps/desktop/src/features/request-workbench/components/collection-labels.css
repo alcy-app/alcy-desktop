@@ -210,7 +210,7 @@
   border: 2px solid transparent;
   border-radius: var(--radius-full);
   background: var(--label-color);
-  color: var(--on-accent);
+  color: var(--on-status);
   cursor: pointer;
 }
 
@@ -219,7 +219,7 @@
 }
 
 .collection-labels-swatch:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring);
   outline-offset: 1px;
 }
 

@@ -5,6 +5,8 @@ import type { EditorView } from '@codemirror/view'
 import { useLanguage } from '../../../shared/i18n/use-language'
 import type { TranslationKey } from '../../../shared/i18n/translations'
 import { MenuItem, MenuSeparator } from '../../../shared/ui/Menu'
+import { moveMenuFocus } from '../../../shared/ui/menu-keys'
+import { useExitMotionRef } from '../../../shared/ui/motion/exit-motion'
 import '../../../shared/ui/menu.css'
 import { toggleCommentAll, toggleCommentBySelection } from '../comment-toggle'
 import type { CommentScope } from '../comment-toggle'
@@ -28,7 +30,8 @@ const VIEWPORT_MARGIN = 8
 /** Copy, Paste and, when offered, comment actions for an editable CodeMirror editor, at the right-click point. */
 export function EditorContextMenu({ viewRef, menu, onClose }: EditorContextMenuProps) {
   const { t } = useLanguage()
-  const menuRef = useRef<HTMLDivElement | null>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const exitRef = useExitMotionRef(menuRef)
   const { x, y, hasSelection, canPaste, comment } = menu
 
   // Kept inside the window, measured once rendered.
@@ -104,7 +107,7 @@ export function EditorContextMenu({ viewRef, menu, onClose }: EditorContextMenuP
 
   return createPortal(
     <div
-      ref={menuRef}
+      ref={exitRef}
       className="ui-menu ui-menu--portal rw-editor-context-menu"
       role="menu"
       aria-label={t('requestBody.contextMenuLabel')}
@@ -112,6 +115,7 @@ export function EditorContextMenu({ viewRef, menu, onClose }: EditorContextMenuP
       onBlur={closeOnBlur}
       onKeyDown={(event) => {
         if (event.key === 'Escape') closeAndFocusEditor()
+        else moveMenuFocus(event)
       }}
     >
       <MenuItem label={t('requestBody.copy')} disabled={!hasSelection} autoFocus={hasSelection} onSelect={() => void copy()} />

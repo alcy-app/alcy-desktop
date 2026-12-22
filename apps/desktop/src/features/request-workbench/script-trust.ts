@@ -6,16 +6,39 @@ export function requestHasScripts(request: RequestSummary): boolean {
   return request.content.preRequestScript.trim() !== '' || request.content.postResponseScript.trim() !== ''
 }
 
-/** Whether a collection or folder has a request with a script, at any depth. */
-export function nodeHasScripts(node: TreeNode): boolean {
-  return node.requests.some(requestHasScripts) || node.folders.some(nodeHasScripts)
+/** Whether a collection or folder has scripts its requests inherit. */
+function nodeHasOwnScripts(node: TreeNode): boolean {
+  return (node.preRequestScript ?? '').trim() !== '' || (node.postResponseScript ?? '').trim() !== ''
 }
 
-/** All requests with a script under a collection, with their folder path, for the review before trusting it. */
-export function scriptedRequests(node: TreeNode, path: string[] = []): { path: string[]; request: RequestSummary }[] {
+/** Whether a collection or folder has a script, its own or of a request, at any depth. */
+export function nodeHasScripts(node: TreeNode): boolean {
+  return nodeHasOwnScripts(node) || node.requests.some(requestHasScripts) || node.folders.some(nodeHasScripts)
+}
+
+/** A collection, folder or request with scripts, for the review before trusting them. */
+export interface ScriptedItem {
+  id: string
+  /** Names from the collection to the item, itself included. */
+  path: string[]
+  preRequestScript: string
+  postResponseScript: string
+}
+
+/** Everything with a script in a collection, itself included. */
+export function scriptedItems(node: TreeNode, parentPath: string[] = []): ScriptedItem[] {
+  const path = [...parentPath, node.name]
   return [
-    ...node.requests.filter(requestHasScripts).map((request) => ({ path, request })),
-    ...node.folders.flatMap((folder) => scriptedRequests(folder, [...path, folder.name])),
+    ...(nodeHasOwnScripts(node)
+      ? [{ id: node.id, path, preRequestScript: node.preRequestScript ?? '', postResponseScript: node.postResponseScript ?? '' }]
+      : []),
+    ...node.requests.filter(requestHasScripts).map((request) => ({
+      id: request.id,
+      path: [...path, request.name],
+      preRequestScript: request.content.preRequestScript,
+      postResponseScript: request.content.postResponseScript,
+    })),
+    ...node.folders.flatMap((folder) => scriptedItems(folder, path)),
   ]
 }
 

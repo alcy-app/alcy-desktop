@@ -21,12 +21,11 @@ export interface ScreenshotPalette {
 export type ColorRole = keyof ScreenshotPalette
 
 /**
- * Cores literais de cada tema, com os nomes dos tokens de `tokens.css`
- * (`surfaceRaised` = `--surface-raised`). A imagem tem tema próprio,
- * independente do app, e os tokens do tema claro ficam em `:root` — com o
- * app no tema escuro não há como lê-los do DOM. Mesma abordagem de
- * `THEME_PREVIEW` (`shared/appearance/theme.ts`); mantenha em sincronia com
- * `tokens.css`.
+ * Literal colors of each theme, named after the tokens in `tokens.css`
+ * (`surfaceRaised` = `--surface-raised`). The image has its own theme,
+ * independent of the app, and the light tokens live in `:root`, so they
+ * cannot be read from the DOM while the app is dark. `tokens-contrast.test.ts`
+ * checks that this copy matches `tokens.css`.
  */
 export const SCREENSHOT_PALETTES: Record<ScreenshotTheme, ScreenshotPalette> = {
   light: {
@@ -36,15 +35,15 @@ export const SCREENSHOT_PALETTES: Record<ScreenshotTheme, ScreenshotPalette> = {
     border: '#dfe2e8',
     borderSubtle: '#eceef2',
     text: '#2b2f3a',
-    textMuted: '#6b7080',
+    textMuted: '#626777',
     textHeading: '#14171f',
     accent: '#5b4bd6',
     accentStrong: '#4a3bc0',
-    onAccent: '#fff',
-    success: '#15803d',
-    warning: '#b45309',
-    error: '#dc2626',
-    info: '#2563eb',
+    onAccent: '#ffffff',
+    success: '#15763a',
+    warning: '#a34a08',
+    error: '#cc2222',
+    info: '#1d5fd1',
   },
   dark: {
     bg: '#111216',
@@ -55,9 +54,9 @@ export const SCREENSHOT_PALETTES: Record<ScreenshotTheme, ScreenshotPalette> = {
     text: '#d9dbe2',
     textMuted: '#9296a2',
     textHeading: '#f3f4f7',
-    accent: '#7667e8',
-    accentStrong: '#9388f3',
-    onAccent: '#fff',
+    accent: '#6c5ce4',
+    accentStrong: '#a59bf7',
+    onAccent: '#ffffff',
     success: '#34d399',
     warning: '#f5a524',
     error: '#f87171',

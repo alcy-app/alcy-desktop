@@ -13,6 +13,8 @@ export interface ExecuteFlowInput {
   nodes: FlowNodeDto[]
   edges: FlowEdgeDto[]
   environmentVariables: EnvironmentVariableDto[]
+  /** Name of the active environment, for scripts that ask for it. */
+  environmentName?: string
   /** Ask for one `nodeExchange` per response, for the HAR recorder. */
   recordExchanges?: boolean
 }
